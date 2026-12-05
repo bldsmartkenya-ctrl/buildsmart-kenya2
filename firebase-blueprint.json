@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated BuildSmart Kenya user profile (supports both bundleActive and legacy vendor/contractor role fields)",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "bundleActive": { "type": "boolean" },
+        "bundleReceiptRef": { "type": "string", "maxLength": 64 },
+        "role": { "type": "string", "enum": ["customer", "vendor", "contractor"] },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "county", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Owner and admin restricted private contact record",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "whatsappPhone": { "type": "string", "maxLength": 24 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "whatsappPhone", "updatedAt"]
+    },
+    "SavedProject": {
+      "title": "SavedProject",
+      "description": "Saved Space Builder or 12-trade construction estimate (also backwards-compatible with legacy quote docs)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "mode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "countyCode": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "countyName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "soilCode": { "type": "string", "enum": ["red-firm", "black-cotton", "sloped-rocky"] },
+        "roofType": { "type": "string", "enum": ["pitched-mabati", "stone-coated", "flat-slab"] },
+        "finishTier": { "type": "string", "enum": ["economy", "standard", "premium"] },
+        "houseType": { "type": "string", "enum": ["bungalow", "maisonette", "bedsitter"] },
+        "bedrooms": { "type": "number" },
+        "bathrooms": { "type": "number" },
+        "livingSize": { "type": "string", "enum": ["compact", "standard", "spacious"] },
+        "includeMep": { "type": "boolean" },
+        "singleTradeQty": { "type": "number" },
+        "areaLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "substructureKsh": { "type": "number" },
+        "superstructureKsh": { "type": "number" },
+        "mepKsh": { "type": "number" },
+        "grandTotalKsh": { "type": "number" },
+        "partnerRef": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "PurchaseReceipt": {
+      "title": "PurchaseReceipt",
+      "description": "Verified M-Pesa or Card purchase receipt for PDFs, Excel toolkits, or 1-Time Builder Bundle",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptRef": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "productId": { "type": "string", "enum": ["single-quote", "trade-material-calc", "home-builder-tracker", "builder-pass-30d"] },
+        "productTitle": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "amountKsh": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["mpesa", "card"] },
+        "partnerRef": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "receiptRef", "email", "productId", "productTitle", "amountKsh", "paymentMethod", "createdAt"]
+    },
+    "VendorPrice": {
+      "title": "VendorPrice",
+      "description": "Hardware store live material price document from legacy repo",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "county": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "cementBag": { "type": "number" },
+        "steelRebarM": { "type": "number" },
+        "sandTonne": { "type": "number" },
+        "ballastTonne": { "type": "number" },
+        "mabatiSqm": { "type": "number" },
+        "cabroSqm": { "type": "number" },
+        "paintLitre": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "updatedByUid", "storeName", "county", "cementBag", "steelRebarM", "sandTonne", "ballastTonne", "mabatiSqm", "cabroSqm", "paintLitre", "updatedAt"]
+    },
+    "PriceHistoryPoint": {
+      "title": "PriceHistoryPoint",
+      "description": "Historical material benchmark volatility data point",
+      "type": "object",
+      "properties": {
+        "materialId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "materialName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "price": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["materialId", "date", "price", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-provisioned admin marker document",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and Builder Bundle / legacy role status"
+    },
+    "/users/{userId}/private/contact": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Owner/admin isolated contact PII"
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/SavedProject" },
+      "description": "Saved Space Builder projects and legacy quote requests scoped to owner"
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PurchaseReceipt" },
+      "description": "Verified M-Pesa and Card purchase receipts scoped to owner"
+    },
+    "/vendor_prices/{storeId}": {
+      "schema": { "$ref": "#/entities/VendorPrice" },
+      "description": "Live hardware material benchmark pricing"
+    },
+    "/price_history/{pointId}": {
+      "schema": { "$ref": "#/entities/PriceHistoryPoint" },
+      "description": "Historical material volatility time-series points"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin roster documents"
+    }
+  }
+}

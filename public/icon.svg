@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07101D"/>
+      <stop offset="100%" stop-color="#0B192C"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F3E5AB"/>
+      <stop offset="50%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#AA820A"/>
+    </linearGradient>
+    <linearGradient id="ochre" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D95A1E"/>
+      <stop offset="100%" stop-color="#B8470F"/>
+    </linearGradient>
+  </defs>
+  <!-- Background with safe rounded corners -->
+  <rect width="512" height="512" rx="104" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="92" fill="none" stroke="url(#gold)" stroke-width="6" stroke-opacity="0.4"/>
+  
+  <!-- Architectural Pillar & Crane Emblem -->
+  <g transform="translate(256, 256) scale(1.15)">
+    <!-- Central Tower / Blueprint Pillar -->
+    <path d="M-60,110 L-60,50 L-30,-20 L-30,-110 L30,-110 L30,-20 L60,50 L60,110 Z" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
+    <!-- Triangular Crane Boom -->
+    <path d="M-130,-40 L0,-120 L130,-40" fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"/>
+    <line x1="-80" y1="-70" x2="80" y2="-70" stroke="url(#gold)" stroke-width="8" stroke-opacity="0.7"/>
+    <!-- Cross Bracing -->
+    <line x1="-30" y1="-20" x2="30" y2="40" stroke="url(#gold)" stroke-width="6" stroke-opacity="0.5"/>
+    <line x1="30" y1="-20" x2="-30" y2="40" stroke="url(#gold)" stroke-width="6" stroke-opacity="0.5"/>
+    <line x1="-60" y1="50" x2="60" y2="110" stroke="url(#gold)" stroke-width="6" stroke-opacity="0.5"/>
+    <line x1="60" y1="50" x2="-60" y2="110" stroke="url(#gold)" stroke-width="6" stroke-opacity="0.5"/>
+    
+    <!-- Foundation Base Block -->
+    <rect x="-90" y="110" width="180" height="24" rx="6" fill="url(#ochre)"/>
+    <!-- Top Apex Star -->
+    <circle cx="0" cy="-125" r="14" fill="url(#gold)"/>
+  </g>
+  
+  <!-- Outer Gold Corner Accents -->
+  <line x1="48" y1="80" x2="48" y2="48" stroke="url(#gold)" stroke-width="6"/>
+  <line x1="48" y1="48" x2="80" y2="48" stroke="url(#gold)" stroke-width="6"/>
+  
+  <line x1="464" y1="80" x2="464" y2="48" stroke="url(#gold)" stroke-width="6"/>
+  <line x1="464" y1="48" x2="432" y2="48" stroke="url(#gold)" stroke-width="6"/>
+  
+  <line x1="48" y1="432" x2="48" y2="464" stroke="url(#gold)" stroke-width="6"/>
+  <line x1="48" y1="464" x2="80" y2="464" stroke="url(#gold)" stroke-width="6"/>
+  
+  <line x1="464" y1="432" x2="464" y2="464" stroke="url(#gold)" stroke-width="6"/>
+  <line x1="464" y1="464" x2="432" y2="464" stroke="url(#gold)" stroke-width="6"/>
+</svg>

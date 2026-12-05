@@ -1,0 +1,8 @@
+{
+  "name": "BuildSmart Kenya",
+  "description": "Instant Kenyan construction material and labour quotes paired with custom generated architectural logos and branded letterheads to finalize orders fast.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

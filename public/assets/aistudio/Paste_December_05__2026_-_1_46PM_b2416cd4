@@ -1,0 +1,903 @@
+BuildSmart Kenya — Final Master Implementation Guide
+Complete, zero-gap Antigravity blueprint for buildsmart-kenya.pages.dev (Cloudflare Pages + Workers KV + Paystack + Gemini AI), including all verbatim modules, React JSX components, 7/7 unit tests, exact UI copy, and deployment checklist.
+Locked Business Rules & Scope Summary
+Item / Feature	Locked Value / Scope	Implementation / Verification
+1 Free Quote Trial	KSh 0 (any 1 of 12 forms, zero email gate)	localStorage only (bsk_free_quote_used, bsk_free_form_id)
+Single Quote / AI PDF	KSh 350 (productId: single-quote)	Paystack Inline + /api/verify-payment + webhook
+All-Access Builder Pass (30d)	KSh 1,950 (productId: builder-pass-30d)	Unlocks all 12 forms, AI scans & both .xlsx toolkits
+Home Builder & M-Pesa Tracker	KSh 1,500 (home-builder-tracker)	TOOLKITS_KV + /api/verify-download (5-download cap)
+6-in-1 Trade Calculator	KSh 950 (trade-material-calc)	TOOLKITS_KV + /api/verify-download (5-download cap)
+/partners & /trades	/partners: link generator only; /trades: FORM_LIVE_RATES	No payouts backend; '2026 Kenya Benchmark Rates' label
+Support & KRA eTIMS	Zero WhatsApp; KRA eTIMS removed from /vendor	Help & FAQ drawer + /workspace + bldsmartkenya@gmail.com
+
+ 
+Phase 1: 12-Trade Catalog, 47 Counties & Unit Tests
+Paste Phase 1 into Antigravity first. It installs the 12-trade 2026 Kenya benchmark catalog, Form 07's 13% MEP toggle, kenyaCounties.js (single county multiplier across all 12 forms), countyStore.js, and the 7/7 passing unit test suite.
+1A. File: src/config/kenyaCounties.js
+export const REGION_ORDER = Object.freeze([
+  "Nairobi Metro", "Central", "Rift Valley", "Nyanza", "Western",
+  "Coast", "Upper Eastern", "Lower Eastern", "North Eastern"
+]);
+
+export const KENYA_47_COUNTIES = Object.freeze([
+  { code: "047", name: "Nairobi", region: "Nairobi Metro", multiplier: 1.00, note: "Baseline (mills, quarries & main depots)" },
+  { code: "022", name: "Kiambu", region: "Nairobi Metro", multiplier: 0.99, note: "Close to Nairobi supply & Ndarugo quarries" },
+  { code: "034", name: "Kajiado", region: "Nairobi Metro", multiplier: 1.01, note: "Near Kitengela/Athi River cement & sand" },
+  { code: "016", name: "Machakos", region: "Lower Eastern", multiplier: 1.00, note: "Near Athi River clinker & river sand sources" },
+  { code: "021", name: "Murang'a", region: "Central", multiplier: 0.98, note: "Moderate haulage, lower local fundi rates" },
+  { code: "020", name: "Kirinyaga", region: "Central", multiplier: 0.99, note: "Central supply corridor" },
+  { code: "019", name: "Nyeri", region: "Central", multiplier: 1.01, note: "Mid-distance haulage from Nairobi/Thika" },
+  { code: "018", name: "Nyandarua", region: "Central", multiplier: 1.03, note: "Highland transport & cold-weather specs" },
+  { code: "032", name: "Nakuru", region: "Rift Valley", multiplier: 0.94, note: "Strong regional depots & lower labour" },
+  { code: "027", name: "Uasin Gishu", region: "Rift Valley", multiplier: 0.95, note: "Eldoret regional hub, moderate labour" },
+  { code: "035", name: "Kericho", region: "Rift Valley", multiplier: 0.96, note: "Moderate haulage, competitive local labour" },
+  { code: "036", name: "Bomet", region: "Rift Valley", multiplier: 0.98, note: "Secondary haulage from Nakuru/Kericho" },
+  { code: "029", name: "Nandi", region: "Rift Valley", multiplier: 0.97, note: "Supplied via Eldoret/Kisumu corridors" },
+  { code: "026", name: "Trans-Nzoia", region: "Rift Valley", multiplier: 0.98, note: "Kitale hub, moderate steel/cement haulage" },
+  { code: "031", name: "Laikipia", region: "Rift Valley", multiplier: 1.04, note: "Longer haulage from Nyeri/Nakuru" },
+  { code: "033", name: "Narok", region: "Rift Valley", multiplier: 1.05, note: "Long-distance aggregate & cement delivery" },
+  { code: "028", name: "Elgeyo-Marakwet", region: "Rift Valley", multiplier: 1.03, note: "Escarpment terrain & haulage premium" },
+  { code: "030", name: "Baringo", region: "Rift Valley", multiplier: 1.06, note: "Longer transport routes from Nakuru" },
+  { code: "024", name: "West Pokot", region: "Rift Valley", multiplier: 1.12, note: "Remote haulage & skilled labour premium" },
+  { code: "025", name: "Samburu", region: "Rift Valley", multiplier: 1.16, note: "Long-haul fuel & remote site logistics" },
+  { code: "023", name: "Turkana", region: "Rift Valley", multiplier: 1.24, note: "Arid long-haul freight (+20–25%)" },
+  { code: "042", name: "Kisumu", region: "Nyanza", multiplier: 0.93, note: "Regional lake hub, lower labour rates" },
+  { code: "045", name: "Kisii", region: "Nyanza", multiplier: 0.95, note: "Dense local labour, moderate freight" },
+  { code: "046", name: "Nyamira", region: "Nyanza", multiplier: 0.96, note: "Supplied via Kisii/Kericho corridors" },
+  { code: "043", name: "Homa Bay", region: "Nyanza", multiplier: 0.98, note: "Moderate haulage from Kisumu" },
+  { code: "044", name: "Migori", region: "Nyanza", multiplier: 0.99, note: "Southern Nyanza freight corridor" },
+  { code: "041", name: "Siaya", region: "Nyanza", multiplier: 0.96, note: "Close to Kisumu supply depots" },
+  { code: "037", name: "Kakamega", region: "Western", multiplier: 0.94, note: "Lower labour & strong regional hardware" },
+  { code: "038", name: "Vihiga", region: "Western", multiplier: 0.95, note: "Close to Kisumu/Kakamega suppliers" },
+  { code: "039", name: "Bungoma", region: "Western", multiplier: 0.96, note: "Main Western highway corridor" },
+  { code: "040", name: "Busia", region: "Western", multiplier: 0.98, note: "Border logistics & moderate freight" },
+  { code: "001", name: "Mombasa", region: "Coast", multiplier: 1.07, note: "Coastal logistics & anti-corrosion specs" },
+  { code: "003", name: "Kilifi", region: "Coast", multiplier: 1.08, note: "Coastal freight & humidity-resistant specs" },
+  { code: "002", name: "Kwale", region: "Coast", multiplier: 1.09, note: "South Coast ferry/highway haulage" },
+  { code: "006", name: "Taita-Taveta", region: "Coast", multiplier: 1.05, note: "Mombasa–Nairobi highway corridor" },
+  { code: "004", name: "Tana River", region: "Coast", multiplier: 1.15, note: "Long-haul delivery from Mombasa/Malindi" },
+  { code: "005", name: "Lamu", region: "Coast", multiplier: 1.22, note: "Island/barge freight & coastal premium" },
+  { code: "014", name: "Embu", region: "Upper Eastern", multiplier: 1.01, note: "Moderate haulage from Nairobi/Thika" },
+  { code: "012", name: "Meru", region: "Upper Eastern", multiplier: 1.05, note: "Upper Eastern shell & roofing premium" },
+  { code: "013", name: "Tharaka-Nithi", region: "Upper Eastern", multiplier: 1.04, note: "Supplied via Embu/Meru corridor" },
+  { code: "015", name: "Kitui", region: "Lower Eastern", multiplier: 1.04, note: "Moderate haulage, lower local labour" },
+  { code: "017", name: "Makueni", region: "Lower Eastern", multiplier: 1.02, note: "Mombasa Road corridor access" },
+  { code: "011", name: "Isiolo", region: "Upper Eastern", multiplier: 1.12, note: "Northern gateway haulage premium" },
+  { code: "010", name: "Marsabit", region: "Upper Eastern", multiplier: 1.24, note: "Remote northern freight (+20–25%)" },
+  { code: "007", name: "Garissa", region: "North Eastern", multiplier: 1.18, note: "Long-haul transport & harsh-climate spec" },
+  { code: "008", name: "Wajir", region: "North Eastern", multiplier: 1.26, note: "North Eastern freight & roofing premium" },
+  { code: "009", name: "Mandera", region: "North Eastern", multiplier: 1.30, note: "Highest haulage & remote labour premium" }
+].map((c) => Object.freeze(c)));
+
+const COUNTY_MAP = new Map(KENYA_47_COUNTIES.map((c) => [c.code, c]));
+const DEFAULT_COUNTY = COUNTY_MAP.get("047");
+
+export function isValidCountyCode(code) { return typeof code === "string" && COUNTY_MAP.has(code); }
+export function getCountyByCode(countyCode = "047") { return isValidCountyCode(countyCode) ? COUNTY_MAP.get(countyCode) : DEFAULT_COUNTY; }
+export function applyCountyMultiplier(amount, countyCode = "047") {
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.round(amount * getCountyByCode(countyCode).multiplier);
+}
+export function priceLineItems(items = [], countyCode = "047") {
+  const county = getCountyByCode(countyCode);
+  let subtotal = 0;
+  const lines = items.map((item) => {
+    const qty = typeof item.quantity === "number" && Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 0;
+    const rate = typeof item.baseRate === "number" && Number.isFinite(item.baseRate) && item.baseRate > 0 ? item.baseRate : 0;
+    const total = Math.round(qty * rate * county.multiplier);
+    subtotal += total;
+    return { ...item, countyCode: county.code, multiplier: county.multiplier, total };
+  });
+  return { county, lines, subtotal };
+}
+export function calculateForm07WithMEP({ baseNairobiCost = 0, floorAreaSqm = 120, includeMEP = true, countyCode = "047" } = {}) {
+  const county = getCountyByCode(countyCode);
+  const safeBase = typeof baseNairobiCost === "number" && Number.isFinite(baseNairobiCost) && baseNairobiCost > 0 ? baseNairobiCost : 0;
+  const safeArea = typeof floorAreaSqm === "number" && Number.isFinite(floorAreaSqm) && floorAreaSqm > 0 ? floorAreaSqm : 0;
+  const adjustedBase = Math.round(safeBase * county.multiplier);
+  const basis = adjustedBase > 0 ? "cost" : "area";
+  if (!includeMEP) return { county, basis, adjustedBase, plumbingAllowance: 0, electricalAllowance: 0, mepTotal: 0, grandTotal: adjustedBase };
+  const plumbingAllowance = adjustedBase > 0 ? Math.round(adjustedBase * 0.07) : Math.round(safeArea * 4000 * county.multiplier);
+  const electricalAllowance = adjustedBase > 0 ? Math.round(adjustedBase * 0.06) : Math.round(safeArea * 3500 * county.multiplier);
+  const mepTotal = plumbingAllowance + electricalAllowance;
+  return { county, basis, adjustedBase, plumbingAllowance, electricalAllowance, mepTotal, grandTotal: adjustedBase + mepTotal };
+}
+1B. File: src/config/countyStore.js
+import { isValidCountyCode } from "./kenyaCounties.js";
+const STORAGE_KEY = "bsk_county_code";
+const DEFAULT_CODE = "047";
+const listeners = new Set();
+function readInitialCode() {
+  try {
+    const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
+    return isValidCountyCode(saved) ? saved : DEFAULT_CODE;
+  } catch { return DEFAULT_CODE; }
+}
+let currentCode = readInitialCode();
+export function getSelectedCountyCode() { return currentCode; }
+export function setSelectedCountyCode(code) {
+  if (!isValidCountyCode(code) || code === currentCode) return currentCode;
+  currentCode = code;
+  try { globalThis.localStorage?.setItem(STORAGE_KEY, currentCode); } catch {}
+  for (const fn of listeners) fn(currentCode);
+  return currentCode;
+}
+export function subscribeSelectedCounty(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+1C. Unit Test Suite: src/config/county.test.mjs (Must Pass 7/7)
+import test from "node:test";
+import assert from "node:assert/strict";
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+mem.set("bsk_county_code", "999");
+const K = await import("./kenyaCounties.js");
+const S = await import("./countyStore.js");
+
+test("47 unique counties, codes 001-047, valid regions", () => {
+  assert.equal(K.KENYA_47_COUNTIES.length, 47);
+  const codes = K.KENYA_47_COUNTIES.map((c) => c.code).sort();
+  assert.deepEqual(codes, Array.from({ length: 47 }, (_, i) => String(i + 1).padStart(3, "0")));
+  for (const c of K.KENYA_47_COUNTIES) {
+    assert.ok(K.REGION_ORDER.includes(c.region), c.name);
+    assert.ok(c.multiplier >= 0.9 && c.multiplier <= 1.3, c.name);
+  }
+  assert.equal(K.getCountyByCode("047").multiplier, 1);
+});
+test("data is frozen; unknown code falls back to Nairobi", () => {
+  assert.throws(() => { K.KENYA_47_COUNTIES[0].multiplier = 9; });
+  assert.equal(K.getCountyByCode("999").name, "Nairobi");
+  assert.equal(K.getCountyByCode().name, "Nairobi");
+});
+test("Form 07: Nairobi -> Mombasa is +7%, not +14.49%", () => {
+  for (const base of [1_234_567, 8_765_432, 15_000_000]) {
+    const nbo = K.calculateForm07WithMEP({ baseNairobiCost: base, countyCode: "047" });
+    const msa = K.calculateForm07WithMEP({ baseNairobiCost: base, countyCode: "001" });
+    const pct = (msa.grandTotal / nbo.grandTotal - 1) * 100;
+    assert.ok(Math.abs(pct - 7) < 0.01, `got ${pct}`);
+    assert.equal(msa.grandTotal, msa.adjustedBase + msa.mepTotal);
+  }
+});
+test("Form 07: no MEP, and area fallback", () => {
+  const r = K.calculateForm07WithMEP({ baseNairobiCost: 1_000_000, includeMEP: false, countyCode: "001" });
+  assert.equal(r.grandTotal, 1_070_000);
+  const f = K.calculateForm07WithMEP({ baseNairobiCost: 0, floorAreaSqm: 100, countyCode: "047" });
+  assert.equal(f.basis, "area");
+  assert.equal(f.mepTotal, 100 * 4000 + 100 * 3500);
+});
+test("line items: cheap rates keep the county effect (no unit-rate rounding)", () => {
+  const { lines, subtotal } = K.priceLineItems([{ id: "nails", quantity: 5000, baseRate: 8 }], "042");
+  assert.equal(lines[0].total, 37200);
+  assert.equal(subtotal, 37200);
+});
+test("bad inputs count as 0", () => {
+  assert.equal(K.applyCountyMultiplier("", "001"), 0);
+  assert.equal(K.applyCountyMultiplier(-5, "001"), 0);
+  assert.equal(K.applyCountyMultiplier(NaN, "001"), 0);
+});
+test("store: ignores stale storage, validates, persists", () => {
+  assert.equal(S.getSelectedCountyCode(), "047");
+  S.setSelectedCountyCode("nope");
+  assert.equal(S.getSelectedCountyCode(), "047");
+  let ticks = 0;
+  const off = S.subscribeSelectedCounty(() => ticks++);
+  S.setSelectedCountyCode("001");
+  assert.equal(S.getSelectedCountyCode(), "001");
+  assert.equal(mem.get("bsk_county_code"), "001");
+  assert.equal(ticks, 1);
+  off();
+});
+1D. Full 12-Trade Catalog (FORM_LIVE_RATES, INTERIOR_LIVE_RATES, MEP_INTERIOR_RATES)
+export const FORM_LIVE_RATES = {
+  // 01. Roofing (Nairobi Carpenters, Afrihome Mabati, JengaHub, Smart Builders)
+  form01: [
+    { id: "mabati-g28", category: "material", name: "Roofing Mabati Gauge 28 (Box Profile)", price: 580, unit: "/linear m", trendPct: 1.8, low: 555, high: 605, average: 578 },
+    { id: "mabati-g30", category: "material", name: "Corrugated Mabati Gauge 30", price: 520, unit: "/linear m", trendPct: 1.4, low: 495, high: 540, average: 516 },
+    { id: "mabati-g26", category: "material", name: "Heavy-Duty Box Profile Mabati G26", price: 720, unit: "/linear m", trendPct: 1.6, low: 695, high: 745, average: 718 },
+    { id: "stone-coated-tile", category: "material", name: "Stone-Coated Roofing Tiles", price: 2800, unit: "/m²", trendPct: 1.2, low: 2720, high: 2890, average: 2795 },
+    { id: "ridge-cap-g28", category: "material", name: "Color-Matched Ridge Cap (G28)", price: 431, unit: "/piece", trendPct: 0.9, low: 415, high: 450, average: 430 },
+    { id: "valley-flashing-g28", category: "material", name: "Roof Valley & Wall Flashing (G28)", price: 345, unit: "/linear m", trendPct: 0.6, low: 330, high: 360, average: 344 },
+    { id: "cypress-2x4", category: "material", name: "Treated Cypress Timber 2\"×4\"", price: 45, unit: "/ft", trendPct: 2.1, low: 42, high: 48, average: 44 },
+    { id: "upvc-gutter", category: "material", name: "UPVC Rainwater Gutter (Supplied & Fitted)", price: 388, unit: "/linear m", trendPct: 0.5, low: 375, high: 405, average: 387 },
+    { id: "roof-covering-labour", category: "labour", name: "Roof Covering Installation Labour", price: 800, unit: "/m²", trendPct: 0.0, low: 600, high: 1200, average: 800 },
+    { id: "roof-carpenter-labour", category: "labour", name: "Roofing Carpenter (Fundi wa Mbao)", price: 1400, unit: "/day", trendPct: 0.0, low: 1000, high: 1800, average: 1400 }
+  ],
+  // 02. Foundation & Walling (BuyMore Mall, Safeworld Steel, Construction Kenya, Shabbiri, JimHouse, Integrum, JengaHub)
+  form02: [
+    { id: "cement-325", category: "material", name: "Portland Cement (32.5R Masonry)", price: 760, unit: "/50kg bag", trendPct: -2.4, low: 738, high: 783, average: 760 },
+    { id: "cement-425", category: "material", name: "Structural Cement (42.5N Concrete)", price: 855, unit: "/50kg bag", trendPct: 1.4, low: 830, high: 880, average: 852 },
+    { id: "rebar-d12", category: "material", name: "Structural Steel Rebar D12 (12m)", price: 1290, unit: "/bar", trendPct: 3.2, low: 1240, high: 1335, average: 1284 },
+    { id: "rebar-d10", category: "material", name: "Deformed Steel Rebar D10 (12m)", price: 920, unit: "/bar", trendPct: 2.6, low: 885, high: 950, average: 915 },
+    { id: "rebar-d8", category: "material", name: "Steel Stirrup Bar D8 (12m)", price: 605, unit: "/bar", trendPct: 1.8, low: 580, high: 630, average: 602 },
+    { id: "river-sand", category: "material", name: "Clean River Sand (Delivered)", price: 2050, unit: "/tonne", trendPct: 4.1, low: 1920, high: 2150, average: 2032 },
+    { id: "ballast-34", category: "material", name: "Crushed Ballast 3/4\" (Grade A)", price: 1800, unit: "/tonne", trendPct: 1.1, low: 1720, high: 1860, average: 1790 },
+    { id: "cut-stone", category: "material", name: "Machine-Cut Quarry Stone (6\"×9\")", price: 45, unit: "/piece", trendPct: 1.5, low: 42, high: 48, average: 45 },
+    { id: "binding-wire", category: "material", name: "Galvanized Binding Wire (25kg Roll)", price: 3500, unit: "/roll", trendPct: 0.8, low: 3400, high: 3620, average: 3490 },
+    { id: "hoop-iron", category: "material", name: "Walling Hoop Iron (20kg Roll)", price: 3000, unit: "/roll", trendPct: 0.5, low: 2900, high: 3100, average: 2995 },
+    { id: "dpm-roll", category: "material", name: "Damp Proof Membrane (DPM Heavy-Duty)", price: 4500, unit: "/roll", trendPct: 0.0, low: 4350, high: 4650, average: 4500 },
+    { id: "mason-labour", category: "labour", name: "Mason (Fundi wa Mawe)", price: 1500, unit: "/day", trendPct: 0.0, low: 1200, high: 2000, average: 1500 },
+    { id: "steel-fixer-labour", category: "labour", name: "Steel Fixer Labour", price: 1500, unit: "/day", trendPct: 0.0, low: 1200, high: 2000, average: 1500 },
+    { id: "trench-excavation", category: "labour", name: "Foundation Trench Excavation (Manual)", price: 870, unit: "/m³", trendPct: 0.0, low: 780, high: 950, average: 870 }
+  ],
+  // 03. Cabro Paving & Driveways (Pro Pavers, Nairobi Concrete Solutions, TrustPartner GeoGroup)
+  form03: [
+    { id: "cabro-50mm", category: "material", name: "Cabro Paver Blocks 50mm (Light Duty)", price: 720, unit: "/m²", trendPct: -0.4, low: 700, high: 750, average: 722 },
+    { id: "cabro-60mm", category: "material", name: "Cabro Paver Blocks 60mm (Ordinary Grey)", price: 805, unit: "/m²", trendPct: -0.6, low: 790, high: 830, average: 809 },
+    { id: "cabro-80mm", category: "material", name: "Cabro Paver Blocks 80mm (Heavy-Duty)", price: 1100, unit: "/m²", trendPct: 0.4, low: 1060, high: 1140, average: 1098 },
+    { id: "cabro-60mm-colored", category: "material", name: "Colored Cabro Blocks 60mm", price: 1250, unit: "/m²", trendPct: 0.8, low: 1210, high: 1290, average: 1246 },
+    { id: "quarry-dust", category: "material", name: "Quarry Dust (Bedding Layer)", price: 1050, unit: "/tonne", trendPct: 1.9, low: 980, high: 1120, average: 1042 },
+    { id: "hardcore", category: "material", name: "Hardcore Sub-Base Fill", price: 850, unit: "/tonne", trendPct: 1.1, low: 790, high: 910, average: 845 },
+    { id: "murram", category: "material", name: "Compacted Murram Sub-Grade", price: 850, unit: "/tonne", trendPct: 0.7, low: 780, high: 900, average: 840 },
+    { id: "cabro-laying-labour", category: "labour", name: "Cabro Block Laying Labour", price: 400, unit: "/m²", trendPct: 0.0, low: 300, high: 500, average: 400 },
+    { id: "cabro-base-prep", category: "labour", name: "Sub-Base Prep & Compaction Labour", price: 600, unit: "/m²", trendPct: 0.0, low: 400, high: 800, average: 600 }
+  ],
+  // 04. Septic Tank & Drainage (Redbay Group, Biotank, TrustedBuilder, BuyMore Mall, TujengeKE, Integrum, JengaHub)
+  form04: [
+    { id: "biodigester-1m3", category: "material", name: "Prefabricated Biodigester (1m³ / 15 Users)", price: 85000, unit: "/unit", trendPct: 0.8, low: 82000, high: 88000, average: 84800 },
+    { id: "biotank-compact", category: "material", name: "Biotank Compact Biodigester (1–10 Users)", price: 44500, unit: "/unit", trendPct: 0.5, low: 43000, high: 46000, average: 44400 },
+    { id: "plastic-septic-2000l", category: "material", name: "Horizontal Plastic Septic Tank (2,000L)", price: 50000, unit: "/unit", trendPct: 1.4, low: 48500, high: 52000, average: 49900 },
+    { id: "upvc-110mm", category: "material", name: "uPVC Soil & Waste Pipe 110mm (6m)", price: 1500, unit: "/6m length", trendPct: 1.9, low: 1420, high: 1580, average: 1490 },
+    { id: "manhole-polymer", category: "material", name: "Polymer Manhole Cover (600×600mm)", price: 2200, unit: "/unit", trendPct: 0.4, low: 2100, high: 2350, average: 2190 },
+    { id: "manhole-cast-iron", category: "material", name: "Cast Iron Manhole Grating (A15)", price: 7300, unit: "/unit", trendPct: 1.1, low: 7050, high: 7500, average: 7280 },
+    { id: "waterproof-cement", category: "material", name: "Waterproof Cement Compound", price: 120, unit: "/kg", trendPct: 0.0, low: 115, high: 130, average: 120 },
+    { id: "biodigester-enzymes", category: "material", name: "Biodigester Starter Enzymes (1kg)", price: 2500, unit: "/pack", trendPct: 1.2, low: 2350, high: 2650, average: 2490 },
+    { id: "plumber-labour", category: "labour", name: "Plumber / Drainage Fundi", price: 1800, unit: "/day", trendPct: 0.0, low: 1500, high: 2500, average: 1800 },
+    { id: "pit-excavation", category: "labour", name: "Deep Septic Pit Excavation (1.5–3m)", price: 1250, unit: "/m³", trendPct: 0.0, low: 1120, high: 1400, average: 1250 }
+  ],
+  // 05. House Painting (Shabbiri Hardware, Ali Glaziers, Gypsum Ceiling Supplies, Crown Paints, JengaHub)
+  form05: [
+    { id: "weatherguard-20l", category: "material", name: "Weatherguard Silicone Exterior Paint", price: 15500, unit: "/20L tin", trendPct: 0.9, low: 15100, high: 15850, average: 15475 },
+    { id: "silk-vinyl-20l", category: "material", name: "Crown Silk Vinyl Interior Emulsion", price: 14000, unit: "/20L tin", trendPct: 1.3, low: 13500, high: 14500, average: 13960 },
+    { id: "vinyl-matt-20l", category: "material", name: "Crown Vinyl Matt Luxury Emulsion", price: 14000, unit: "/20L tin", trendPct: 0.7, low: 13600, high: 14400, average: 13980 },
+    { id: "covermatt-20l", category: "material", name: "Crown Covermatt Emulsion / Undercoat", price: 4300, unit: "/20L tin", trendPct: -0.5, low: 4150, high: 4450, average: 4310 },
+    { id: "super-gloss-4l", category: "material", name: "Crown Super Gloss Oil Paint", price: 3200, unit: "/4L tin", trendPct: 1.1, low: 3050, high: 3350, average: 3190 },
+    { id: "ruff-n-tuff-30kg", category: "material", name: "Ruff 'n' Tuff Textured Exterior Coat", price: 4600, unit: "/30kg bucket", trendPct: 0.6, low: 4400, high: 4850, average: 4590 },
+    { id: "wallplast-25kg", category: "material", name: "Wallplast Skim Coat Filler", price: 1500, unit: "/25kg bag", trendPct: 0.7, low: 1420, high: 1580, average: 1495 },
+    { id: "metal-primer-4l", category: "material", name: "Red/Grey Oxide Metal Primer", price: 1500, unit: "/4L tin", trendPct: 0.4, low: 1450, high: 1580, average: 1500 },
+    { id: "painter-daily-labour", category: "labour", name: "House Painter (Fundi Daily Rate)", price: 1150, unit: "/day", trendPct: 0.0, low: 800, high: 1500, average: 1150 },
+    { id: "painter-sqft-labour", category: "labour", name: "Interior/Exterior Painting Labour", price: 45, unit: "/sqft", trendPct: 0.0, low: 30, high: 60, average: 45 }
+  ],
+  // 06. Windows & Doors (Platinum Glass & Aluminium, Suimas Interiors, AluminiumPro Kenya, Randtech Kenya, Jumia)
+  form06: [
+    { id: "alu-sliding-win", category: "material", name: "Aluminium Sliding Window (Single-Glazed)", price: 8750, unit: "/m²", trendPct: 2.2, low: 8200, high: 9200, average: 8700 },
+    { id: "alu-casement-win", category: "material", name: "Aluminium Casement Window (Single-Glazed)", price: 7500, unit: "/m²", trendPct: 1.6, low: 7100, high: 7900, average: 7460 },
+    { id: "alu-fixed-win", category: "material", name: "Fixed Aluminium Window (Single-Glazed)", price: 6000, unit: "/m²", trendPct: 1.0, low: 5600, high: 6400, average: 5980 },
+    { id: "alu-double-glazed", category: "material", name: "Double-Glazed Sliding Window", price: 12250, unit: "/m²", trendPct: 2.8, low: 11500, high: 12900, average: 12180 },
+    { id: "alu-sliding-door", category: "material", name: "Double-Track Aluminium Sliding Door", price: 50000, unit: "/unit", trendPct: 2.5, low: 47500, high: 53000, average: 49800 },
+    { id: "alu-glass-door", category: "material", name: "Aluminium Glass Door (2,000×800mm)", price: 14500, unit: "/unit", trendPct: 1.1, low: 13900, high: 15100, average: 14450 },
+    { id: "mahogany-flush-door", category: "material", name: "Mahogany Flush Door (32\"×80\")", price: 4000, unit: "/unit", trendPct: 0.5, low: 3800, high: 4300, average: 4020 },
+    { id: "mahogany-solid-door", category: "material", name: "Solid Mahogany Panel Door (32\"×80\")", price: 21000, unit: "/unit", trendPct: 1.4, low: 19800, high: 22500, average: 20900 },
+    { id: "mortise-lock", category: "material", name: "Heavy-Duty Mortise Door Lock Set", price: 2900, unit: "/set", trendPct: 0.8, low: 1450, high: 3600, average: 2750 },
+    { id: "brass-hinges", category: "material", name: "Oxford 4\" Brass Hinges", price: 230, unit: "/pair", trendPct: 0.0, low: 210, high: 250, average: 230 },
+    { id: "window-install-labour", category: "labour", name: "Aluminium Window Fitting Labour", price: 2500, unit: "/window", trendPct: 0.0, low: 2000, high: 3500, average: 2500 },
+    { id: "opening-prep-labour", category: "labour", name: "Wall-Opening Prep & Sealing Labour", price: 2000, unit: "/opening", trendPct: 0.0, low: 1500, high: 2500, average: 2000 }
+  ],
+  // 07. Full House Construction (Integrum 2026 Handbook, JengaHub, Construction Kenya, Nairobi Concrete Solutions)
+  form07: [
+    { id: "cement-425-bulk", category: "material", name: "Structural Concrete Cement (42.5N)", price: 855, unit: "/50kg bag", trendPct: 1.4, low: 830, high: 880, average: 852 },
+    { id: "brc-a142", category: "material", name: "BRC Slab Mesh A142 (2.4m×1.2m)", price: 1350, unit: "/sheet", trendPct: 2.7, low: 1260, high: 1420, average: 1340 },
+    { id: "brc-a98", category: "material", name: "BRC Mesh A98 (Standard Roll)", price: 26000, unit: "/roll", trendPct: 2.1, low: 24800, high: 27000, average: 25800 },
+    { id: "stone-walling-laid", category: "material", name: "200mm Machine-Cut Stone Walling (Laid)", price: 2380, unit: "/m²", trendPct: 3.0, low: 2250, high: 2450, average: 2360 },
+    { id: "haulage-20t", category: "material", name: "20-Tonne Aggregate Haulage Truck", price: 25400, unit: "/trip", trendPct: 4.5, low: 23800, high: 26500, average: 25100 },
+    { id: "site-foreman", category: "labour", name: "Site Foreman / Supervisor", price: 2500, unit: "/day", trendPct: 0.0, low: 2000, high: 3500, average: 2500 },
+    { id: "fundi-labour", category: "labour", name: "Artisan / Fundi Grade III Labour", price: 1474, unit: "/day", trendPct: 0.0, low: 1200, high: 2000, average: 1474 },
+    { id: "casual-labour", category: "labour", name: "Site Casual Labourer (Gazetted)", price: 868, unit: "/day", trendPct: 0.0, low: 600, high: 1000, average: 868 },
+    { id: "turnkey-labour-only", category: "labour", name: "Main Contractor (Labour Only)", price: 3200, unit: "/sqft", trendPct: 0.0, low: 2500, high: 4500, average: 3200 }
+  ]
+}; 
+export const INTERIOR_LIVE_RATES = {
+  // 08. Tiling & Flooring (Aalis Studios 2026, JengaHub Contractor Rates)
+  form08: [
+    { id: "ceramic-floor-tile", category: "material", name: "Ceramic Floor Tiles (Standard)", price: 1100, unit: "/m²", trendPct: 1.2, low: 835, high: 1450, average: 1090 },
+    { id: "porcelain-tile", category: "material", name: "Porcelain Floor Tiles (Large Format)", price: 1850, unit: "/m²", trendPct: 1.8, low: 1460, high: 2200, average: 1830 },
+    { id: "bathroom-wall-tile", category: "material", name: "Ceramic Wall Tiles (30×60cm)", price: 1350, unit: "/m²", trendPct: 0.9, low: 1100, high: 1600, average: 1340 },
+    { id: "fluted-mdf-wall", category: "material", name: "Fluted MDF Feature Wall Panel", price: 5500, unit: "/m²", trendPct: 2.4, low: 4500, high: 7000, average: 5450 },
+    { id: "stone-cladding", category: "material", name: "Natural / Artificial Stone Wall Cladding", price: 3800, unit: "/m²", trendPct: 1.5, low: 2500, high: 6000, average: 3750 },
+    { id: "tiler-sqm-labour", category: "labour", name: "Floor & Wall Tiling Labour", price: 450, unit: "/m²", trendPct: 0.0, low: 300, high: 600, average: 450 },
+    { id: "tiler-daily-labour", category: "labour", name: "Tiler (Fundi Daily Rate)", price: 1600, unit: "/day", trendPct: 0.0, low: 1200, high: 2000, average: 1600 }
+  ],
+  // 09. Gypsum & Ceiling (Jumbo Sales, Gypsum Kenya, Gypco Interiors, Gypsum Ceiling Supplies)
+  form09: [
+    { id: "gypsum-hada-9mm", category: "material", name: "Hada Gypsum Board (9mm, 4ft×8ft)", price: 750, unit: "/board", trendPct: 0.8, low: 720, high: 800, average: 750 },
+    { id: "gypsum-knauf-9mm", category: "material", name: "Knauf Gypsum Board (9.5mm)", price: 1200, unit: "/board", trendPct: 1.4, low: 1050, high: 1300, average: 1190 },
+    { id: "gypsum-gyproc-12mm", category: "material", name: "Gyproc Gypsum Board (12mm)", price: 1550, unit: "/board", trendPct: 1.1, low: 1450, high: 1650, average: 1540 },
+    { id: "gypsum-fire-125mm", category: "material", name: "Fire-Rated Gypsum Board (12.5mm)", price: 1600, unit: "/board", trendPct: 1.3, low: 1500, high: 1700, average: 1590 },
+    { id: "fibre-cement-board", category: "material", name: "Fibre Cement Board (Wet Areas)", price: 3900, unit: "/board", trendPct: 1.7, low: 3700, high: 4100, average: 3880 },
+    { id: "pvc-ceiling-panel", category: "material", name: "PVC Ceiling Panel (250mm×5.8m)", price: 850, unit: "/panel", trendPct: 0.6, low: 800, high: 920, average: 845 },
+    { id: "pu-cornice", category: "material", name: "Fiber / PU Decorative Cornice", price: 600, unit: "/piece", trendPct: 0.5, low: 550, high: 650, average: 595 },
+    { id: "gypsum-skimming", category: "material", name: "Gypsum Skimming Filler (5–10kg)", price: 850, unit: "/pack", trendPct: 0.4, low: 780, high: 920, average: 845 },
+    { id: "gypsum-install-labour", category: "labour", name: "Gypsum Ceiling Installation Labour", price: 1000, unit: "/m²", trendPct: 0.0, low: 850, high: 1200, average: 1000 }
+  ],
+  // 10. Kitchen & Cabinetry (Interior Finishes Kenya 2026, Aalis Studios 2026, JengaHub)
+  form10: [
+    { id: "mdf-18mm", category: "material", name: "Plain MDF Board (18mm, 8×4ft)", price: 3000, unit: "/sheet", trendPct: 1.2, low: 2850, high: 3200, average: 2980 },
+    { id: "melamine-18mm", category: "material", name: "Melamine-Faced Board (18mm, 8×4ft)", price: 3900, unit: "/sheet", trendPct: 1.5, low: 3750, high: 4300, average: 3920 },
+    { id: "blockboard-18mm", category: "material", name: "Blockboard (18mm, 8×4ft)", price: 3400, unit: "/sheet", trendPct: 0.9, low: 3300, high: 3500, average: 3390 },
+    { id: "marine-board-18mm", category: "material", name: "Marine Plywood Board (18mm)", price: 2700, unit: "/sheet", trendPct: 1.1, low: 2400, high: 3000, average: 2680 },
+    { id: "granite-countertop", category: "material", name: "Local Granite Countertop (Supply & Install)", price: 20000, unit: "/m²", trendPct: 2.0, low: 15000, high: 25000, average: 19800 },
+    { id: "quartz-countertop", category: "material", name: "Engineered Quartz Countertop", price: 30000, unit: "/m²", trendPct: 2.6, low: 22000, high: 40000, average: 29500 },
+    { id: "mdf-base-cabinet", category: "material", name: "18mm MDF Base Cabinet (Soft-Close)", price: 21500, unit: "/linear m", trendPct: 1.4, low: 18000, high: 25000, average: 21200 },
+    { id: "mdf-wardrobe", category: "material", name: "18mm MDF Full-Height Wardrobe", price: 16500, unit: "/linear m", trendPct: 1.0, low: 15000, high: 18000, average: 16400 },
+    { id: "cabinet-carpenter-labour", category: "labour", name: "Cabinetry & Joinery Carpenter", price: 1500, unit: "/day", trendPct: 0.0, low: 1000, high: 1800, average: 1500 }
+  ],
+  // 11. Plumbing & Sanitary Ware (Aalis Studios 2026, APS PPR Kenya, JengaHub)
+  form11: [
+    { id: "wc-close-coupled", category: "material", name: "Close-Coupled WC Toilet Suite", price: 13000, unit: "/unit", trendPct: 1.1, low: 8000, high: 18000, average: 12800 },
+    { id: "wc-wall-hung", category: "material", name: "Wall-Hung WC + Concealed Cistern", price: 52000, unit: "/unit", trendPct: 2.3, low: 35000, high: 80000, average: 51000 },
+    { id: "frameless-shower", category: "material", name: "Frameless 6mm Glass Shower Enclosure", price: 55000, unit: "/unit", trendPct: 1.7, low: 40000, high: 80000, average: 54000 },
+    { id: "ppr-pipe-20mm", category: "material", name: "PPR Pressure Pipe 20mm (1/2\" × 4m)", price: 202, unit: "/4m length", trendPct: 0.8, low: 171, high: 220, average: 198 },
+    { id: "ppr-pipe-25mm", category: "material", name: "PPR Pressure Pipe 25mm (3/4\" × 4m)", price: 310, unit: "/4m length", trendPct: 1.0, low: 275, high: 330, average: 305 },
+    { id: "ppr-pipe-32mm", category: "material", name: "PPR Pressure Pipe 32mm (1\" × 4m)", price: 488, unit: "/4m length", trendPct: 1.2, low: 446, high: 520, average: 482 },
+    { id: "plumber-point-labour", category: "labour", name: "Plumbing Point Piping & Fitting", price: 1150, unit: "/point", trendPct: 0.0, low: 800, high: 1500, average: 1150 },
+    { id: "plumber-daily-labour", category: "labour", name: "Licensed Plumber (Daily Rate)", price: 2000, unit: "/day", trendPct: 0.0, low: 1500, high: 2500, average: 2000 }
+2026 Kenya-economy product and labour catalog for Plumbing & Sanitary Ware and Electrical & Lighting under Interior & Fit-Out, export const MEP_INTERIOR_RATES = {
+  // Plumbing & Sanitary Ware (Aalis Studios, Wema Interiors, Jumia, APS Piping, JengaHub)
+  plumbing: [
+    { id: "wc-close-coupled", category: "material", name: "Close-Coupled WC Toilet Suite", price: 13000, unit: "/unit", trendPct: 1.1, low: 8000, high: 18000, average: 12800 },
+    { id: "wc-wall-hung", category: "material", name: "Wall-Hung WC + Concealed Cistern", price: 52000, unit: "/unit", trendPct: 2.3, low: 35000, high: 80000, average: 51000 },
+    { id: "frameless-shower", category: "material", name: "Frameless 6mm Glass Shower Enclosure", price: 55000, unit: "/unit", trendPct: 1.7, low: 40000, high: 80000, average: 54000 },
+    { id: "instant-shower-4t", category: "material", name: "4T Fame Superducha Instant Shower", price: 2300, unit: "/unit", trendPct: 0.9, low: 2100, high: 2500, average: 2290 },
+    { id: "basin-mixer", category: "material", name: "Chrome Basin Mixer Tap", price: 1600, unit: "/unit", trendPct: 0.6, low: 1200, high: 2500, average: 1580 },
+    { id: "kitchen-mixer", category: "material", name: "Swivel Spout Kitchen Sink Mixer", price: 1500, unit: "/unit", trendPct: 0.5, low: 1300, high: 2000, average: 1490 },
+    { id: "shower-mixer", category: "material", name: "Wall-Mounted Hot/Cold Shower Mixer", price: 2800, unit: "/unit", trendPct: 1.0, low: 2500, high: 3500, average: 2780 },
+    { id: "ppr-pipe-20mm", category: "material", name: "PPR Pressure Pipe 20mm (1/2\" × 4m)", price: 202, unit: "/4m length", trendPct: 0.8, low: 171, high: 220, average: 198 },
+    { id: "ppr-pipe-25mm", category: "material", name: "PPR Pressure Pipe 25mm (3/4\" × 4m)", price: 310, unit: "/4m length", trendPct: 1.0, low: 275, high: 330, average: 305 },
+    { id: "ppr-pipe-32mm", category: "material", name: "PPR Pressure Pipe 32mm (1\" × 4m)", price: 488, unit: "/4m length", trendPct: 1.2, low: 446, high: 520, average: 482 },
+    { id: "plumber-point-labour", category: "labour", name: "Plumbing Point Piping & Fitting", price: 1150, unit: "/point", trendPct: 0.0, low: 800, high: 1500, average: 1150 },
+    { id: "plumber-daily-labour", category: "labour", name: "Licensed Plumber (Daily Rate)", price: 2000, unit: "/day", trendPct: 0.0, low: 1500, high: 2500, average: 2000 }
+  ],
+  // Electrical & Lighting (TDK Solutions, Tronic Kenya, PowerBuild, Kenya Lampshades, Technics, Jumia, JengaHub)
+  electrical: [
+    { id: "cable-25mm-single", category: "material", name: "2.5mm Single Core Cable (90m Roll)", price: 7700, unit: "/roll", trendPct: 2.9, low: 7400, high: 7900, average: 7650 },
+    { id: "cable-15mm-twin", category: "material", name: "1.5mm Twin & Earth Cable (90m Roll)", price: 3200, unit: "/roll", trendPct: 2.1, low: 2950, high: 3450, average: 3180 },
+    { id: "cable-15mm-single", category: "material", name: "1.5mm Single Core Lighting Cable (90m)", price: 1550, unit: "/roll", trendPct: 1.6, low: 1390, high: 1650, average: 1530 },
+    { id: "consumer-unit-8way", category: "material", name: "8-Way Consumer Unit (Tronic / DB Box)", price: 2590, unit: "/unit", trendPct: 1.2, low: 2300, high: 2950, average: 2560 },
+    { id: "twin-socket-13a", category: "material", name: "13A Twin Switched Socket Outlet", price: 300, unit: "/piece", trendPct: 0.5, low: 200, high: 400, average: 295 },
+    { id: "single-socket-13a", category: "material", name: "13A Single Switched Socket Outlet", price: 250, unit: "/piece", trendPct: 0.4, low: 200, high: 300, average: 245 },
+    { id: "switch-1gang-2way", category: "material", name: "1-Gang 2-Way Light Switch", price: 150, unit: "/piece", trendPct: 0.0, low: 100, high: 200, average: 150 },
+    { id: "switch-2gang-2way", category: "material", name: "2-Gang 2-Way Light Switch", price: 200, unit: "/piece", trendPct: 0.0, low: 160, high: 250, average: 200 },
+    { id: "cooker-unit-45a", category: "material", name: "45A Cooker / Instant Shower DP Unit", price: 650, unit: "/unit", trendPct: 0.8, low: 550, high: 750, average: 645 },
+    { id: "electrician-point-labour", category: "labour", name: "Electrical Point Wiring & Termination", price: 750, unit: "/point", trendPct: 0.0, low: 500, high: 1000, average: 750 },
+    { id: "electrician-daily-labour", category: "labour", name: "EPRA-Licensed Electrician (Daily Rate)", price: 2000, unit: "/day", trendPct: 0.0, low: 1500, high: 2500, average: 2000 }
+  ]
+};
+In Form 07 (Full House Construction), add an "Include Plumbing & Electrical (MEP)" toggle (default true) using the helper and UI snippet below.
+When toggled ON, add a 13% MEP allowance (7% Plumbing & Sanitary + 6% Electrical & Lighting) on top of the structural base cost—or KSh 7,500/m² if using area-only calculation—and display both lines in the Form 07 quote breakdown.
+When toggled OFF, exclude both MEP lines from the Form 07 grand total and show a note that Plumbing & Electrical are quoted separately under Interior & Fit-Out
+// Kenya 2026 MEP Allowance Config (IQSK 12–15% residential benchmark)
+export const FORM07_MEP_BENCHMARKS = {
+  plumbingShare: 0.07,     // 7% of structural/base build cost
+  electricalShare: 0.06,   // 6% of structural/base build cost
+  perSqmFallback: {
+    plumbing: 4000,        // KSh 4,000 / m² (pipes, sanitaryware, labour)
+    electrical: 3500       // KSh 3,500 / m² (cables, DB, sockets, lighting, labour)
+  }
+};
+export function calculateForm07WithMEP({ baseBuildCost, floorAreaSqm, includeMEP }) {
+  if (!includeMEP) {
+    return {
+      plumbingAllowance: 0,
+      electricalAllowance: 0,
+      mepTotal: 0,
+      grandTotal: baseBuildCost
+    };
+  }
+  // Use percentage of base build cost (or per-m² fallback if baseBuildCost is 0)
+  const plumbingAllowance = baseBuildCost > 0
+    ? Math.round(baseBuildCost * FORM07_MEP_BENCHMARKS.plumbingShare)
+    : Math.round(floorAreaSqm * FORM07_MEP_BENCHMARKS.perSqmFallback.plumbing);
+  const electricalAllowance = baseBuildCost > 0
+    ? Math.round(baseBuildCost * FORM07_MEP_BENCHMARKS.electricalShare)
+    : Math.round(floorAreaSqm * FORM07_MEP_BENCHMARKS.perSqmFallback.electrical);
+  const mepTotal = plumbingAllowance + electricalAllowance;
+  return {
+    plumbingAllowance,
+    electricalAllowance,
+    mepTotal,
+    grandTotal: baseBuildCost + mepTotal
+  };
+}{/* Drop inside Form 07 Specification & Sizing card */}
+<div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 mt-3">
+  <label className="flex items-center justify-between gap-3 cursor-pointer">
+    <div>
+      <div className="text-sm font-semibold text-slate-900">
+        Include Plumbing & Electrical (MEP)
+      </div>
+      <div className="text-xs text-slate-500">
+        Adds Kenya standard 13% MEP allowance (7% Plumbing • 6% Electrical)
+      </div>
+    </div>
+    <input
+      type="checkbox"
+      checked={includeMEP}
+      onChange={(e) => setIncludeMEP(e.target.checked)}
+      className="h-4 w-4 accent-amber-600 rounded"
+    />
+  </label>
+  {includeMEP && (
+    <div className="mt-2.5 pt-2.5 border-t border-slate-200 text-xs text-slate-700 space-y-1">
+      <div className="flex justify-between">
+        <span>Plumbing & Sanitary Allowance (7%)</span>
+        <span className="font-medium">KSh {mep.plumbingAllowance.toLocaleString()}</span>
+      </div>
+      <div className="flex justify-between">
+        <span>Electrical & Lighting Allowance (6%)</span>
+        <span className="font-medium">KSh {mep.electricalAllowance.toLocaleString()}</span>
+      </div>
+    </div>
+  )}
+</div  // 12. Electrical & Lighting (TDK Solutions, Jumia Kenya, BuyMore Mall, JengaHub)
+  form12: [
+    { id: "cable-25mm-single", category: "material", name: "2.5mm Single Core Cable (90m Roll)", price: 7700, unit: "/roll", trendPct: 2.9, low: 7400, high: 7900, average: 7650 },
+    { id: "cable-15mm-twin", category: "material", name: "1.5mm Twin & Earth Cable (90m Roll)", price: 3200, unit: "/roll", trendPct: 2.1, low: 2950, high: 3450, average: 3180 },
+    { id: "cable-15mm-single", category: "material", name: "1.5mm Single Core Lighting Cable (90m)", price: 1550, unit: "/roll", trendPct: 1.6, low: 1390, high: 1650, average: 1530 },
+    { id: "electrician-point-labour", category: "labour", name: "Electrical Point Wiring & Termination", price: 750, unit: "/point", trendPct: 0.0, low: 500, high: 1000, average: 750 },
+    { id: "electrician-daily-labour", category: "labour", name: "EPRA-Licensed Electrician (Daily Rate)", price: 2000, unit: "/day", trendPct: 0.0, low: 1500, high: 2500, average: 2000 }
+  ]
+};
+Phase 1 Done Check: Run node --test src/config/county.test.mjs and confirm 7/7 pass, and verify Form 07 Mombasa (1.07x) is +7% over Nairobi—not +14.49%.
+ 
+Phase 2: Locked-Down Paystack Backend, Webhook & /workspace Recovery
+Paste Phase 2 into Antigravity next. It wires inline Paystack email collection (required by Paystack Inline v2, zero popups), locks down /api/verify-download.js, adds /api/verify-payment.js, /api/paystack-webhook.js, and /api/recover-purchase.js, and provides the verbatim PaystackBuyBar.jsx and RecoverPurchaseCard.jsx components.
+2A. File: src/utils/paystackCheckout.js
+export function getSavedCustomerEmail() {
+  return localStorage.getItem("bsk_customer_email") || "";
+}
+
+export function launchPaystackCheckout({ email, amountKsh, productId, publicKey, onVerified }) {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) {
+    throw new Error("Please enter a valid email for your Paystack receipt and recovery.");
+  }
+  localStorage.setItem("bsk_customer_email", cleanEmail);
+
+  const paystack = new PaystackPop();
+  paystack.newTransaction({
+    key: publicKey, // import.meta.env.VITE_PAYSTACK_PUBLIC_KEY
+    email: cleanEmail,
+    amount: Math.round(amountKsh * 100),
+    currency: "KES",
+    channels: ["mobile_money", "card"],
+    metadata: {
+      productId,
+      custom_fields: [{ display_name: "Product ID", variable_name: "product_id", value: productId }]
+    },
+    onSuccess: async (transaction) => {
+      if (productId === "home-builder-tracker" || productId === "trade-material-calc") {
+        window.location.href = `/api/verify-download?reference=${encodeURIComponent(transaction.reference)}&productId=${encodeURIComponent(productId)}`;
+        onVerified?.({ reference: transaction.reference, productId, amountKsh });
+        return;
+      }
+      const res = await fetch("/api/verify-payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference: transaction.reference, expectedProductId: productId, minAmountKsh: amountKsh })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.verified) throw new Error(data.error || "Payment verification failed.");
+      onVerified?.(data.record);
+    }
+  });
+}
+2B. File: src/components/PaystackBuyBar.jsx (Verbatim)
+import { useState } from "react";
+import { getSavedCustomerEmail, launchPaystackCheckout } from "../utils/paystackCheckout";
+
+export function PaystackBuyBar({ productId, amountKsh, buttonLabel = "Pay with M-Pesa / Card", onVerified }) {
+  const [email, setEmail] = useState(() => getSavedCustomerEmail());
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handlePay = () => {
+    setError("");
+    if (!email.trim() || !email.includes("@")) {
+      setError("Enter a valid email for your Paystack receipt and file recovery.");
+      return;
+    }
+    try {
+      setLoading(true);
+      launchPaystackCheckout({
+        email,
+        amountKsh,
+        productId,
+        publicKey: import.meta.env.VITE_PAYSTACK_PUBLIC_KEY,
+        onVerified: (record) => {
+          setLoading(false);
+          onVerified?.(record);
+        }
+      });
+    } catch (err) {
+      setLoading(false);
+      setError(err.message);
+    }
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email for Paystack receipt & recovery"
+          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={handlePay}
+          disabled={loading}
+          className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+        >
+          {loading ? "Opening Paystack..." : `${buttonLabel} (KSh ${amountKsh.toLocaleString()})`}
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+2C. File: functions/api/verify-download.js (TOOLKITS_KV + 5-Download Cap)
+const PRODUCT_CATALOG = {
+  "home-builder-tracker": { fileKey: "2026-Kenyan-Home-Builder-Budget-MPesa-Tracker.xlsx", amountInKobo: 1500 * 100 },
+  "trade-material-calc": { fileKey: "6-in-1-Trade-Material-Calculator-Spreadsheet.xlsx", amountInKobo: 950 * 100 }
+};
+const MAX_DOWNLOADS_PER_REF = 5;
+
+export async function onRequestGet({ request, env }) {
+  const url = new URL(request.url);
+  const reference = url.searchParams.get("reference")?.trim();
+  const productId = url.searchParams.get("productId")?.trim();
+  const product = PRODUCT_CATALOG[productId];
+  if (!reference || !product) {
+    return new Response(JSON.stringify({ error: "Invalid download request." }), { status: 400, headers: { "Content-Type": "application/json" } });
+  }
+
+  const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+    headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` }
+  });
+  const payload = await verifyRes.json();
+  if (!payload?.status || payload.data?.status !== "success" || payload.data?.currency !== "KES") {
+    return new Response(JSON.stringify({ error: "Payment not verified or incomplete." }), { status: 402, headers: { "Content-Type": "application/json" } });
+  }
+  if (payload.data?.metadata?.productId !== productId) {
+    return new Response(JSON.stringify({ error: "This payment reference was issued for a different item." }), { status: 403, headers: { "Content-Type": "application/json" } });
+  }
+  if ((payload.data?.amount || 0) < product.amountInKobo) {
+    return new Response(JSON.stringify({ error: "Payment amount is below the required KSh price." }), { status: 402, headers: { "Content-Type": "application/json" } });
+  }
+
+  const usageKey = `dl:${reference}`;
+  const existingUsage = await env.TOOLKITS_KV.get(usageKey, { type: "json" });
+  const currentCount = existingUsage?.count || 0;
+  if (currentCount >= MAX_DOWNLOADS_PER_REF) {
+    return new Response(JSON.stringify({ error: "Download limit reached (5/5). Email bldsmartkenya@gmail.com for a reset." }), { status: 429, headers: { "Content-Type": "application/json" } });
+  }
+
+  const fileBuffer = await env.TOOLKITS_KV.get(product.fileKey, { type: "arrayBuffer" });
+  if (!fileBuffer) {
+    return new Response(JSON.stringify({ error: "File not found in storage." }), { status: 404, headers: { "Content-Type": "application/json" } });
+  }
+
+  await env.TOOLKITS_KV.put(usageKey, JSON.stringify({
+    count: currentCount + 1, productId, email: payload.data?.customer?.email || "", lastDownloadAt: new Date().toISOString()
+  }));
+
+  return new Response(fileBuffer, {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${product.fileKey}"`,
+      "Cache-Control": "no-store"
+    }
+  });
+}
+2D. Files: verify-payment.js, paystack-webhook.js & recover-purchase.js
+// functions/api/verify-payment.js
+async function saveVerifiedReceipt(env, data) {
+  const reference = data.reference;
+  const email = (data.customer?.email || "").trim().toLowerCase();
+  const productId = data.metadata?.productId || "single-quote";
+  const record = {
+    reference, email, productId, amountKsh: Math.round((data.amount || 0) / 100),
+    paidAt: data.paid_at || new Date().toISOString(),
+    passExpiresAt: productId === "builder-pass-30d" ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null
+  };
+  await env.TOOLKITS_KV.put(`ref:${reference}`, JSON.stringify(record));
+  if (email) {
+    const emailKey = `email:${email}`;
+    const existing = (await env.TOOLKITS_KV.get(emailKey, { type: "json" })) || [];
+    if (!existing.some((item) => item.reference === reference)) {
+      existing.unshift(record);
+      await env.TOOLKITS_KV.put(emailKey, JSON.stringify(existing.slice(0, 50)));
+    }
+  }
+  return record;
+}
+
+export async function onRequestPost({ request, env }) {
+  const { reference, expectedProductId, minAmountKsh } = await request.json();
+  if (!reference) return new Response(JSON.stringify({ error: "Missing reference" }), { status: 400 });
+  const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+    headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` }
+  });
+  const payload = await verifyRes.json();
+  if (!payload?.status || payload.data?.status !== "success" || payload.data?.currency !== "KES") {
+    return new Response(JSON.stringify({ error: "Payment not verified" }), { status: 402 });
+  }
+  if (expectedProductId && payload.data?.metadata?.productId !== expectedProductId) {
+    return new Response(JSON.stringify({ error: "Product mismatch" }), { status: 403 });
+  }
+  if (minAmountKsh && (payload.data?.amount || 0) < minAmountKsh * 100) {
+    return new Response(JSON.stringify({ error: "Insufficient amount" }), { status: 402 });
+  }
+  const record = await saveVerifiedReceipt(env, payload.data);
+  return new Response(JSON.stringify({ verified: true, record }), { headers: { "Content-Type": "application/json" } });
+}
+// functions/api/paystack-webhook.js
+export async function onRequestPost({ request, env }) {
+  const rawBody = await request.text();
+  const signature = request.headers.get("x-paystack-signature") || "";
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.PAYSTACK_SECRET_KEY), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  const sigBuf = await crypto.subtle.sign("HMAC", key, enc.encode(rawBody));
+  const expectedHex = Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (expectedHex !== signature) return new Response("Invalid signature", { status: 401 });
+
+  const event = JSON.parse(rawBody);
+  if (event.event === "charge.success" && event.data?.currency === "KES") {
+    const data = event.data;
+    const reference = data.reference;
+    const email = (data.customer?.email || "").trim().toLowerCase();
+    const productId = data.metadata?.productId || "single-quote";
+    const record = {
+      reference, email, productId, amountKsh: Math.round((data.amount || 0) / 100),
+      paidAt: data.paid_at || new Date().toISOString(),
+      passExpiresAt: productId === "builder-pass-30d" ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null
+    };
+    await env.TOOLKITS_KV.put(`ref:${reference}`, JSON.stringify(record));
+    if (email) {
+      const emailKey = `email:${email}`;
+      const existing = (await env.TOOLKITS_KV.get(emailKey, { type: "json" })) || [];
+      if (!existing.some((item) => item.reference === reference)) {
+        existing.unshift(record);
+        await env.TOOLKITS_KV.put(emailKey, JSON.stringify(existing.slice(0, 50)));
+      }
+    }
+  }
+  return new Response("OK", { status: 200 });
+}
+// functions/api/recover-purchase.js
+export async function onRequestGet({ request, env }) {
+  const query = (new URL(request.url).searchParams.get("query") || "").trim();
+  if (!query) return new Response(JSON.stringify({ error: "Enter email or Paystack reference." }), { status: 400 });
+
+  if (query.includes("@")) {
+    const records = (await env.TOOLKITS_KV.get(`email:${query.toLowerCase()}`, { type: "json" })) || [];
+    return new Response(JSON.stringify({ records }), { headers: { "Content-Type": "application/json" } });
+  }
+
+  let record = await env.TOOLKITS_KV.get(`ref:${query}`, { type: "json" });
+  if (!record) {
+    const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(query)}`, {
+      headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` }
+    });
+    const payload = await verifyRes.json();
+    if (payload?.status && payload.data?.status === "success" && payload.data?.currency === "KES") {
+      const data = payload.data;
+      record = {
+        reference: data.reference,
+        email: (data.customer?.email || "").trim().toLowerCase(),
+        productId: data.metadata?.productId || "single-quote",
+        amountKsh: Math.round((data.amount || 0) / 100),
+        paidAt: data.paid_at || new Date().toISOString(),
+        passExpiresAt: data.metadata?.productId === "builder-pass-30d" ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null
+      };
+      await env.TOOLKITS_KV.put(`ref:${record.reference}`, JSON.stringify(record));
+    }
+  }
+  return new Response(JSON.stringify({ records: record ? [record] : [] }), { headers: { "Content-Type": "application/json" } });
+}
+2E. File: src/components/RecoverPurchaseCard.jsx (Verbatim)
+import { useState } from "react";
+
+const TOOLKIT_IDS = new Set(["home-builder-tracker", "trade-material-calc"]);
+
+export function RecoverPurchaseCard({ onPassRestored }) {
+  const [query, setQuery] = useState("");
+  const [records, setRecords] = useState([]);
+  const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleRecover = async (e) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+    setLoading(true);
+    setStatus("");
+    try {
+      const res = await fetch(`/api/recover-purchase?query=${encodeURIComponent(query.trim())}`);
+      const data = await res.json();
+      const found = data.records || [];
+      setRecords(found);
+      if (found.length === 0) {
+        setStatus("No verified purchases found for that email or Paystack reference.");
+      } else {
+        const activePass = found.find(
+          (r) => r.productId === "builder-pass-30d" && r.passExpiresAt && new Date(r.passExpiresAt) > new Date()
+        );
+        if (activePass) {
+          localStorage.setItem("bsk_builder_pass", "true");
+          localStorage.setItem("bsk_pass_expiry", activePass.passExpiresAt);
+          onPassRestored?.(activePass);
+        }
+      }
+    } catch {
+      setStatus("Could not reach recovery service. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+      <div>
+        <h3 className="text-base font-semibold text-slate-900">Recover Purchase</h3>
+        <p className="text-xs text-slate-500">
+          Enter the email you used at checkout or your Paystack reference (not your M-Pesa SMS code).
+        </p>
+      </div>
+      <form onSubmit={handleRecover} className="flex flex-col sm:flex-row gap-2">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Checkout email or Paystack reference"
+          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+        />
+        <button type="submit" disabled={loading} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60">
+          {loading ? "Checking..." : "Recover"}
+        </button>
+      </form>
+      {status && <p className="text-xs text-slate-600">{status}</p>}
+      {records.length > 0 && (
+        <ul className="divide-y divide-slate-200 text-sm">
+          {records.map((rec) => (
+            <li key={rec.reference} className="flex items-center justify-between py-2.5 gap-3">
+              <div>
+                <p className="font-medium text-slate-900">{rec.productId}</p>
+                <p className="text-xs text-slate-500">KSh {rec.amountKsh?.toLocaleString()} • Ref: {rec.reference}</p>
+              </div>
+              {TOOLKIT_IDS.has(rec.productId) ? (
+                <a href={`/api/verify-download?reference=${encodeURIComponent(rec.reference)}&productId=${encodeURIComponent(rec.productId)}`} className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">
+                  Download .xlsx
+                </a>
+              ) : (
+                <span className="text-xs font-medium text-emerald-700">
+                  {rec.productId === "builder-pass-30d" ? "Builder Pass Restored" : "Verified Quote"}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-slate-400">
+        Need help with a payment? Email <a href="mailto:bldsmartkenya@gmail.com" className="underline">bldsmartkenya@gmail.com</a>.
+      </p>
+    </div>
+  );
+}
+Phase 2 Done Check: In Paystack Test Mode, pay KSh 950 for trade-material-calc and verify /api/verify-download rejects home-builder-tracker with HTTP 403; open /workspace in Incognito and verify Recover Purchase restores purchases by email.
+ 
+Phase 3: AI Plan Scanner, Free Trial, /privacy & Exact UI Copy
+Paste Phase 3 into Antigravity last. It deploys analyze-plan.js, PrivacyTermsPage.jsx, disclaimers.js, and applies all exact UI copy and layout cleanups in one pass.
+3A. File: functions/api/analyze-plan.js (5 MB + 10/hr KV Rate Limit)
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_SCANS_PER_HOUR = 10;
+const ALLOWED_MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+export async function onRequestPost({ request, env }) {
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const rlKey = `ai_rl:${clientIp}`;
+  const currentCount = Number((await env.TOOLKITS_KV.get(rlKey)) || 0);
+  if (currentCount >= MAX_SCANS_PER_HOUR) {
+    return new Response(JSON.stringify({ error: "Hourly scan limit reached (10/hr)." }), { status: 429 });
+  }
+
+  const formData = await request.formData();
+  const file = formData.get("plan");
+  if (!file || typeof file === "string") return new Response(JSON.stringify({ error: "Upload a PDF, JPG, or PNG floor plan." }), { status: 400 });
+  if (!ALLOWED_MIME_TYPES.has(file.type)) return new Response(JSON.stringify({ error: "Only PDF, JPG, and PNG supported." }), { status: 415 });
+  if (file.size > MAX_FILE_BYTES) return new Response(JSON.stringify({ error: "Floor plan must be under 5 MB." }), { status: 413 });
+
+  await env.TOOLKITS_KV.put(rlKey, String(currentCount + 1), { expirationTtl: 3600 });
+  const base64Data = arrayBufferToBase64(await file.arrayBuffer());
+  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+
+  const geminiRes = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: "Extract residential building measurements from this floor plan for a Kenyan construction estimate. Return JSON with: floorAreaSqm (number), bedrooms (integer), bathrooms (integer), stories (integer), roofType ('pitched-mabati' | 'stone-coated' | 'flat-slab'), and notes (short string)." },
+            { inline_data: { mime_type: file.type, data: base64Data } }
+          ]
+        }],
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    }
+  );
+
+  const geminiData = await geminiRes.json();
+  const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!geminiRes.ok || !rawText) return new Response(JSON.stringify({ error: "Could not read floor plan dimensions." }), { status: 502 });
+  return new Response(rawText, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+}
+3B. File: src/config/disclaimers.js (Verbatim)
+export const BENCHMARK_RATE_LABEL = "2026 Kenya Benchmark Rates (as of Dec 2026)";
+
+export const PDF_BOQ_DISCLAIMER =
+  "Preliminary Estimate (Cap 525 / BORAQS) — Not a Stamped BOQ for statutory approvals, bank valuations, or formal tenders.";
+3C. File: src/pages/PrivacyTermsPage.jsx (Verbatim, /privacy & /terms)
+export function PrivacyTermsPage() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-12 space-y-8 text-slate-700">
+      <header className="space-y-2 border-b border-slate-200 pb-4">
+        <h1 className="text-2xl font-bold text-slate-900">Privacy Policy &amp; Terms of Use</h1>
+        <p className="text-sm text-slate-500">Effective December 2026 • BuildSmart Kenya</p>
+      </header>
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold text-slate-900">1. Privacy (Kenya Data Protection Act, 2019)</h2>
+        <p className="text-sm leading-relaxed">
+          We collect only the email address you enter at checkout to send Paystack payment receipts and enable
+          self-serve file recovery in <strong>Workspace</strong>. Uploaded floor plans are processed ephemerally via
+          the Gemini API solely to extract building dimensions and are not permanently stored, sold, or shared.
+        </p>
+      </section>
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold text-slate-900">2. Digital Goods &amp; Refund Policy</h2>
+        <p className="text-sm leading-relaxed">
+          Quote PDFs and Excel (<code>.xlsx</code>) toolkits are delivered immediately upon M-Pesa or Card confirmation.
+          All digital sales are final once accessed. You can re-download unlocked files anytime in{" "}
+          <a href="/workspace" className="font-medium text-amber-700 underline">Workspace</a> or contact{" "}
+          <a href="mailto:bldsmartkenya@gmail.com" className="font-medium text-amber-700 underline">bldsmartkenya@gmail.com</a>{" "}
+          with your Paystack receipt if a download fails.
+        </p>
+      </section>
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold text-slate-900">3. Professional Scope (Cap 525 / BORAQS)</h2>
+        <p className="text-sm leading-relaxed">
+          All generated schedules and estimates are preliminary budgeting guides anchored to 2026 Kenyan benchmark
+          rates. They are not stamped Bills of Quantities (BOQs) for statutory county approvals, bank valuations, or
+          formal tender submissions.
+        </p>
+      </section>
+    </main>
+  );
+}
+3D. Exact UI Copy & Page Layout Rules
+•	Quote Studio & AI Upload: Place 'Upload Floor Plan (AI Auto-Fill)' directly beside 1-Bed / 4-Bed presets; show editable 'Reconfirm Extracted Dimensions' bar; remove old manual WhatsApp Take-Off form.
+•	1 Free Quote Trial & Paywall: localStorage-only (bsk_free_quote_used, bsk_free_form_id, zero email gate). After 1 free quote, show Single Quote (KSh 350) and All-Access Builder Pass (30 Days, KSh 1,950) via PaystackBuyBar.
+•	Top Navbar: Keep only 4 links (Quote Studio, Trades, Toolkits, Workspace); remove duplicate Open Workspace button; move KES selector into Quote Studio; show Install App only on beforeinstallprompt; zero WhatsApp widgets.
+•	/toolkits Copy: Move Buy & Download Now cards (KSh 1,500 and KSh 950) to top of /toolkits; remove Option 1/Option 2 box; replace with: 'Just need a one-off project quote? Open Online Quote Studio ->' (/portal); remove Word mentions.
+•	/partners Copy: Eyebrow: 'WHO ARE YOU BUILDING FOR?'; dynamic CTA: 'Create My Land Company Link ->' / 'Create My SACCO Link ->' / 'Create My Chama Link ->' / 'Create My Studio Link ->'; micro-copy: 'Enter your business name below—your custom link is ready in 30 seconds.'; preview CTA: 'See Live Client Demo ->'; plus 'Try Before You Share — Get 1 Free Quote' banner.
+•	/vendor & /trades: Remove KRA eTIMS Integration Notice card completely from /vendor; wire /trades to FORM_LIVE_RATES with '2026 Kenya Benchmark Rates (as of Dec 2026)'.
+•	4-Column Footer: 4-column grid: Col 1 (BuildSmart Kenya + '47 Counties • Instant M-Pesa & Card Delivery' + 'Get 1 Free Quote ->' linking to /portal?trial=1), Col 2 (Platform: /portal, /trades, /toolkits, /partners), Col 3 (Workspace & Vendors: /workspace, /vendor, Log In / Sign Up), Col 4 (Help & FAQ drawer, Privacy & Terms -> /privacy, bldsmartkenya@gmail.com). Zero WhatsApp links.
+•	Help & FAQ Drawer (4 Q&As): 1) Instant M-Pesa/Card delivery ('Yes. As soon as you approve the M-Pesa STK Push or Card payment, your PDF quote or Excel .xlsx file downloads automatically—no waiting for manual approval.'); 2) Phone compatibility ('Yes. Quote Studio works in any mobile browser, and the downloaded .xlsx toolkits open in Microsoft Excel, Google Sheets, or WPS Office.'); 3) County accuracy ('All rates are benchmarked to 2026 Kenyan hardware and fundi market prices and adjust automatically for all 47 counties.'); 4) File recovery ('Visit the Workspace tab anytime on the same device—or enter your checkout email or Paystack reference—to re-download your unlocked quotes and toolkits.').
+Phase 3 Done Check: Resize to 1024px to confirm zero navbar clipping; upload a sample floor plan in Quote Studio and verify the Reconfirm bar populates the form; click Privacy & Terms in footer to confirm /privacy loads.
+Phase 4: Cloudflare & Paystack Deployment Checklist
+•	1. Environment Variables: Add GEMINI_API_KEY and optional GEMINI_MODEL=gemini-2.5-flash alongside VITE_PAYSTACK_PUBLIC_KEY and PAYSTACK_SECRET_KEY in Cloudflare Pages -> Settings -> Environment Variables.
+•	2. Workers KV Binding: Confirm Workers KV binding TOOLKITS_KV points to buildsmart_toolkits.
+•	3. Paystack Webhook: Set Webhook URL to https://buildsmart-kenya.pages.dev/api/paystack-webhook in Paystack Dashboard -> Settings -> API Keys & Webhooks.
+•	4. Upload .xlsx Files to KV: Upload both .xlsx files to buildsmart_toolkits via Wrangler CLI:
+npx wrangler kv key put --binding=TOOLKITS_KV "2026-Kenyan-Home-Builder-Budget-MPesa-Tracker.xlsx" --path="./2026-Kenyan-Home-Builder-Budget-MPesa-Tracker.xlsx" --remote
+npx wrangler kv key put --binding=TOOLKITS_KV "6-in-1-Trade-Material-Calculator-Spreadsheet.xlsx" --path="./6-in-1-Trade-Material-Calculator-Spreadsheet.xlsx" --remote

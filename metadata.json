@@ -1,0 +1,6 @@
+{
+  "name": "BuildSmart Kenya",
+  "description": "Instant Kenyan county BOQ cost estimator with AI floor plan analysis, guided walkthrough video, and M-Pesa quote unlocking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

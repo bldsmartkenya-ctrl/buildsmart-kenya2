@@ -1,0 +1,295 @@
+import { KENYA_47_COUNTIES } from '../config/kenyaCounties.js';
+
+export type ViewId =
+  | 'home'
+  | 'quote'
+  | 'trades'
+  | 'toolkits'
+  | 'guides'
+  | 'partners'
+  | 'workspace'
+  | 'privacy';
+
+export type HouseTypeId = 'bungalow' | 'maisonette' | 'bedsitter';
+export type LivingSizeId = 'compact' | 'standard' | 'spacious';
+export type SoilCodeId = 'red-firm' | 'black-cotton' | 'sloped-rocky';
+export type RoofTypeId = 'pitched-mabati' | 'stone-coated' | 'flat-slab';
+export type FinishTierId = 'economy' | 'standard' | 'premium';
+export type ProductId =
+  | 'single-quote'
+  | 'trade-material-calc'
+  | 'home-builder-tracker'
+  | 'builder-pass-30d';
+
+export interface CountyInfo {
+  code: string;
+  name: string;
+  region?: string;
+  multiplier: number;
+  note: string;
+}
+
+export interface TradeItem {
+  id: string;
+  group: 'structural' | 'interior';
+  name: string;
+  unit: string;
+  baseRate: number;
+  defaultQty: number;
+}
+
+export interface BenchmarkMaterial {
+  name: string;
+  base: number;
+  unit: string;
+}
+
+export interface BuilderGuide {
+  title: string;
+  summary: string;
+  spec: {
+    houseType: HouseTypeId;
+    bedrooms: number;
+    bathrooms: number;
+    livingSize: LivingSizeId;
+    roofType: RoofTypeId;
+    finishTier: FinishTierId;
+    countyCode: string;
+    soilCode: SoilCodeId;
+  };
+}
+
+export const COUNTIES: CountyInfo[] = KENYA_47_COUNTIES as unknown as CountyInfo[];
+
+export const SOIL_MAP: Record<SoilCodeId, { label: string; mult: number }> = {
+  'red-firm': { label: 'Red / Firm Soil', mult: 1.0 },
+  'black-cotton': { label: 'Black Cotton Soil', mult: 1.28 },
+  'sloped-rocky': { label: 'Sloped / Rocky', mult: 1.18 },
+};
+
+export const ROOF_MAP: Record<RoofTypeId, { label: string; mult: number }> = {
+  'pitched-mabati': { label: 'Pitched Mabati (1.00×)', mult: 1.0 },
+  'stone-coated': { label: 'Stone-Coated Tiles (1.06×)', mult: 1.06 },
+  'flat-slab': { label: 'Flat Concrete Slab (1.12×)', mult: 1.12 },
+};
+
+export const FINISH_TIER_MAP: Record<FinishTierId, { label: string; ratePerSqm: number }> = {
+  economy: { label: 'Economy (KSh 36,000/m²)', ratePerSqm: 36000 },
+  standard: { label: 'Standard (KSh 48,000/m²)', ratePerSqm: 48000 },
+  premium: { label: 'Premium (KSh 68,000/m²)', ratePerSqm: 68000 },
+};
+
+export const TRADES: TradeItem[] = [
+  { id: 'form01', group: 'structural', name: '01. Roofing (Mabati & Timber)', unit: 'm²', baseRate: 2800, defaultQty: 140 },
+  { id: 'form02', group: 'structural', name: '02. Foundation & Walling', unit: 'm²', baseRate: 9500, defaultQty: 120 },
+  { id: 'form03', group: 'structural', name: '03. Cabro Paving & Driveways', unit: 'm²', baseRate: 1850, defaultQty: 80 },
+  { id: 'form04', group: 'structural', name: '04. Septic Tank & Biodigester', unit: 'unit', baseRate: 85000, defaultQty: 1 },
+  { id: 'form05', group: 'structural', name: '05. House Painting', unit: 'm²', baseRate: 480, defaultQty: 320 },
+  { id: 'form06', group: 'structural', name: '06. Windows & Doors', unit: 'opening', baseRate: 14500, defaultQty: 14 },
+  { id: 'form07', group: 'structural', name: '07. Full House Construction', unit: 'm²', baseRate: 48000, defaultQty: 124 },
+  { id: 'form08', group: 'interior', name: '08. Tiling & Flooring', unit: 'm²', baseRate: 1850, defaultQty: 110 },
+  { id: 'form09', group: 'interior', name: '09. Gypsum & Ceiling', unit: 'm²', baseRate: 2200, defaultQty: 110 },
+  { id: 'form10', group: 'interior', name: '10. Kitchen & Cabinetry', unit: 'linear m', baseRate: 21500, defaultQty: 6 },
+  { id: 'form11', group: 'interior', name: '11. Plumbing & Sanitary Ware', unit: 'point', baseRate: 13000, defaultQty: 10 },
+  { id: 'form12', group: 'interior', name: '12. Electrical & Lighting', unit: 'point', baseRate: 2590, defaultQty: 36 },
+];
+
+export const BENCHMARKS: BenchmarkMaterial[] = [
+  { name: 'Cement (32.5R/42.5N)', base: 760, unit: '/50kg' },
+  { name: 'Rebar D12 (12m)', base: 1290, unit: '/bar' },
+  { name: 'Clean River Sand', base: 2050, unit: '/tonne' },
+  { name: 'Ballast 3/4"', base: 1800, unit: '/tonne' },
+  { name: 'Mabati G28 Box', base: 580, unit: '/m' },
+];
+
+export const GUIDES: BuilderGuide[] = [
+  {
+    title: 'Cost of Building a 3-Bedroom Bungalow in Kiambu (2026)',
+    summary: 'Full breakdown of substructure, walling, roofing, and 13% MEP for a 106–124 m² Kiambu build.',
+    spec: {
+      houseType: 'bungalow',
+      bedrooms: 3,
+      bathrooms: 2,
+      livingSize: 'standard',
+      roofType: 'pitched-mabati',
+      finishTier: 'standard',
+      countyCode: '022',
+      soilCode: 'red-firm',
+    },
+  },
+  {
+    title: 'Building on Black Cotton Soil in Kenya: Foundation Mistakes',
+    summary: 'Why Juja, Syokimau, and Kitengela plots add ~28% to substructure costs and how to budget.',
+    spec: {
+      houseType: 'bungalow',
+      bedrooms: 3,
+      bathrooms: 2,
+      livingSize: 'standard',
+      roofType: 'pitched-mabati',
+      finishTier: 'standard',
+      countyCode: '034',
+      soilCode: 'black-cotton',
+    },
+  },
+  {
+    title: 'Biodigester vs. Septic Tank in Kenya: 2026 Price Guide',
+    summary: 'Compare 1m³ biodigesters (KSh 85,000) against traditional stone-lined septic pits.',
+    spec: {
+      houseType: 'bungalow',
+      bedrooms: 4,
+      bathrooms: 3,
+      livingSize: 'spacious',
+      roofType: 'stone-coated',
+      finishTier: 'standard',
+      countyCode: '047',
+      soilCode: 'red-firm',
+    },
+  },
+  {
+    title: 'Mabati Gauge 28 vs. Stone-Coated Roof Tiles (2026)',
+    summary: 'See the ~6% total build difference when upgrading a 4-bedroom maisonette roof.',
+    spec: {
+      houseType: 'maisonette',
+      bedrooms: 4,
+      bathrooms: 3,
+      livingSize: 'spacious',
+      roofType: 'stone-coated',
+      finishTier: 'premium',
+      countyCode: '047',
+      soilCode: 'red-firm',
+    },
+  },
+];
+
+export const EXPLAINERS: Record<'soil' | 'roof' | 'septic' | 'brc', { title: string; body: string }> = {
+  soil: {
+    title: 'Black Cotton vs. Red Soil',
+    body: 'Red soil supports standard strip footings (1.00×). Black cotton soil swells when wet, requiring deeper excavation, hardcore fill, and reinforced strip/pad footings (+28% on substructure only).',
+  },
+  roof: {
+    title: 'Mabati Gauge 28 vs. Stone-Coated',
+    body: 'Gauge 28 Box Profile Mabati is the Kenyan value benchmark. Stone-coated tiles add ~6% to total build cost for acoustic insulation and aesthetic upgrades.',
+  },
+  septic: {
+    title: 'Biodigester vs. Septic Tank',
+    body: 'A 1m³ biodigester (KSh 85,000) fits tight quarter-acre or 50x100 plots with minimal emptying, while a 2,000L stone-lined septic and soak pit suits larger rural compounds.',
+  },
+  brc: {
+    title: 'BRC Mesh A142 vs. A98',
+    body: 'A142 is heavier structural steel mesh used for suspended slabs and heavy driveways; A98 is lighter mesh used for ground-floor screeds and light pedestrian paving.',
+  },
+};
+
+export const PRODUCTS: Record<
+  ProductId,
+  { id: ProductId; title: string; priceKsh: number }
+> = {
+  'single-quote': {
+    id: 'single-quote',
+    title: 'Single Quote / AI PDF Download',
+    priceKsh: 350,
+  },
+  'trade-material-calc': {
+    id: 'trade-material-calc',
+    title: '6-in-1 Trade Material Calculator Spreadsheet (.xlsx)',
+    priceKsh: 950,
+  },
+  'home-builder-tracker': {
+    id: 'home-builder-tracker',
+    title: '2026 Kenyan Home Builder Budget & M-Pesa Tracker (.xlsx)',
+    priceKsh: 1500,
+  },
+  'builder-pass-30d': {
+    id: 'builder-pass-30d',
+    title: 'All-Access Builder Bundle (1-Time)',
+    priceKsh: 1950,
+  },
+};
+
+export function fmtKsh(n: number): string {
+  return 'KSh ' + Math.round(n).toLocaleString('en-KE');
+}
+
+export interface EstimateInput {
+  mode: string; // 'space-builder' or 'form01'..'form12'
+  countyCode: string;
+  houseType: HouseTypeId;
+  bedrooms: number;
+  bathrooms: number;
+  livingSize: LivingSizeId;
+  soilCode: SoilCodeId;
+  roofType: RoofTypeId;
+  finishTier: FinishTierId;
+  includeMep: boolean;
+  singleTradeQty: number;
+}
+
+export interface EstimateOutput {
+  county: CountyInfo;
+  isSpaceBuilder: boolean;
+  tradeName: string;
+  areaLabel: string;
+  sqm: number;
+  substructureKsh: number;
+  superstructureKsh: number;
+  mepKsh: number;
+  grandTotalKsh: number;
+}
+
+export function calculateEstimate(input: EstimateInput): EstimateOutput {
+  const county = COUNTIES.find((c) => c.code === input.countyCode) || COUNTIES[0];
+  const isSpaceBuilder = input.mode === 'space-builder';
+
+  if (isSpaceBuilder) {
+    const beds = Math.max(1, Math.min(8, Number(input.bedrooms) || 3));
+    const baths = Math.max(1, Math.min(6, Number(input.bathrooms) || 2));
+    const livingSqm =
+      input.livingSize === 'spacious' ? 58 : input.livingSize === 'compact' ? 36 : 46;
+    const houseOffset =
+      input.houseType === 'maisonette' ? 18 : input.houseType === 'bedsitter' ? 24 : 0;
+    const sqm = Math.round(livingSqm + beds * 16 + baths * 6 + houseOffset);
+
+    const tierRate = FINISH_TIER_MAP[input.finishTier].ratePerSqm;
+    const roofMult = ROOF_MAP[input.roofType].mult;
+    const soilMult = SOIL_MAP[input.soilCode].mult;
+
+    const nairobiShell = Math.round(sqm * tierRate * roofMult);
+    const subBase = Math.round(nairobiShell * 0.22);
+    const supBase = nairobiShell - subBase;
+    const substructureKsh = Math.round(subBase * soilMult * county.multiplier);
+    const superstructureKsh = Math.round(supBase * county.multiplier);
+    const adjBase = substructureKsh + superstructureKsh;
+    const mepKsh = input.includeMep ? Math.round(adjBase * 0.13) : 0;
+    const grandTotalKsh = adjBase + mepKsh;
+
+    return {
+      county,
+      isSpaceBuilder: true,
+      tradeName: `Space Builder (${input.houseType})`,
+      areaLabel: `${sqm} m²`,
+      sqm,
+      substructureKsh,
+      superstructureKsh,
+      mepKsh,
+      grandTotalKsh,
+    };
+  }
+
+  const trade = TRADES.find((t) => t.id === input.mode) || TRADES[0];
+  const qty = Math.max(1, Number(input.singleTradeQty) || 1);
+  const grandTotalKsh = Math.round(qty * trade.baseRate * county.multiplier);
+  const substructureKsh = Math.round(grandTotalKsh * 0.35);
+  const superstructureKsh = grandTotalKsh - substructureKsh;
+
+  return {
+    county,
+    isSpaceBuilder: false,
+    tradeName: trade.name,
+    areaLabel: `${qty} ${trade.unit}`,
+    sqm: qty,
+    substructureKsh,
+    superstructureKsh,
+    mepKsh: 0,
+    grandTotalKsh,
+  };
+}

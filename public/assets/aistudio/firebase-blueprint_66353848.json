@@ -1,0 +1,397 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user role profile without private contact PII",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "vendor", "contractor"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "businessName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "displayName", "county", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Owner and admin restricted PII contact record for a user",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "whatsappPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "whatsappPhone", "updatedAt"]
+    },
+    "CustomerQuote": {
+      "title": "CustomerQuote",
+      "description": "Construction quote request submitted by an authenticated user with owner-gated release status",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quoteNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["held", "dispatched"]
+        },
+        "manualHold": {
+          "type": "boolean"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24
+        },
+        "tradeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "tradeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "measurement": {
+          "type": "number"
+        },
+        "unitLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "finishTier": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "regionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "siteLocation": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "projectNotes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "contact": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "emblemStyle": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "paletteId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "items": {
+          "type": "array"
+        },
+        "materialsTotal": {
+          "type": "number"
+        },
+        "labourTotal": {
+          "type": "number"
+        },
+        "grandTotal": {
+          "type": "number"
+        },
+        "packageId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "packageLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "packagePriceKsh": {
+          "type": "number"
+        },
+        "paymentRef": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "partner": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "whiteLabel": {
+          "type": "boolean"
+        },
+        "studioName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "floorPlanRef": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "financingMode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "financingSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "etimsControlNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "etimsQrPayload": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dispatchedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "quoteNumber",
+        "status",
+        "manualHold",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "tradeId",
+        "tradeName",
+        "measurement",
+        "unitLabel",
+        "finishTier",
+        "regionName",
+        "brandName",
+        "tagline",
+        "contact",
+        "emblemStyle",
+        "paletteId",
+        "items",
+        "materialsTotal",
+        "labourTotal",
+        "grandTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VendorStorePrice": {
+      "title": "VendorStorePrice",
+      "description": "Daily retail material prices updated by authenticated hardware store vendors across Kenya",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "cementBag": { "type": "number" },
+        "steelRebarM": { "type": "number" },
+        "sandTonne": { "type": "number" },
+        "ballastTonne": { "type": "number" },
+        "mabatiSqm": { "type": "number" },
+        "cabroSqm": { "type": "number" },
+        "paintLitre": { "type": "number" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "updatedByUid",
+        "storeName",
+        "county",
+        "cementBag",
+        "steelRebarM",
+        "sandTonne",
+        "ballastTonne",
+        "mabatiSqm",
+        "cabroSqm",
+        "paintLitre",
+        "updatedAt"
+      ]
+    },
+    "PriceHistoryPoint": {
+      "title": "PriceHistoryPoint",
+      "description": "30-day price trend history points for materials volatility tracking",
+      "type": "object",
+      "properties": {
+        "materialId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "materialName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "price": { "type": "number" },
+        "unit": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["materialId", "date", "price", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-provisioned admin marker document",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user role profile (non-PII fields)"
+    },
+    "/users/{userId}/private/contact": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Owner/admin restricted contact PII (email and WhatsApp phone)"
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/CustomerQuote" },
+      "description": "Customer and contractor quotes persisted across sessions"
+    },
+    "/vendor_prices/{storeId}": {
+      "schema": { "$ref": "#/entities/VendorStorePrice" },
+      "description": "Active daily material prices published by verified hardware vendors"
+    },
+    "/price_history/{pointId}": {
+      "schema": { "$ref": "#/entities/PriceHistoryPoint" },
+      "description": "Historical 30-day price tracking records"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin roster documents"
+    }
+  }
+}

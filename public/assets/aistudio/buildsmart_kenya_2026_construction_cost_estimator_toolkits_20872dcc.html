@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BuildSmart Kenya — 2026 Construction Cost Estimator &amp; Toolkits</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased pb-20 md:pb-0">
+
+  <!-- Top Navbar (Logo -> Home + 4 Clean Links) -->
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+      <button type="button" data-nav="home" class="flex items-center gap-2 text-left">
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-600 text-sm font-extrabold text-white">BK</span>
+        <span>
+          <span class="block text-sm font-bold tracking-tight text-slate-900">BuildSmart Kenya</span>
+          <span class="block text-[11px] font-medium text-slate-500">47 Counties · M-Pesa Instant</span>
+        </span>
+      </button>
+
+      <nav class="hidden items-center gap-5 md:flex">
+        <button type="button" data-nav="quote" class="nav-link text-sm font-semibold text-amber-700 hover:text-amber-800">Quote Studio</button>
+        <button type="button" data-nav="toolkits" class="nav-link text-sm font-medium text-slate-600 hover:text-slate-900">Toolkits</button>
+        <button type="button" data-nav="guides" class="nav-link text-sm font-medium text-slate-600 hover:text-slate-900">Guides</button>
+        <button type="button" data-nav="partners" class="nav-link text-sm font-medium text-slate-600 hover:text-amber-700">For Fundis &amp; Vendors</button>
+        <button type="button" data-nav="workspace" class="nav-link rounded-lg bg-slate-900 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-slate-800">Workspace</button>
+      </nav>
+
+      <span id="refBannerBadge" class="hidden rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800"></span>
+      <button type="button" id="mobileMenuBtn" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 md:hidden">Menu</button>
+    </div>
+    <div id="mobileMenu" class="hidden border-t border-slate-200 bg-white px-4 py-3 md:hidden">
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-nav="quote" class="rounded-lg bg-amber-50 px-3 py-2 text-left text-sm font-semibold text-amber-800">Quote Studio</button>
+        <button type="button" data-nav="toolkits" class="rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-medium text-slate-700">Toolkits</button>
+        <button type="button" data-nav="guides" class="rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-medium text-slate-700">Guides</button>
+        <button type="button" data-nav="partners" class="rounded-lg bg-slate-50 px-3 py-2 text-left text-sm font-medium text-slate-700">For Fundis &amp; Vendors</button>
+        <button type="button" data-nav="workspace" class="col-span-2 rounded-lg bg-slate-900 px-3 py-2 text-left text-sm font-semibold text-white">Workspace</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="pointer-events-none fixed right-4 top-16 z-50 hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg"></div>
+
+  <!-- VIEW: HOME (FOCUSED LANDING: HERO + WALKTHROUGH + SAMPLE PDF + BENCHMARK RATES) -->
+  <main id="view-home" class="mx-auto max-w-6xl px-4 py-8 space-y-6">
+    <section class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+      <div class="grid gap-6 lg:grid-cols-12 lg:items-center">
+        <div class="lg:col-span-7 space-y-4">
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+            Price Your Kenyan Build in 60 Seconds—By Rooms, County &amp; Soil Type.
+          </h1>
+          <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+            Skip manual rebar and cement spreadsheets. Launch the distraction-free Quote Studio to price all 12 structural, interior, plumbing, and electrical trades—your first quote PDF is free.
+          </p>
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button type="button" id="heroOpenQuoteBtn" data-nav="quote" class="rounded-xl bg-amber-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-amber-700">Open Quote Studio (Free Trial) →</button>
+            <button type="button" id="openSamplePdfBtn" class="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">View 120 m² Sample PDF</button>
+          </div>
+        </div>
+        <div class="lg:col-span-5">
+          <div class="rounded-xl border border-slate-200 bg-slate-900 p-4 text-white">
+            <div class="flex items-center justify-between text-xs text-slate-300 mb-2">
+              <span class="font-semibold text-amber-400">60-Sec Walkthrough</span>
+              <span>Space Builder + M-Pesa</span>
+            </div>
+            <div class="aspect-video rounded-lg bg-gradient-to-br from-slate-800 to-slate-950 border border-slate-700 flex flex-col items-center justify-center p-4 text-center">
+              <button type="button" id="playWalkthroughBtn" class="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-amber-500 text-slate-950 font-bold hover:bg-amber-400">▶</button>
+              <p id="walkthroughCaption" class="text-xs text-slate-300">See how a diaspora buyer prices a 3-Bed Kiambu build &amp; downloads PDF via M-Pesa.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Card Role Path Selector: Customers, Fundis, Vendors -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-600">Who Are You? Choose Your Path</h2>
+      </div>
+      <div class="grid gap-4 md:grid-cols-3">
+        <button type="button" data-nav="quote" class="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-amber-400 hover:shadow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">Homeowner &amp; Diaspora</span>
+            <span class="text-xs font-semibold text-amber-700 group-hover:translate-x-0.5 transition">Start Free →</span>
+          </div>
+          <div class="text-base font-bold text-slate-900">Plan &amp; Track Your Build</div>
+          <p class="mt-1 text-xs text-slate-600">Estimate your rooms, county &amp; soil cost in 60 seconds, then track M-Pesa site spend offline.</p>
+        </button>
+
+        <button type="button" data-nav="trades" class="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-amber-400 hover:shadow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">Fundi &amp; Contractor</span>
+            <span class="text-xs font-semibold text-amber-700 group-hover:translate-x-0.5 transition">Open Tools →</span>
+          </div>
+          <div class="text-base font-bold text-slate-900">Quote Clients &amp; Count Materials</div>
+          <p class="mt-1 text-xs text-slate-600">Use all 12 trade calculators, the offline 6-in-1 Excel sheet, and your partner referral link.</p>
+        </button>
+
+        <button type="button" data-nav="partners" class="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-amber-400 hover:shadow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold text-white">Hardware Vendor &amp; Supplier</span>
+            <span class="text-xs font-semibold text-amber-700 group-hover:translate-x-0.5 transition">Partner Link →</span>
+          </div>
+          <div class="text-base font-bold text-slate-900">Turn Walk-In Quotes Into Sales</div>
+          <p class="mt-1 text-xs text-slate-600">Give builders a free 2026 cost &amp; material estimate link at your counter or on WhatsApp.</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- 4-Step Interactive How-To Guide -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-600">How BuildSmart Kenya Works (Click Any Step to Start)</h2>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <button type="button" id="guideStep1Btn" class="group rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-400 hover:shadow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-extrabold text-amber-800">Step 01</span>
+            <span class="text-xs font-semibold text-amber-700 group-hover:translate-x-0.5 transition">Open →</span>
+          </div>
+          <div class="text-sm font-bold text-slate-900">Pick Rooms or Trade</div>
+          <p class="mt-1 text-xs text-slate-600">Use Space Builder (or pick 1 of 12 trades), select your County, and set Soil Condition.</p>
+        </button>
+
+        <button type="button" id="guideStep2Btn" class="group rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-400 hover:shadow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-extrabold text-amber-800">Step 02</span>
+            <span class="text-xs font-semibold text-amber-700 group-hover:translate-x-0.5 transition">Try AI →</span>
+          </div>
+          <div class="text-sm font-bold text-slate-900">AI Floor-Plan Scan</div>
+          <p class="mt-1 text-xs text-slate-600">Have a drawing? Upload a PDF/image and AI auto-fills bedrooms, area, and roof specs.</p>
+        </button>
+
+        <button type="button" id="guideStep3Btn" class="group rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-400 hover:shadow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-extrabold text-amber-800">Step 03</span>
+            <span class="text-xs font-semibold text-amber-700 group-hover:translate-x-0.5 transition">Checkout →</span>
+          </div>
+          <div class="text-sm font-bold text-slate-900">Free Trial or M-Pesa</div>
+          <p class="mt-1 text-xs text-slate-600">Download 1 Free PDF with no sign-up, or unlock KSh 350 quotes, 30-Day Pass &amp; Toolkits.</p>
+        </button>
+
+        <button type="button" id="guideStep4Btn" class="group rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-400 hover:shadow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-extrabold text-amber-800">Step 04</span>
+            <span class="text-xs font-semibold text-amber-700 group-hover:translate-x-0.5 transition">Workspace →</span>
+          </div>
+          <div class="text-sm font-bold text-slate-900">Save &amp; Recover Anytime</div>
+          <p class="mt-1 text-xs text-slate-600">Save your build in Workspace or recover paid PDFs/Excel sheets by email or Paystack ref.</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- Live Benchmark Material Strip -->
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">
+          2026 Kenya Benchmark Rates (as of Dec 2026) — <span id="stripCountyName" class="text-amber-700">Nairobi (1.00×)</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <select id="homeCountyQuickSelect" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700"></select>
+          <button type="button" data-nav="trades" class="text-xs font-semibold text-amber-700 hover:underline">All 12 Trades →</button>
+        </div>
+      </div>
+      <div id="benchmarkStrip" class="grid grid-cols-2 gap-2 sm:grid-cols-5"></div>
+    </section>
+  </main>
+
+  <!-- VIEW: /quote (DEDICATED DISTRACTION-FREE QUOTE STUDIO) -->
+  <section id="view-quote" class="hidden mx-auto max-w-6xl px-4 py-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-1">
+        <span class="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">Homeowner &amp; Diaspora Builder</span>
+        <h1 class="text-2xl font-bold text-slate-900">Quote Studio</h1>
+        <p class="text-xs sm:text-sm text-slate-500">Build by rooms (Space Builder), upload a floor plan, or run any of the 12 individual trades.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="passActiveBadge" class="hidden rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">Builder Bundle Active</span>
+        <button type="button" data-nav="home" class="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">← Home</button>
+      </div>
+    </div>
+
+    <div class="space-y-6">
+      <!-- Left Controls -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <select id="modeTradeSelect" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800">
+            <option value="space-builder">Mode: No-Plan Space Builder (Default)</option>
+            <optgroup label="Structural &amp; Exterior (01–07)">
+              <option value="form01">01. Roofing (Mabati &amp; Timber)</option>
+              <option value="form02">02. Foundation &amp; Walling</option>
+              <option value="form03">03. Cabro Paving &amp; Driveways</option>
+              <option value="form04">04. Septic Tank &amp; Biodigester</option>
+              <option value="form05">05. House Painting</option>
+              <option value="form06">06. Windows &amp; Doors</option>
+              <option value="form07">07. Full House Construction</option>
+            </optgroup>
+            <optgroup label="Interior, Plumbing &amp; Electrical (08–12)">
+              <option value="form08">08. Tiling &amp; Flooring</option>
+              <option value="form09">09. Gypsum &amp; Ceiling</option>
+              <option value="form10">10. Kitchen &amp; Cabinetry</option>
+              <option value="form11">11. Plumbing &amp; Sanitary Ware</option>
+              <option value="form12">12. Electrical &amp; Lighting</option>
+            </optgroup>
+          </select>
+          <button type="button" id="aiUploadBtn" class="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">
+            AI Floor Plan Auto-Fill
+          </button>
+        </div>
+
+        <!-- Space Builder Form -->
+        <div id="spaceBuilderPanel" class="space-y-4">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">House Type</label>
+              <select id="houseType" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="bungalow">Bungalow (Single Storey)</option>
+                <option value="maisonette">Maisonette (2 Storeys)</option>
+                <option value="bedsitter">Rental / Bedsitter Block</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">County / Delivery Zone (47 Counties)</label>
+              <select id="countySelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+            </div>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Bedrooms</label>
+              <input id="bedroomsInput" type="number" min="1" max="8" value="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Bathrooms</label>
+              <input id="bathroomsInput" type="number" min="1" max="6" value="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Living &amp; Kitchen</label>
+              <select id="livingSize" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="compact">Compact</option>
+                <option value="standard" selected>Standard</option>
+                <option value="spacious">Spacious</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">
+                Ground / Soil Condition
+                <button type="button" data-explain="soil" class="ml-1 text-amber-700 underline">Explain</button>
+              </label>
+              <select id="soilSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="red-firm">Red / Firm Soil (1.00×)</option>
+                <option value="black-cotton">Black Cotton Soil (+28% Substructure)</option>
+                <option value="sloped-rocky">Sloped / Rocky (+18% Substructure)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">
+                Roof Type
+                <button type="button" data-explain="roof" class="ml-1 text-amber-700 underline">Explain</button>
+              </label>
+              <select id="roofType" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="pitched-mabati">Pitched Mabati (1.00×)</option>
+                <option value="stone-coated">Stone-Coated Tiles (1.06×)</option>
+                <option value="flat-slab">Flat Concrete Slab (1.12×)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Finish Tier</label>
+              <select id="finishTier" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="economy">Economy (KSh 36,000/m²)</option>
+                <option value="standard" selected>Standard (KSh 48,000/m²)</option>
+                <option value="premium">Premium (KSh 68,000/m²)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 cursor-pointer">
+            <div>
+              <span class="block text-sm font-semibold text-slate-900">Include Plumbing &amp; Electrical (MEP)</span>
+              <span class="block text-xs text-slate-500">Adds Kenya 13% allowance (7% Plumbing · 6% Electrical)</span>
+            </div>
+            <input id="includeMEP" type="checkbox" checked class="h-4 w-4 accent-amber-600" />
+          </label>
+        </div>
+
+        <!-- Compact Single-Trade Quick Panel -->
+        <div id="singleTradePanel" class="hidden space-y-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="singleTradeTitle" class="text-sm font-bold text-slate-900">01. Roofing</h3>
+            <button type="button" data-nav="trades" class="text-xs font-semibold text-amber-700 underline">Advanced / Fundi Mode (All 12 Trades) →</button>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity / Size (<span id="singleTradeUnit">m²</span>)</label>
+              <input id="singleTradeQty" type="number" min="1" value="120" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">County Multiplier</label>
+              <div id="singleTradeCountyBadge" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">Nairobi (1.00×)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline Visual Explainers Strip -->
+        <div class="border-t border-slate-100 pt-3 flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-500">Explain This:</span>
+          <button type="button" data-explain="soil" class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100">Black Cotton vs Red Soil</button>
+          <button type="button" data-explain="roof" class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100">G28 vs G30 Mabati</button>
+          <button type="button" data-explain="septic" class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100">Biodigester vs Septic</button>
+          <button type="button" data-explain="brc" class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100">BRC A142 vs A98</button>
+        </div>
+      </div>
+
+      <!-- Right Live Output & Inline Paystack Checkout -->
+      <div id="estimateOutputCard" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span id="countyBadge" class="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">NAIROBI · 1.00×</span>
+            <p class="mt-1 text-xs font-medium text-amber-800">Preliminary Estimate (Cap 525 / BORAQS) — Not a Stamped BOQ</p>
+          </div>
+          <button type="button" id="saveProjectBtn" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">Save to Workspace</button>
+        </div>
+
+        <div class="rounded-xl bg-slate-900 p-4 text-white">
+          <div class="text-xs text-slate-300">Estimated Total (<span id="estAreaReadout">124 m²</span>)</div>
+          <div id="grandTotalReadout" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-0.5">KSh 5,952,000</div>
+          <div class="mt-3 space-y-1 text-xs text-slate-300 border-t border-slate-700 pt-2.5">
+            <div class="flex justify-between"><span>Substructure (Soil-adjusted)</span><span id="substructureReadout" class="font-semibold text-white">KSh 1,309,440</span></div>
+            <div class="flex justify-between"><span>Superstructure &amp; Finishes</span><span id="superstructureReadout" class="font-semibold text-white">KSh 4,642,560</span></div>
+            <div class="flex justify-between"><span>Plumbing &amp; Electrical (13% MEP)</span><span id="mepReadout" class="font-semibold text-white">KSh 773,760</span></div>
+          </div>
+        </div>
+
+        <!-- Free Trial or Inline Paystack Buy Bar -->
+        <div id="checkoutBox" class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div id="freeTrialSection" class="space-y-2">
+            <div class="text-xs font-semibold text-emerald-700">1 Free Quote Trial Available (KSh 0 · No Email Gate)</div>
+            <button type="button" id="claimFreeQuoteBtn" class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700">
+              Download 1 Free Quote PDF Now →
+            </button>
+          </div>
+          <div id="paywallSection" class="hidden space-y-3">
+            <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1.5">
+              <div class="text-xs font-bold text-amber-900">Your 1 Free Quote is used — upgrade to keep planning:</div>
+              <ul class="list-disc pl-4 space-y-0.5 text-xs text-slate-700">
+                <li><strong>Single Quote PDF (KSh 350):</strong> Download this estimate as a clean PDF</li>
+                <li><strong>1-Time Builder Bundle (KSh 1,950) — Best Value:</strong> Pay once for everything the site offers (unlimited quotes, AI scans, both Excel files) and <strong>keep your saved data in Workspace</strong></li>
+                <li>Pay instantly with M-Pesa or Card—your download starts right away</li>
+              </ul>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="checkoutEmail" type="email" placeholder="Your email (for receipt &amp; recovery)" class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" />
+              <button type="button" id="paySingleQuoteBtn" class="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700 whitespace-nowrap">Pay KSh 350 (1 PDF)</button>
+            </div>
+            <button type="button" id="payBuilderPassBtn" class="w-full rounded-xl border border-slate-900 bg-slate-900 px-3 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
+              Get 1-Time Builder Bundle — KSh 1,950 →
+            </button>
+          </div>
+          <div id="unlockedPassSection" class="hidden space-y-2">
+            <div class="text-xs font-semibold text-emerald-700">1-Time Builder Bundle Active! Everything unlocked &amp; saved in Workspace.</div>
+            <button type="button" id="downloadUnlockedPdfBtn" class="w-full rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white">Download Preliminary Estimate PDF →</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW: /trades (ADVANCED / FUNDI MODE — ALL 12 TRADES) -->
+  <section id="view-trades" class="hidden mx-auto max-w-6xl px-4 py-8 space-y-6">
+    <div class="space-y-1">
+      <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">Fundi &amp; Contractor</span>
+      <h1 class="text-2xl font-bold text-slate-900">Fundi &amp; Contractor Workspace · All 12 Trades</h1>
+      <p class="text-sm text-slate-600">Pick any trade below to open its calculator, pay via M-Pesa/Card, and download your client PDF immediately.</p>
+    </div>
+
+    <div class="space-y-3">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Structural &amp; Exterior (01–07)</h2>
+      <div id="tradesStructuralGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </div>
+
+    <div class="space-y-3 pt-2">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-amber-700">Interior, Plumbing &amp; Electrical (08–12)</h2>
+      <div id="tradesInteriorGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </div>
+
+    <!-- Bottom: Fundi Site Tools & Quick Navigation -->
+    <div class="space-y-4 pt-4 border-t border-slate-200">
+      <div class="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div class="space-y-1">
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-800">Fundi Site Tools · Instant M-Pesa Release</div>
+          <div class="text-sm font-bold text-slate-900">Need offline material quantities on site or unlimited client PDFs?</div>
+          <p class="text-xs text-slate-600">Enter your email, approve M-Pesa/Card, and the system confirms payment and releases your file immediately.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="fundiQuickEmail" type="email" placeholder="Receipt email" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs w-48" />
+          <button type="button" id="fundiBuyCalcBtn" class="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700">6-in-1 Excel (KSh 950)</button>
+          <button type="button" id="fundiBuyBundleBtn" class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800">1-Time Bundle (KSh 1,950)</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button type="button" data-nav="partners" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Get Partner Referral Link →</button>
+        <button type="button" data-nav="quote" class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700">Open Quote Studio →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW: /toolkits -->
+  <section id="view-toolkits" class="hidden mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Website Planning vs. Offline Excel Files</h1>
+      <p class="text-sm text-slate-600">Two simple ways BuildSmart helps your build: plan your budget online before you start, then track site spending and materials offline.</p>
+    </div>
+
+    <!-- Website vs Excel Plain Explainer -->
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">Before You Build · Website</span>
+          <button type="button" data-nav="quote" class="text-xs font-semibold text-amber-700 hover:underline">Open Quote Studio →</button>
+        </div>
+        <h2 class="text-base font-bold text-slate-900">Quote Studio (Online Cost Estimator)</h2>
+        <ul class="space-y-1 text-xs text-slate-700 list-disc pl-4">
+          <li><strong>1 Free Quote (KSh 0)</strong> or <strong>Single Quote PDF (KSh 350):</strong> Gives you a preliminary cost PDF on the website before you start building</li>
+          <li><strong>1-Time Builder Bundle (KSh 1,950):</strong> Pay once for everything the site offers—unlimited estimates, AI scans, both Excel files, and saved Workspace data</li>
+          <li>Works right in your browser—no Excel needed to get your estimate</li>
+        </ul>
+      </div>
+      <div class="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm space-y-2.5">
+        <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">During Construction · Excel (.xlsx)</span>
+        <h2 class="text-base font-bold text-slate-900">Offline Site Trackers &amp; Calculators</h2>
+        <ul class="space-y-1 text-xs text-slate-700 list-disc pl-4">
+          <li><strong>Yours to keep (.xlsx):</strong> Opens in Excel, Google Sheets, or WPS Office on your phone or laptop</li>
+          <li><strong>Works with zero internet:</strong> Log M-Pesa payments to fundis and count materials right on site</li>
+          <li><strong>Instant download:</strong> Enter your email, pay via M-Pesa or Card, and your file downloads immediately</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="space-y-3">
+      <h2 class="text-lg font-bold text-slate-900">All Pricing &amp; Toolkits (4 Options)</h2>
+      <div class="grid gap-5 md:grid-cols-2">
+        <!-- 1. Single Quote PDF (KSh 350) -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-800">KSh 350 · Website PDF</span>
+            <button type="button" data-nav="quote" class="text-xs font-semibold text-amber-700 underline hover:text-amber-800">Try 1 Free Quote →</button>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900">Single Quote / AI PDF Download</h3>
+          <p class="text-xs text-slate-500">Used <strong>before you build</strong> for a one-off preliminary cost PDF.</p>
+          <ul class="space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+            <li>Download 1 clean preliminary estimate PDF for your county</li>
+            <li>Covers house Space Builder or any single trade (01–12)</li>
+            <li>Instant M-Pesa or Card unlock—no subscription needed</li>
+          </ul>
+          <div class="flex gap-2 pt-1">
+            <input id="tkEmailSingle" type="email" placeholder="Receipt email" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <button type="button" id="buyToolkitSingleBtn" class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700">Pay KSh 350</button>
+          </div>
+        </div>
+
+        <!-- 2. 6-in-1 Trade Calculator (KSh 950) -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">KSh 950 · Offline Excel</span>
+            <button type="button" id="previewTk2Btn" class="text-xs font-semibold text-amber-700 underline hover:text-amber-800">See Tabs Inside →</button>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900">6-in-1 Trade Material Calculator Spreadsheet (.xlsx)</h3>
+          <p class="text-xs text-slate-500">Used <strong>on site without internet</strong> by fundis and self-builders.</p>
+          <ul class="space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+            <li>Type room or roof dimensions once to auto-count material quantities</li>
+            <li>Covers Roofing, Walling, Cabro, Painting, Tiling, and Gypsum</li>
+            <li>Outputs exact bags, stones, mabati sheets, and paint tins</li>
+          </ul>
+          <div class="flex gap-2 pt-1">
+            <input id="tkEmail2" type="email" placeholder="Receipt email" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <button type="button" id="buyToolkit2Btn" class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700">Pay KSh 950</button>
+          </div>
+        </div>
+
+        <!-- 3. Home Builder & M-Pesa Tracker (KSh 1,500) -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">KSh 1,500 · Offline Excel</span>
+            <button type="button" id="previewTk1Btn" class="text-xs font-semibold text-amber-700 underline hover:text-amber-800">See Tabs Inside →</button>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900">2026 Kenyan Home Builder Budget &amp; M-Pesa Tracker (.xlsx)</h3>
+          <p class="text-xs text-slate-500">Used <strong>during construction</strong> so you never lose track of site money.</p>
+          <ul class="space-y-1.5 text-sm text-slate-700 list-disc pl-5">
+            <li>Log every M-Pesa payment sent to fundis and hardware stores</li>
+            <li>Track cement, sand, and rebar deliveries against your budget</li>
+            <li>Spot overspending early—works offline on phone Excel or Sheets</li>
+          </ul>
+          <div class="flex gap-2 pt-1">
+            <input id="tkEmail1" type="email" placeholder="Receipt email" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <button type="button" id="buyToolkit1Btn" class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700">Pay KSh 1,500</button>
+          </div>
+        </div>
+
+        <!-- 4. 1-Time All-Access Builder Bundle (KSh 1,950) -->
+        <div class="rounded-2xl border-2 border-slate-900 bg-slate-900 text-white p-6 shadow-md space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="inline-block rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-slate-950">KSh 1,950 · 1-Time Bundle</span>
+            <span class="text-xs font-semibold text-amber-300">No Subscription</span>
+          </div>
+          <h3 class="text-lg font-bold text-white">All-Access Builder Bundle (1-Time)</h3>
+          <p class="text-xs text-slate-300">Pay once for <strong>everything the site offers</strong>—and the site keeps your saved data.</p>
+          <ul class="space-y-1.5 text-sm text-slate-200 list-disc pl-5">
+            <li>Unlimited Quote Studio estimates, AI plan scans &amp; all 12 trades</li>
+            <li>Includes <strong>both offline Excel (.xlsx) files</strong> (Tracker + Calculator)</li>
+            <li>Keeps your saved builds, estimates &amp; receipts in Workspace</li>
+          </ul>
+          <div class="flex gap-2 pt-1">
+            <input id="tkEmailPass" type="email" placeholder="Receipt email" class="flex-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-400" />
+            <button type="button" id="buyToolkitPassBtn" class="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400">Pay KSh 1,950</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Which One Should I Buy Comparison -->
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+      <h3 class="text-sm font-bold text-slate-900">Which One Should I Buy?</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs text-slate-700">
+          <thead class="border-b border-slate-200 text-slate-500">
+            <tr>
+              <th class="py-2 pr-3">Option</th>
+              <th class="py-2 pr-3">Price</th>
+              <th class="py-2">Best For</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr><td class="py-2 pr-3 font-semibold">Single Quote / AI PDF</td><td class="py-2 pr-3 font-bold">KSh 350</td><td class="py-2">One-off preliminary estimate PDF from Quote Studio</td></tr>
+            <tr><td class="py-2 pr-3 font-semibold">6-in-1 Trade Calculator (.xlsx)</td><td class="py-2 pr-3 font-bold">KSh 950</td><td class="py-2">Offline material quantity formulas across 6 core trades</td></tr>
+            <tr><td class="py-2 pr-3 font-semibold">Home Builder &amp; M-Pesa Tracker (.xlsx)</td><td class="py-2 pr-3 font-bold">KSh 1,500</td><td class="py-2">Tracking actual site spend, M-Pesa codes &amp; fundi labour</td></tr>
+            <tr><td class="py-2 pr-3 font-semibold text-amber-800">All-Access Builder Bundle (1-Time)</td><td class="py-2 pr-3 font-bold text-amber-800">KSh 1,950</td><td class="py-2">Everything on the site + <strong>Both .xlsx files</strong> + Workspace keeps your data</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 flex items-center justify-between">
+      <span>Just need a one-off project quote?</span>
+      <button type="button" data-nav="quote" class="font-semibold text-amber-700 hover:underline">Open Quote Studio →</button>
+    </div>
+  </section>
+
+  <!-- VIEW: /guides -->
+  <section id="view-guides" class="hidden mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Kenyan Builder Guides (2026)</h1>
+      <p class="text-sm text-slate-600">Practical cost breakdowns—load any spec directly into Quote Studio.</p>
+    </div>
+    <div id="guidesGrid" class="grid gap-4 md:grid-cols-2"></div>
+  </section>
+
+  <!-- VIEW: /workspace -->
+  <section id="view-workspace" class="hidden mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Workspace · Saved Projects &amp; Receipt Recovery</h1>
+        <p class="text-sm text-slate-600">Manage saved builds in Cloudflare D1 or recover Paystack purchases anytime.</p>
+      </div>
+      <div id="authStatusBadge" class="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">Guest Mode (Demo)</div>
+    </div>
+
+    <div class="grid gap-6 md:grid-cols-2">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+        <h2 class="text-base font-bold text-slate-900">Account Sign In / Create Account (D1)</h2>
+        <input id="wsAuthEmail" type="email" placeholder="Email address" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        <input id="wsAuthPass" type="password" placeholder="Password (8+ chars)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        <div class="flex gap-2">
+          <button type="button" id="wsLoginBtn" class="flex-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800">Log In / Sign Up</button>
+          <button type="button" id="wsLogoutBtn" class="hidden rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Log Out</button>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+        <h2 class="text-base font-bold text-slate-900">Recover Purchase or 30-Day Pass</h2>
+        <div class="flex gap-2">
+          <input id="recoverQueryInput" type="text" placeholder="Checkout email or Paystack ref" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <button type="button" id="recoverBtn" class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700">Recover</button>
+        </div>
+        <div id="recoverResults" class="text-xs text-slate-600 space-y-1"></div>
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+      <h2 class="text-base font-bold text-slate-900">Saved Building Projects</h2>
+      <div id="savedProjectsList" class="space-y-2 text-sm text-slate-600"></div>
+    </div>
+  </section>
+
+  <!-- 4-COLUMN FOOTER -->
+  <!-- VIEW: /partners (CLEAN HARDWARE VENDOR & SUPPLIER PAGE) -->
+  <section id="view-partners" class="hidden mx-auto max-w-3xl px-4 py-10 space-y-5">
+    <div class="space-y-2">
+      <span class="inline-block rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold text-white">Hardware Vendor &amp; Supplier</span>
+      <h1 class="text-2xl font-bold text-slate-900">Hardware Vendors &amp; Contractors</h1>
+      <p class="text-sm text-slate-600">
+        Help walk-in and WhatsApp builders price their project or count materials right away. Use the Partner Link Generator in the footer below whenever you want to share your own shop link.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" data-nav="quote" class="rounded-xl bg-amber-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-amber-700">Open Quote Studio →</button>
+      <button type="button" data-nav="trades" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Browse All 12 Trades →</button>
+      <button type="button" data-nav="toolkits" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Offline Excel Toolkits →</button>
+    </div>
+  </section>
+
+  <footer class="mt-10 border-t border-slate-800 bg-slate-950 text-slate-300">
+    <div class="mx-auto max-w-6xl px-4 py-6 space-y-5">
+      <div class="grid gap-6 sm:grid-cols-3 text-xs">
+        <div class="space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-amber-500 text-[11px] font-extrabold text-slate-950">BK</span>
+            <span class="text-sm font-bold text-white">BuildSmart Kenya</span>
+          </div>
+          <p class="text-slate-400">47 Counties · Instant M-Pesa &amp; Card PDF/Excel Delivery</p>
+          <a href="mailto:bldsmartkenya@gmail.com" class="inline-block font-semibold text-amber-400 hover:underline">bldsmartkenya@gmail.com</a>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="font-bold uppercase tracking-wider text-slate-400">Tools &amp; Pricing</div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-1">
+            <button type="button" data-nav="quote" class="text-left hover:text-white">Quote Studio (KSh 0 / 350)</button>
+            <button type="button" id="footerPassBtn" class="text-left hover:text-white">1-Time Bundle (KSh 1,950)</button>
+            <button type="button" data-nav="toolkits" class="text-left hover:text-white">Excel Toolkits (.xlsx)</button>
+            <button type="button" data-nav="trades" class="text-left hover:text-white">All 12 Trades</button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="font-bold uppercase tracking-wider text-slate-400">Workspace &amp; Support</div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-1">
+            <button type="button" data-nav="workspace" class="text-left hover:text-white">Saved Projects</button>
+            <button type="button" data-nav="guides" class="text-left hover:text-white">Builder Guides</button>
+            <button type="button" id="footerFaqBtn" class="text-left hover:text-white">Help &amp; FAQ</button>
+            <button type="button" id="footerPrivacyBtn" class="text-left hover:text-white">Privacy (DPA 2019)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Partner Link Generator at Bottom Footer -->
+      <div class="flex flex-col gap-2 border-t border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-bold text-white">Partner Link Generator:</span>
+          <input id="partnerPageCodeInput" type="text" value="kiambu-hardware" placeholder="shop-or-fundi-name" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-white w-36" />
+          <span id="partnerPageLinkPreview" class="font-mono text-[11px] text-amber-400 truncate max-w-[230px]">https://buildsmart-kenya.pages.dev/?ref=kiambu-hardware</span>
+          <button type="button" id="partnerPageCopyBtn" class="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-500">Copy Link</button>
+          <button type="button" id="partnerCopyPitchBtn" class="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800">Copy WhatsApp</button>
+        </div>
+        <span class="text-[11px] text-slate-500">© 2026 BuildSmart Kenya · Cap 525 / BORAQS Preliminary Estimate</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Sticky Mobile Bottom Summary Bar -->
+  <div id="mobileStickyBar" class="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white px-4 py-2.5 shadow-lg md:hidden flex items-center justify-between">
+    <div>
+      <div class="text-[11px] font-medium text-slate-500">Est. Total (<span id="mobileCountyLabel">Nairobi</span>)</div>
+      <div id="mobileTotalLabel" class="text-sm font-extrabold text-slate-900">KSh 5,952,000</div>
+    </div>
+    <button type="button" id="mobileJumpPayBtn" class="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white">Get PDF →</button>
+  </div>
+
+  <!-- Shared Modal -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+    <div class="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Details</h3>
+        <button type="button" id="closeModalBtn" class="rounded-lg px-2 py-1 text-sm font-bold text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+      <div id="modalBody" class="text-sm text-slate-700 space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    const COUNTIES = [
+      { code: "047", name: "Nairobi", multiplier: 1.00, note: "Baseline (mills, quarries & main depots)" },
+      { code: "022", name: "Kiambu", multiplier: 0.99, note: "Close to Nairobi supply & Ndarugo quarries" },
+      { code: "034", name: "Kajiado", multiplier: 1.01, note: "Near Kitengela/Athi River cement & sand" },
+      { code: "016", name: "Machakos", multiplier: 1.00, note: "Near Athi River clinker & river sand" },
+      { code: "032", name: "Nakuru", multiplier: 0.94, note: "Strong regional depots & lower labour" },
+      { code: "042", name: "Kisumu", multiplier: 0.93, note: "Regional lake hub, lower labour rates" },
+      { code: "001", name: "Mombasa", multiplier: 1.07, note: "Coastal logistics & anti-corrosion specs" },
+      { code: "027", name: "Uasin Gishu", multiplier: 0.95, note: "Eldoret regional hub, moderate labour" },
+      { code: "019", name: "Nyeri", multiplier: 1.01, note: "Mid-distance haulage from Nairobi/Thika" },
+      { code: "023", name: "Turkana", multiplier: 1.24, note: "Arid long-haul freight (+20-25%)" }
+    ];
+
+    const SOIL_MAP = {
+      "red-firm": { label: "Red / Firm Soil", mult: 1.00 },
+      "black-cotton": { label: "Black Cotton Soil", mult: 1.28 },
+      "sloped-rocky": { label: "Sloped / Rocky", mult: 1.18 }
+    };
+
+    const TRADES = [
+      { id: "form01", group: "structural", name: "01. Roofing (Mabati & Timber)", unit: "m²", baseRate: 2800 },
+      { id: "form02", group: "structural", name: "02. Foundation & Walling", unit: "m²", baseRate: 9500 },
+      { id: "form03", group: "structural", name: "03. Cabro Paving & Driveways", unit: "m²", baseRate: 1850 },
+      { id: "form04", group: "structural", name: "04. Septic Tank & Biodigester", unit: "unit", baseRate: 85000 },
+      { id: "form05", group: "structural", name: "05. House Painting", unit: "m²", baseRate: 480 },
+      { id: "form06", group: "structural", name: "06. Windows & Doors", unit: "opening", baseRate: 14500 },
+      { id: "form07", group: "structural", name: "07. Full House Construction", unit: "m²", baseRate: 48000 },
+      { id: "form08", group: "interior", name: "08. Tiling & Flooring", unit: "m²", baseRate: 1850 },
+      { id: "form09", group: "interior", name: "09. Gypsum & Ceiling", unit: "m²", baseRate: 2200 },
+      { id: "form10", group: "interior", name: "10. Kitchen & Cabinetry", unit: "linear m", baseRate: 21500 },
+      { id: "form11", group: "interior", name: "11. Plumbing & Sanitary Ware", unit: "point", baseRate: 13000 },
+      { id: "form12", group: "interior", name: "12. Electrical & Lighting", unit: "point", baseRate: 2590 }
+    ];
+
+    const BENCHMARKS = [
+      { name: "Cement (32.5R/42.5N)", base: 760, unit: "/50kg" },
+      { name: "Rebar D12 (12m)", base: 1290, unit: "/bar" },
+      { name: "Clean River Sand", base: 2050, unit: "/tonne" },
+      { name: "Ballast 3/4\"", base: 1800, unit: "/tonne" },
+      { name: "Mabati G28 Box", base: 580, unit: "/m" }
+    ];
+
+    const GUIDES = [
+      {
+        title: "Cost of Building a 3-Bedroom Bungalow in Kiambu (2026)",
+        summary: "Full breakdown of substructure, walling, roofing, and 13% MEP for a 106–124 m² Kiambu build.",
+        spec: { houseType: "bungalow", bedrooms: 3, bathrooms: 2, livingSize: "standard", roofType: "pitched-mabati", finishTier: "standard", countyCode: "022", soilCode: "red-firm" }
+      },
+      {
+        title: "Building on Black Cotton Soil in Kenya: Foundation Mistakes",
+        summary: "Why Juja, Syokimau, and Kitengela plots add ~28% to substructure costs and how to budget.",
+        spec: { houseType: "bungalow", bedrooms: 3, bathrooms: 2, livingSize: "standard", roofType: "pitched-mabati", finishTier: "standard", countyCode: "034", soilCode: "black-cotton" }
+      },
+      {
+        title: "Biodigester vs. Septic Tank in Kenya: 2026 Price Guide",
+        summary: "Compare 1m³ biodigesters (KSh 85,000) against traditional stone-lined septic pits.",
+        spec: { houseType: "bungalow", bedrooms: 4, bathrooms: 3, livingSize: "spacious", roofType: "stone-coated", finishTier: "standard", countyCode: "047", soilCode: "red-firm" }
+      },
+      {
+        title: "Mabati Gauge 28 vs. Stone-Coated Roof Tiles (2026)",
+        summary: "See the ~6% total build difference when upgrading a 4-bedroom maisonette roof.",
+        spec: { houseType: "maisonette", bedrooms: 4, bathrooms: 3, livingSize: "spacious", roofType: "stone-coated", finishTier: "premium", countyCode: "047", soilCode: "red-firm" }
+      }
+    ];
+
+    let state = {
+      view: "home",
+      freeUsed: false,
+      passActive: false,
+      userEmail: null,
+      projects: [
+        { id: "p1", title: "Ruiru 3-Bed Family Home", countyCode: "022", soilCode: "red-firm", totalKsh: 5691946, updatedAt: "2026-12-03" }
+      ],
+      receipts: [
+        { ref: "BSK-MPESA-89412", product: "Home Builder & M-Pesa Tracker (.xlsx)", amount: 1500, email: "demo@buildsmart.co.ke" }
+      ],
+      lastEstimate: null
+    };
+
+    try {
+      state.freeUsed = localStorage.getItem("bsk_demo_free_used") === "1";
+    } catch {}
+
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => "KSh " + Math.round(n).toLocaleString();
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 3200);
+    }
+
+    function openModal(title, html) {
+      $("modalTitle").textContent = title;
+      $("modalBody").innerHTML = html;
+      $("modalOverlay").classList.remove("hidden");
+      $("modalOverlay").classList.add("flex");
+    }
+
+    function closeModal() {
+      $("modalOverlay").classList.add("hidden");
+      $("modalOverlay").classList.remove("flex");
+    }
+
+    function switchView(view) {
+      state.view = view;
+      ["home", "quote", "trades", "toolkits", "guides", "workspace", "partners"].forEach((v) => {
+        $("view-" + v).classList.toggle("hidden", v !== view);
+      });
+      $("mobileMenu").classList.add("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (view === "workspace") renderWorkspace();
+    }
+
+    function getSelectedCounty() {
+      const code = $("countySelect").value || "047";
+      return COUNTIES.find((c) => c.code === code) || COUNTIES[0];
+    }
+
+    function recalc() {
+      const county = getSelectedCounty();
+      $("homeCountyQuickSelect").value = county.code;
+      const mode = $("modeTradeSelect").value;
+      const isSpace = mode === "space-builder";
+      $("spaceBuilderPanel").classList.toggle("hidden", !isSpace);
+      $("singleTradePanel").classList.toggle("hidden", isSpace);
+
+      $("stripCountyName").textContent = `${county.name} (${county.multiplier.toFixed(2)}×)`;
+      $("benchmarkStrip").innerHTML = BENCHMARKS.map((b) => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+          <div class="text-[11px] text-slate-500 truncate">${b.name}</div>
+          <div class="text-sm font-bold text-slate-900">${fmt(b.base * county.multiplier)} <span class="text-[11px] font-normal text-slate-500">${b.unit}</span></div>
+        </div>
+      `).join("");
+
+      let grand = 0, sub = 0, sup = 0, mep = 0, areaLabel = "106 m²";
+      if (isSpace) {
+        const houseType = $("houseType").value;
+        const beds = Math.max(1, Math.min(8, Number($("bedroomsInput").value) || 3));
+        const baths = Math.max(1, Math.min(6, Number($("bathroomsInput").value) || 2));
+        const liv = $("livingSize").value === "spacious" ? 58 : $("livingSize").value === "compact" ? 36 : 46;
+        const sqm = Math.round(liv + beds * 16 + baths * 6 + (houseType === "maisonette" ? 18 : 0));
+        const tierRates = { economy: 36000, standard: 48000, premium: 68000 };
+        const roofMults = { "pitched-mabati": 1.00, "stone-coated": 1.06, "flat-slab": 1.12 };
+        const soil = SOIL_MAP[$("soilSelect").value] || SOIL_MAP["red-firm"];
+        const nairobiShell = Math.round(sqm * tierRates[$("finishTier").value] * roofMults[$("roofType").value]);
+        const subBase = Math.round(nairobiShell * 0.22);
+        const supBase = nairobiShell - subBase;
+        sub = Math.round(subBase * soil.mult * county.multiplier);
+        sup = Math.round(supBase * county.multiplier);
+        const adjBase = sub + sup;
+        mep = $("includeMEP").checked ? Math.round(adjBase * 0.13) : 0;
+        grand = adjBase + mep;
+        areaLabel = `${sqm} m²`;
+      } else {
+        const trade = TRADES.find((t) => t.id === mode) || TRADES[0];
+        $("singleTradeTitle").textContent = trade.name;
+        $("singleTradeUnit").textContent = trade.unit;
+        $("singleTradeCountyBadge").textContent = `${county.name} (${county.multiplier.toFixed(2)}×)`;
+        const qty = Math.max(1, Number($("singleTradeQty").value) || 1);
+        grand = Math.round(qty * trade.baseRate * county.multiplier);
+        sub = Math.round(grand * 0.35);
+        sup = grand - sub;
+        mep = 0;
+        areaLabel = `${qty} ${trade.unit}`;
+      }
+
+      $("countyBadge").textContent = `${county.name.toUpperCase()} · ${county.multiplier.toFixed(2)}×`;
+      $("estAreaReadout").textContent = areaLabel;
+      $("grandTotalReadout").textContent = fmt(grand);
+      $("substructureReadout").textContent = fmt(sub);
+      $("superstructureReadout").textContent = fmt(sup);
+      $("mepReadout").textContent = fmt(mep);
+      $("mobileCountyLabel").textContent = county.name;
+      $("mobileTotalLabel").textContent = fmt(grand);
+
+      $("passActiveBadge").classList.toggle("hidden", !state.passActive);
+      $("freeTrialSection").classList.toggle("hidden", state.freeUsed || state.passActive);
+      $("paywallSection").classList.toggle("hidden", !state.freeUsed || state.passActive);
+      $("unlockedPassSection").classList.toggle("hidden", !state.passActive);
+
+      state.lastEstimate = { countyCode: county.code, soilCode: $("soilSelect").value, totalKsh: grand, areaLabel };
+    }
+
+    function openPaystackModal(productId, title, amountKsh, email) {
+      const cleanEmail = (email || "").trim();
+      if (!cleanEmail.includes("@")) {
+        showToast("Enter your email first so Paystack can issue your receipt.");
+        return;
+      }
+      openModal("Paystack Checkout (M-Pesa / Card)", `
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+          <div class="text-xs text-slate-500">Item</div>
+          <div class="font-bold text-slate-900">${title}</div>
+          <div class="text-sm font-extrabold text-amber-700">${fmt(amountKsh)} · ${cleanEmail}</div>
+        </div>
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-700">M-Pesa Phone Number (STK Push)</label>
+          <input id="mpesaPhoneInput" type="tel" value="0712 345 678" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <button type="button" id="confirmSimPayBtn" class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700">
+          Approve M-Pesa STK Push (${fmt(amountKsh)}) →
+        </button>
+        <p class="text-[11px] text-slate-500">In production, Paystack verifies via /api/verify-payment &amp; /api/paystack-webhook and saves the receipt in Cloudflare KV.</p>
+      `);
+      $("confirmSimPayBtn").addEventListener("click", () => {
+        const ref = "BSK-MPESA-" + Math.floor(10000 + Math.random() * 90000);
+        state.receipts.unshift({ ref, product: title, amount: amountKsh, email: cleanEmail });
+        if (productId === "builder-pass-30d") {
+          state.passActive = true;
+        }
+        recalc();
+        closeModal();
+        showToast(`Payment verified (${ref})! Unlocked & saved to Workspace.`);
+      });
+    }
+
+    function renderStaticLists() {
+      const countyOpts = COUNTIES.map((c) => `<option value="${c.code}">${c.name} (${c.multiplier.toFixed(2)}×) — ${c.note}</option>`).join("");
+      $("countySelect").innerHTML = countyOpts;
+      $("homeCountyQuickSelect").innerHTML = COUNTIES.map((c) => `<option value="${c.code}">${c.name} (${c.multiplier.toFixed(2)}×)</option>`).join("");
+
+      const cardHtml = (t) => `
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <div class="text-sm font-bold text-slate-900">${t.name}</div>
+          <div class="text-xs text-slate-500">Nairobi Benchmark: ${fmt(t.baseRate)} / ${t.unit}</div>
+          <button type="button" data-pick-trade="${t.id}" class="w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800">Open in Quote Studio →</button>
+        </div>
+      `;
+      $("tradesStructuralGrid").innerHTML = TRADES.filter((t) => t.group === "structural").map(cardHtml).join("");
+      $("tradesInteriorGrid").innerHTML = TRADES.filter((t) => t.group === "interior").map(cardHtml).join("");
+
+      $("guidesGrid").innerHTML = GUIDES.map((g, i) => `
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+          <h2 class="text-base font-bold text-slate-900">${g.title}</h2>
+          <p class="text-sm text-slate-600">${g.summary}</p>
+          <button type="button" data-load-guide="${i}" class="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700">Load This Spec in Quote Studio →</button>
+        </article>
+      `).join("");
+    }
+
+    function renderWorkspace() {
+      $("authStatusBadge").textContent = state.userEmail ? `Signed in: ${state.userEmail}` : "Guest Mode (Demo)";
+      $("wsLogoutBtn").classList.toggle("hidden", !state.userEmail);
+      $("savedProjectsList").innerHTML = state.projects.map((p) => {
+        const c = COUNTIES.find((x) => x.code === p.countyCode) || COUNTIES[0];
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div>
+              <div class="font-bold text-slate-900">${p.title}</div>
+              <div class="text-xs text-slate-500">${c.name} · ${SOIL_MAP[p.soilCode]?.label || "Red Soil"} · Updated ${p.updatedAt}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-amber-700">${fmt(p.totalKsh)}</span>
+              <button type="button" data-reopen-project="${p.id}" class="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white">Open</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Event Wiring
+    document.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => switchView(btn.getAttribute("data-nav")));
+    });
+    $("mobileMenuBtn").addEventListener("click", () => $("mobileMenu").classList.toggle("hidden"));
+    $("closeModalBtn").addEventListener("click", closeModal);
+    $("modalOverlay").addEventListener("click", (e) => { if (e.target === $("modalOverlay")) closeModal(); });
+
+    $("homeCountyQuickSelect").addEventListener("change", (e) => {
+      $("countySelect").value = e.target.value;
+      recalc();
+    });
+
+    ["modeTradeSelect", "houseType", "countySelect", "bedroomsInput", "bathroomsInput", "livingSize", "soilSelect", "roofType", "finishTier", "includeMEP", "singleTradeQty"].forEach((id) => {
+      $(id).addEventListener("input", recalc);
+      $(id).addEventListener("change", recalc);
+    });
+
+    $("aiUploadBtn").addEventListener("click", () => {
+      $("houseType").value = "maisonette";
+      $("bedroomsInput").value = 4;
+      $("bathroomsInput").value = 3;
+      $("livingSize").value = "spacious";
+      $("modeTradeSelect").value = "space-builder";
+      recalc();
+      showToast("AI Floor Plan Demo: Extracted 4-Bed Maisonette (158 m²) into Space Builder.");
+    });
+
+    $("claimFreeQuoteBtn").addEventListener("click", () => {
+      state.freeUsed = true;
+      try { localStorage.setItem("bsk_demo_free_used", "1"); } catch {}
+      recalc();
+      openModal("Free Preliminary Estimate PDF Ready", `<p>Your 1 free quote PDF has been generated with the <strong>Preliminary Estimate (Cap 525 / BORAQS)</strong> watermark. Future quotes use KSh 350 or the 30-day Builder Pass.</p>`);
+    });
+
+    $("paySingleQuoteBtn").addEventListener("click", () => {
+      openPaystackModal("single-quote", "Single Quote / AI PDF Download", 350, $("checkoutEmail").value);
+    });
+    $("payBuilderPassBtn").addEventListener("click", () => {
+      openPaystackModal("builder-pass-30d", "All-Access Builder Bundle (1-Time)", 1950, $("checkoutEmail").value);
+    });
+    $("downloadUnlockedPdfBtn").addEventListener("click", () => {
+      openModal("Preliminary Estimate PDF Ready", "<p>Unlocked via your 1-Time Builder Bundle. Watermarked: <strong>Preliminary Estimate (Cap 525 / BORAQS)</strong>.</p>");
+    });
+    $("previewTk1Btn").addEventListener("click", () => {
+      openModal("Inside: Home Builder Budget & M-Pesa Tracker (.xlsx)", `
+        <p class="text-xs text-slate-600">Includes 5 pre-linked Excel tabs:</p>
+        <ul class="list-disc pl-5 text-xs space-y-1">
+          <li><strong>1. Dashboard Summary:</strong> Total Budget vs. Actual Spend &amp; Remaining Balance</li>
+          <li><strong>2. M-Pesa &amp; Till Ledger:</strong> Date, M-Pesa Ref, Payee/Fundi, Stage, Amount</li>
+          <li><strong>3. Stage Budgets:</strong> Substructure, Walling, Roofing, MEP, Finishes</li>
+          <li><strong>4. Material Deliveries:</strong> Cement bags, sand/ballast tonnes, rebar count</li>
+          <li><strong>5. Diaspora Remittance Log:</strong> USD/GBP/EUR to KSh conversion tracker</li>
+        </ul>
+      `);
+    });
+    $("previewTk2Btn").addEventListener("click", () => {
+      openModal("Inside: 6-in-1 Trade Material Calculator (.xlsx)", `
+        <p class="text-xs text-slate-600">Enter your dimensions once—6 tabs auto-calculate materials:</p>
+        <ul class="list-disc pl-5 text-xs space-y-1">
+          <li><strong>1. Roofing:</strong> Mabati sheets, ridge caps, cypress timber, gutters</li>
+          <li><strong>2. Foundation &amp; Walling:</strong> Machine-cut stones, cement, sand, ballast, D12/D10/D8</li>
+          <li><strong>3. Cabro &amp; Driveways:</strong> 50/60/80mm pavers, quarry dust, hardcore</li>
+          <li><strong>4. Painting:</strong> Undercoat, Crown Silk/Weatherguard tins, skim coat</li>
+          <li><strong>5. Tiling:</strong> Ceramic/Porcelain boxes, tile adhesive, grout</li>
+          <li><strong>6. Gypsum Ceiling:</strong> Boards, channels, studs, cornice &amp; filler</li>
+        </ul>
+      `);
+    });
+    $("buyToolkitSingleBtn").addEventListener("click", () => {
+      openPaystackModal("single-quote", "Single Quote / AI PDF Download", 350, $("tkEmailSingle").value);
+    });
+    $("buyToolkit1Btn").addEventListener("click", () => {
+      openPaystackModal("home-builder-tracker", "2026 Kenyan Home Builder Budget & M-Pesa Tracker (.xlsx)", 1500, $("tkEmail1").value);
+    });
+    $("buyToolkit2Btn").addEventListener("click", () => {
+      openPaystackModal("trade-material-calc", "6-in-1 Trade Material Calculator Spreadsheet (.xlsx)", 950, $("tkEmail2").value);
+    });
+    $("buyToolkitPassBtn").addEventListener("click", () => {
+      openPaystackModal("builder-pass-30d", "All-Access Builder Bundle (1-Time)", 1950, $("tkEmailPass").value);
+    });
+
+    $("saveProjectBtn").addEventListener("click", () => {
+      const est = state.lastEstimate;
+      const c = COUNTIES.find((x) => x.code === est.countyCode) || COUNTIES[0];
+      state.projects.unshift({
+        id: "p" + Date.now(),
+        title: `${c.name} Build (${est.areaLabel})`,
+        countyCode: est.countyCode,
+        soilCode: est.soilCode,
+        totalKsh: est.totalKsh,
+        updatedAt: "2026-12-05"
+      });
+      showToast("Project saved to Workspace.");
+    });
+
+    $("openSamplePdfBtn").addEventListener("click", () => {
+      openModal("120 m² Sample Preliminary Estimate", `<p><strong>County:</strong> Kiambu (0.99×) · <strong>Soil:</strong> Red / Firm Soil</p><p><strong>Estimated Total:</strong> KSh 6,448,464 (incl. 13% MEP)</p><p class="text-xs text-amber-800 bg-amber-50 p-2 rounded-lg">Preliminary Estimate (Cap 525 / BORAQS) — Not a Stamped BOQ for statutory approvals, bank valuations, or formal tenders.</p>`);
+    });
+
+    $("playWalkthroughBtn").addEventListener("click", () => {
+      $("walkthroughCaption").textContent = "Playing demo: 1) Pick rooms & county -> 2) Select Soil Type -> 3) Pay KSh 350 via M-Pesa STK Push -> Instant PDF.";
+      showToast("Walkthrough preview active.");
+    });
+
+    $("mobileJumpPayBtn").addEventListener("click", () => {
+      if (state.view !== "quote") switchView("quote");
+      setTimeout(() => $("estimateOutputCard").scrollIntoView({ behavior: "smooth" }), 50);
+    });
+
+    document.querySelectorAll("[data-explain]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const topic = btn.getAttribute("data-explain");
+        const copy = {
+          soil: ["Black Cotton vs. Red Soil", "Red soil supports standard strip footings (1.00×). Black cotton soil swells when wet, requiring deeper excavation, hardcore, and reinforced footings (+28% on substructure only)."],
+          roof: ["Mabati Gauge 28 vs. Stone-Coated", "Gauge 28 Box Profile Mabati is the Kenyan value benchmark. Stone-coated tiles add ~6% to total build cost for acoustic and aesthetic upgrades."],
+          septic: ["Biodigester vs. Septic Tank", "A 1m³ biodigester (KSh 85,000) fits tight plots with minimal emptying, while a 2,000L septic/soak pit suits larger rural compounds."],
+          brc: ["BRC Mesh A142 vs. A98", "A142 is heavier structural mesh used for suspended slabs and heavy driveways; A98 is lighter mesh for ground-floor screeds and light paving."]
+        }[topic];
+        openModal(copy[0], `<p>${copy[1]}</p>`);
+      });
+    });
+
+    const handleTradePick = (e) => {
+      const id = e.target.getAttribute("data-pick-trade");
+      if (!id) return;
+      $("modeTradeSelect").value = id;
+      switchView("quote");
+      recalc();
+    };
+    $("tradesStructuralGrid").addEventListener("click", handleTradePick);
+    $("tradesInteriorGrid").addEventListener("click", handleTradePick);
+
+    $("guidesGrid").addEventListener("click", (e) => {
+      const idx = e.target.getAttribute("data-load-guide");
+      if (idx === null) return;
+      const spec = GUIDES[Number(idx)].spec;
+      $("modeTradeSelect").value = "space-builder";
+      $("houseType").value = spec.houseType;
+      $("bedroomsInput").value = spec.bedrooms;
+      $("bathroomsInput").value = spec.bathrooms;
+      $("livingSize").value = spec.livingSize;
+      $("roofType").value = spec.roofType;
+      $("finishTier").value = spec.finishTier;
+      $("countySelect").value = spec.countyCode;
+      $("soilSelect").value = spec.soilCode;
+      switchView("quote");
+      recalc();
+      showToast("Guide specs loaded into Quote Studio.");
+    });
+
+    $("savedProjectsList").addEventListener("click", (e) => {
+      const id = e.target.getAttribute("data-reopen-project");
+      if (!id) return;
+      const proj = state.projects.find((p) => p.id === id);
+      if (!proj) return;
+      $("countySelect").value = proj.countyCode;
+      $("soilSelect").value = proj.soilCode;
+      switchView("quote");
+      recalc();
+      showToast(`Loaded "${proj.title}"`);
+    });
+
+    $("wsLoginBtn").addEventListener("click", () => {
+      const email = $("wsAuthEmail").value.trim();
+      if (!email.includes("@")) return showToast("Enter a valid email address.");
+      state.userEmail = email;
+      renderWorkspace();
+      showToast("Signed in to Workspace (D1 Demo).");
+    });
+
+    $("wsLogoutBtn").addEventListener("click", () => {
+      state.userEmail = null;
+      renderWorkspace();
+      showToast("Signed out.");
+    });
+
+    $("recoverBtn").addEventListener("click", () => {
+      const q = $("recoverQueryInput").value.trim();
+      if (!q) return showToast("Enter an email or Paystack reference.");
+      $("recoverResults").innerHTML = state.receipts.map((r) => `<div class="rounded-lg bg-emerald-50 p-2 text-emerald-800"><strong>${r.ref}</strong> · ${r.product} (${fmt(r.amount)})</div>`).join("");
+    });
+
+    $("footerFaqBtn").addEventListener("click", () => openModal("Help & FAQ", "<p><strong>Instant M-Pesa Delivery:</strong> PDFs and Excel .xlsx files unlock automatically after STK Push approval.</p><p><strong>File Recovery:</strong> Open Workspace anytime with your email or Paystack reference.</p>"));
+    $("footerRatesBtn")?.addEventListener("click", () => openModal("2026 Benchmark Rate Notes", "<p>All unit rates reflect December 2026 Kenyan hardware and labour benchmarks, adjusted once per county.</p>"));
+    $("footerPrivacyBtn").addEventListener("click", () => openModal("Privacy & Terms (DPA 2019)", "<p>We collect only your checkout email for Paystack receipts and Workspace recovery. Estimates are Preliminary (Cap 525 / BORAQS), not stamped BOQs.</p>"));
+    $("guideStep1Btn").addEventListener("click", () => switchView("quote"));
+    $("guideStep2Btn").addEventListener("click", () => {
+      switchView("quote");
+      $("aiUploadBtn").click();
+    });
+    $("guideStep3Btn").addEventListener("click", () => switchView("toolkits"));
+    $("guideStep4Btn").addEventListener("click", () => switchView("workspace"));
+
+    // Fundi (/trades) quick checkout buttons
+    $("fundiBuyCalcBtn").addEventListener("click", () => {
+      openPaystackModal("trade-material-calc", "6-in-1 Trade Material Calculator Spreadsheet (.xlsx)", 950, $("fundiQuickEmail").value);
+    });
+    $("fundiBuyBundleBtn").addEventListener("click", () => {
+      openPaystackModal("builder-pass-30d", "All-Access Builder Bundle (1-Time)", 1950, $("fundiQuickEmail").value);
+    });
+
+    // Partners (/partners) page listeners
+    const updatePartnerPageLink = () => {
+      const clean = ($("partnerPageCodeInput").value || "partner").toLowerCase().replace(/[^a-z0-9-_]/g, "-");
+      $("partnerPageLinkPreview").textContent = "https://buildsmart-kenya.pages.dev/?ref=" + clean;
+    };
+    $("partnerPageCodeInput").addEventListener("input", updatePartnerPageLink);
+    $("partnerPageCopyBtn").addEventListener("click", () => {
+      if (navigator.clipboard) navigator.clipboard.writeText($("partnerPageLinkPreview").textContent);
+      showToast("Partner link copied! Share it on WhatsApp or at your counter.");
+    });
+    $("partnerCopyPitchBtn").addEventListener("click", () => {
+      const link = $("partnerPageLinkPreview").textContent;
+      const msg = `Check your 2026 Kenya building & material costs free in 60 seconds here: ${link}`;
+      if (navigator.clipboard) navigator.clipboard.writeText(msg);
+      showToast("WhatsApp message + your referral link copied!");
+    });
+
+
+    $("footerPassBtn").addEventListener("click", () => {
+      switchView("quote");
+      state.freeUsed = true;
+      recalc();
+      showToast("Enter your email and tap Get 1-Time Builder Bundle (KSh 1,950).");
+    });
+
+    function openRolePickerModal(refCode = "") {
+      const refNote = refCode
+        ? `<div class="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">Referred by partner: <strong>${refCode}</strong></div>`
+        : "";
+      openModal("Welcome to BuildSmart Kenya — Who Are You?", `
+        ${refNote}
+        <p class="text-xs text-slate-600">Pick your role below so we take you straight to your tools and instant M-Pesa PDF/Excel checkout:</p>
+        <div class="space-y-2.5 pt-1">
+          <button type="button" id="rolePickHomeowner" class="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-left hover:border-amber-400 hover:bg-amber-50/40 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-900">Homeowner / Diaspora Builder</span>
+              <span class="text-xs font-bold text-amber-700">Quote Studio →</span>
+            </div>
+            <div class="text-xs text-slate-600 mt-0.5">Get 1 Free Quote PDF, or pay KSh 350 / KSh 1,950 via M-Pesa &amp; download right away.</div>
+          </button>
+
+          <button type="button" id="rolePickFundi" class="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-left hover:border-amber-400 hover:bg-amber-50/40 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-900">Fundi / Contractor</span>
+              <span class="text-xs font-bold text-amber-700">12 Trades &amp; Excel →</span>
+            </div>
+            <div class="text-xs text-slate-600 mt-0.5">Run all 12 trade calculators or grab the offline 6-in-1 Excel sheet (KSh 950).</div>
+          </button>
+
+          <button type="button" id="rolePickVendor" class="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-left hover:border-amber-400 hover:bg-amber-50/40 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-900">Hardware Vendor / Supplier</span>
+              <span class="text-xs font-bold text-amber-700">Partner Page →</span>
+            </div>
+            <div class="text-xs text-slate-600 mt-0.5">Share your shop link or run a walk-in client quote in Quote Studio.</div>
+          </button>
+        </div>
+      `);
+
+      const selectRole = (role, targetView, highlightId, msg) => {
+        try { localStorage.setItem("bsk_user_role", role); } catch (e) {}
+        closeModal();
+        switchView(targetView);
+        showToast(msg);
+        if (highlightId && $(highlightId)) {
+          $(highlightId).classList.add("ring-2", "ring-amber-500");
+          setTimeout(() => $(highlightId)?.classList.remove("ring-2", "ring-amber-500"), 3500);
+        }
+      };
+
+      $("rolePickHomeowner").addEventListener("click", () => {
+        selectRole("homeowner", "quote", "checkoutBox", "Ready! Build your quote and unlock your PDF via Free Trial or M-Pesa.");
+      });
+      $("rolePickFundi").addEventListener("click", () => {
+        selectRole("fundi", "trades", "fundiBuyCalcBtn", "Welcome Fundi! Pick any trade or grab the 6-in-1 Excel (KSh 950).");
+      });
+      $("rolePickVendor").addEventListener("click", () => {
+        selectRole("vendor", "partners", "partnerBuyBundleBtn", "Welcome Partner! Copy your ?ref= link or run a client quote.");
+      });
+    }
+
+
+
+    // Trigger "Who Are You?" for ?ref= visitors or first-time visitors
+    (function initRolePrompt() {
+      const params = new URLSearchParams(window.location.search);
+      const refCode = params.get("ref") || "";
+      if (refCode) {
+        try { localStorage.setItem("bsk_ref_partner", refCode); } catch (e) {}
+        $("refBannerBadge").textContent = "Partner: " + refCode;
+        $("refBannerBadge").classList.remove("hidden");
+        openRolePickerModal(refCode);
+        return;
+      }
+      let savedRole = "";
+      try { savedRole = localStorage.getItem("bsk_user_role") || ""; } catch (e) {}
+      if (!savedRole) {
+        openRolePickerModal("");
+      }
+    })();
+
+    renderStaticLists();
+    recalc();
+  </script>
+</body>
+</html>

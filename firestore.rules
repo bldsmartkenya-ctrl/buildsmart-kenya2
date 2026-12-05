@@ -1,0 +1,456 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'bldsmartkenya@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'bldsmartkenya@gmail.com'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'county', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'county', 'bundleActive', 'bundleReceiptRef',
+          'role', 'businessName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 100
+        && data.county is string
+        && data.county.size() >= 2
+        && data.county.size() <= 60
+        && (!('bundleActive' in data) || data.bundleActive is bool)
+        && (!('bundleReceiptRef' in data) || (data.bundleReceiptRef is string && data.bundleReceiptRef.size() <= 64))
+        && (!('role' in data) || data.role in ['customer', 'vendor', 'contractor'])
+        && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'whatsappPhone', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'whatsappPhone', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.whatsappPhone is string
+        && data.whatsappPhone.size() <= 24
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedProject(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'title', 'mode', 'countyCode', 'countyName',
+          'soilCode', 'roofType', 'finishTier', 'houseType', 'bedrooms',
+          'bathrooms', 'livingSize', 'includeMep', 'singleTradeQty',
+          'areaLabel', 'substructureKsh', 'superstructureKsh', 'mepKsh',
+          'grandTotalKsh', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'title', 'mode', 'countyCode', 'countyName',
+          'soilCode', 'roofType', 'finishTier', 'houseType', 'bedrooms',
+          'bathrooms', 'livingSize', 'includeMep', 'singleTradeQty',
+          'areaLabel', 'substructureKsh', 'superstructureKsh', 'mepKsh',
+          'grandTotalKsh', 'partnerRef', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.mode is string && data.mode.size() >= 2 && data.mode.size() <= 32
+        && data.countyCode is string && data.countyCode.size() >= 2 && data.countyCode.size() <= 12
+        && data.countyName is string && data.countyName.size() >= 2 && data.countyName.size() <= 60
+        && data.soilCode in ['red-firm', 'black-cotton', 'sloped-rocky']
+        && data.roofType in ['pitched-mabati', 'stone-coated', 'flat-slab']
+        && data.finishTier in ['economy', 'standard', 'premium']
+        && data.houseType in ['bungalow', 'maisonette', 'bedsitter']
+        && data.bedrooms is number && data.bedrooms >= 1 && data.bedrooms <= 20
+        && data.bathrooms is number && data.bathrooms >= 1 && data.bathrooms <= 20
+        && data.livingSize in ['compact', 'standard', 'spacious']
+        && data.includeMep is bool
+        && data.singleTradeQty is number && data.singleTradeQty >= 1 && data.singleTradeQty <= 100000
+        && data.areaLabel is string && data.areaLabel.size() >= 1 && data.areaLabel.size() <= 40
+        && data.substructureKsh is number && data.substructureKsh >= 0
+        && data.superstructureKsh is number && data.superstructureKsh >= 0
+        && data.mepKsh is number && data.mepKsh >= 0
+        && data.grandTotalKsh is number && data.grandTotalKsh >= 0
+        && (!('partnerRef' in data) || (data.partnerRef is string && data.partnerRef.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLegacyQuote(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'quoteNumber', 'status', 'manualHold',
+          'customerName', 'customerEmail', 'customerPhone',
+          'tradeId', 'tradeName', 'measurement', 'unitLabel', 'finishTier', 'regionName',
+          'brandName', 'tagline', 'contact', 'emblemStyle', 'paletteId',
+          'items', 'materialsTotal', 'labourTotal', 'grandTotal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'quoteNumber', 'status', 'manualHold',
+          'customerName', 'customerEmail', 'customerPhone',
+          'tradeId', 'tradeName', 'measurement', 'unitLabel', 'finishTier', 'regionName',
+          'siteLocation', 'projectNotes',
+          'brandName', 'tagline', 'contact', 'emblemStyle', 'paletteId',
+          'items', 'materialsTotal', 'labourTotal', 'grandTotal',
+          'packageId', 'packageLabel', 'packagePriceKsh',
+          'paymentRef', 'partner', 'whiteLabel', 'studioName', 'floorPlanRef',
+          'financingMode', 'financingSummary',
+          'etimsControlNumber', 'etimsQrPayload',
+          'createdAt', 'updatedAt', 'dispatchedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.quoteNumber is string && data.quoteNumber.size() >= 3 && data.quoteNumber.size() <= 40
+        && data.status in ['held', 'dispatched']
+        && data.manualHold is bool
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160
+        && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 24
+        && data.tradeId is string && data.tradeId.size() >= 1 && data.tradeId.size() <= 32
+        && data.tradeName is string && data.tradeName.size() >= 1 && data.tradeName.size() <= 80
+        && data.measurement is number && data.measurement >= 0 && data.measurement <= 100000
+        && data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 24
+        && data.finishTier is string && data.finishTier.size() >= 1 && data.finishTier.size() <= 24
+        && data.regionName is string && data.regionName.size() >= 1 && data.regionName.size() <= 80
+        && (!('siteLocation' in data) || (data.siteLocation is string && data.siteLocation.size() <= 120))
+        && (!('projectNotes' in data) || (data.projectNotes is string && data.projectNotes.size() <= 600))
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 120
+        && data.tagline is string && data.tagline.size() <= 120
+        && data.contact is string && data.contact.size() <= 120
+        && data.emblemStyle is string && data.emblemStyle.size() <= 32
+        && data.paletteId is string && data.paletteId.size() <= 32
+        && data.items is list && data.items.size() > 0 && data.items.size() <= 35 && data.items[0] is map
+        && data.materialsTotal is number && data.materialsTotal >= 0
+        && data.labourTotal is number && data.labourTotal >= 0
+        && data.grandTotal is number && data.grandTotal >= 0
+        && (!('packageId' in data) || (data.packageId is string && data.packageId.size() <= 40))
+        && (!('packageLabel' in data) || (data.packageLabel is string && data.packageLabel.size() <= 120))
+        && (!('packagePriceKsh' in data) || (data.packagePriceKsh is number && data.packagePriceKsh >= 0))
+        && (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 80))
+        && (!('partner' in data) || (data.partner is string && data.partner.size() <= 120))
+        && (!('whiteLabel' in data) || data.whiteLabel is bool)
+        && (!('studioName' in data) || (data.studioName is string && data.studioName.size() <= 120))
+        && (!('floorPlanRef' in data) || (data.floorPlanRef is string && data.floorPlanRef.size() <= 300))
+        && (!('financingMode' in data) || (data.financingMode is string && data.financingMode.size() <= 40))
+        && (!('financingSummary' in data) || (data.financingSummary is string && data.financingSummary.size() <= 500))
+        && (!('etimsControlNumber' in data) || (data.etimsControlNumber is string && data.etimsControlNumber.size() <= 64))
+        && (!('etimsQrPayload' in data) || (data.etimsQrPayload is string && data.etimsQrPayload.size() <= 256))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('dispatchedAt' in data) || data.dispatchedAt == null || data.dispatchedAt is timestamp);
+    }
+
+    function isValidAnyQuote(data) {
+      return isValidSavedProject(data) || isValidLegacyQuote(data);
+    }
+
+    function isValidPurchaseReceipt(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'receiptRef', 'email', 'productId',
+          'productTitle', 'amountKsh', 'paymentMethod', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'receiptRef', 'email', 'productId',
+          'productTitle', 'amountKsh', 'paymentMethod', 'partnerRef', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.receiptRef is string && data.receiptRef.size() >= 6 && data.receiptRef.size() <= 64
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.productId in ['single-quote', 'trade-material-calc', 'home-builder-tracker', 'builder-pass-30d']
+        && data.productTitle is string && data.productTitle.size() >= 3 && data.productTitle.size() <= 140
+        && data.amountKsh is number
+        && (
+          (data.productId == 'single-quote' && data.amountKsh == 350) ||
+          (data.productId == 'trade-material-calc' && data.amountKsh == 950) ||
+          (data.productId == 'home-builder-tracker' && data.amountKsh == 1500) ||
+          (data.productId == 'builder-pass-30d' && data.amountKsh == 1950)
+        )
+        && data.paymentMethod in ['mpesa', 'card']
+        && (!('partnerRef' in data) || (data.partnerRef is string && data.partnerRef.size() <= 64))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVendorPrice(data, storeId) {
+      return data.keys().hasAll([
+          'storeId', 'updatedByUid', 'storeName', 'county',
+          'cementBag', 'steelRebarM', 'sandTonne', 'ballastTonne',
+          'mabatiSqm', 'cabroSqm', 'paintLitre', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'updatedByUid', 'storeName', 'county',
+          'cementBag', 'steelRebarM', 'sandTonne', 'ballastTonne',
+          'mabatiSqm', 'cabroSqm', 'paintLitre', 'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == storeId
+        && isValidId(data.updatedByUid)
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 120
+        && data.county is string && data.county.size() >= 2 && data.county.size() <= 80
+        && data.cementBag is number && data.cementBag >= 0 && data.cementBag <= 100000
+        && data.steelRebarM is number && data.steelRebarM >= 0 && data.steelRebarM <= 100000
+        && data.sandTonne is number && data.sandTonne >= 0 && data.sandTonne <= 200000
+        && data.ballastTonne is number && data.ballastTonne >= 0 && data.ballastTonne <= 200000
+        && data.mabatiSqm is number && data.mabatiSqm >= 0 && data.mabatiSqm <= 100000
+        && data.cabroSqm is number && data.cabroSqm >= 0 && data.cabroSqm <= 100000
+        && data.paintLitre is number && data.paintLitre >= 0 && data.paintLitre <= 100000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPriceHistory(data) {
+      return data.keys().hasAll(['materialId', 'date', 'price', 'updatedAt'])
+        && data.keys().hasOnly(['materialId', 'materialName', 'date', 'price', 'unit', 'updatedAt'])
+        && data.materialId is string && data.materialId.size() >= 1 && data.materialId.size() <= 64
+        && (!('materialName' in data) || (data.materialName is string && data.materialName.size() <= 120))
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 32
+        && data.price is number && data.price >= 0
+        && (!('unit' in data) || (data.unit is string && data.unit.size() <= 32))
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connectivity test probe
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Read-only admin roster
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // User profiles (non-PII, supports both bundleActive and legacy role profiles)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == request.auth.uid
+        && (!('bundleActive' in incoming()) || incoming().bundleActive == false)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(userId)/private/contact);
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            (
+              (
+                (!('bundleActive' in incoming()) || incoming().bundleActive == existing().bundleActive) &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'county', 'businessName', 'role', 'updatedAt'])
+              ) ||
+              (
+                (!('bundleActive' in existing()) || existing().bundleActive == false) &&
+                incoming().bundleActive == true &&
+                'bundleReceiptRef' in incoming() &&
+                incoming().bundleReceiptRef is string &&
+                incoming().bundleReceiptRef.size() >= 6 &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['bundleActive', 'bundleReceiptRef', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // Owner-isolated PII contact subcollection
+      match /private/contact {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidPrivateContact(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidPrivateContact(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              exists(/databases/$(database)/documents/users/$(userId)) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'whatsappPhone', 'updatedAt'])
+            )
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    // Saved Space Builder projects & legacy quote requests (strictly owner-scoped)
+    match /quotes/{quoteId} {
+      allow get: if isValidId(quoteId) && isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerified()
+        && isValidId(quoteId)
+        && isValidAnyQuote(incoming())
+        && (
+          isValidSavedProject(incoming()) ||
+          (
+            incoming().status == 'held' &&
+            incoming().manualHold == true &&
+            !('etimsControlNumber' in incoming()) &&
+            !('etimsQrPayload' in incoming()) &&
+            !('dispatchedAt' in incoming())
+          )
+        )
+        && incoming().id == quoteId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(quoteId)
+        && isValidAnyQuote(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isValidSavedProject(incoming()) &&
+            (isAdmin() || existing().ownerUid == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'mode', 'countyCode', 'countyName', 'soilCode', 'roofType',
+              'finishTier', 'houseType', 'bedrooms', 'bathrooms', 'livingSize',
+              'includeMep', 'singleTradeQty', 'areaLabel', 'substructureKsh',
+              'superstructureKsh', 'mepKsh', 'grandTotalKsh', 'partnerRef', 'updatedAt'
+            ])
+          ) ||
+          (
+            isValidLegacyQuote(incoming()) &&
+            (
+              isAdmin() ||
+              (
+                existing().ownerUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'dispatchedAt', 'manualHold', 'paymentRef', 'projectNotes', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(quoteId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // Verified M-Pesa & Card purchase receipts (immutable, owner-scoped)
+    match /purchases/{purchaseId} {
+      allow get: if isValidId(purchaseId) && isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerified()
+        && isValidId(purchaseId)
+        && isValidPurchaseReceipt(incoming())
+        && incoming().id == purchaseId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Hardware store live material prices (public read, verified owner write)
+    match /vendor_prices/{storeId} {
+      allow get: if isValidId(storeId);
+      allow list: if true;
+
+      allow create: if isVerified()
+        && isValidId(storeId)
+        && isValidVendorPrice(incoming(), storeId)
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(storeId)
+        && isValidVendorPrice(incoming(), storeId)
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (isAdmin() || existing().updatedByUid == request.auth.uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'storeId', 'updatedByUid', 'storeName', 'county',
+          'cementBag', 'steelRebarM', 'sandTonne', 'ballastTonne',
+          'mabatiSqm', 'cabroSqm', 'paintLitre', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Historical 30-day volatility points
+    match /price_history/{pointId} {
+      allow get: if isValidId(pointId);
+      allow list: if true;
+
+      allow create, update: if isVerified()
+        && isValidId(pointId)
+        && isValidPriceHistory(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if false;
+    }
+  }
+}

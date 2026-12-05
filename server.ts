@@ -1,0 +1,712 @@
+import express from 'express';
+import dotenv from 'dotenv';
+import path from 'path';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI, Type } from '@google/genai';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT || 3000);
+const isProduction = process.env.NODE_ENV === 'production';
+
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    },
+  },
+});
+
+const PRODUCT_CATALOG: Record<
+  string,
+  { id: string; title: string; amountKsh: number }
+> = {
+  'single-quote': {
+    id: 'single-quote',
+    title: 'Single Quote / AI PDF Download',
+    amountKsh: 350,
+  },
+  'trade-material-calc': {
+    id: 'trade-material-calc',
+    title: '6-in-1 Trade Material Calculator Spreadsheet (.xlsx)',
+    amountKsh: 950,
+  },
+  'home-builder-tracker': {
+    id: 'home-builder-tracker',
+    title: '2026 Kenyan Home Builder Budget & M-Pesa Tracker (.xlsx)',
+    amountKsh: 1500,
+  },
+  'builder-pass-30d': {
+    id: 'builder-pass-30d',
+    title: 'All-Access Builder Bundle (1-Time)',
+    amountKsh: 1950,
+  },
+};
+
+interface PendingPaystackSession {
+  reference: string;
+  productId: string;
+  productTitle: string;
+  amountKsh: number;
+  email: string;
+  paymentMethod: 'mpesa' | 'card';
+  mode: 'paystack' | 'preview';
+  partnerRef?: string;
+  verified?: boolean;
+  createdAt: number;
+}
+
+const pendingPaystackSessions = new Map<string, PendingPaystackSession>();
+const verifiedPaystackReceipts = new Map<string, PendingPaystackSession>();
+const aiScanRateLimits = new Map<string, { count: number; resetAt: number }>();
+
+const MAX_FLOORPLAN_BYTES = 5 * 1024 * 1024;
+const MAX_AI_SCANS_PER_HOUR = 10;
+
+function normalizeKenyanPhone(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  if (/^254[17]\d{8}$/.test(digits)) return digits;
+  if (/^0[17]\d{8}$/.test(digits)) return `254${digits.slice(1)}`;
+  if (/^[17]\d{8}$/.test(digits)) return `254${digits}`;
+  return null;
+}
+
+function timingSafeHexEqual(expectedHex: string, actualHex: string): boolean {
+  const a = Buffer.from(expectedHex.trim().toLowerCase(), 'utf8');
+  const b = Buffer.from(actualHex.trim().toLowerCase(), 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+async function startServer() {
+  const app = express();
+
+  // Mount raw body webhook routes BEFORE express.json() so HMAC-SHA512 verifies exact bytes
+  app.post(
+    ['/api/paystack-webhook', '/api/paystack/webhook'],
+    express.raw({ type: 'application/json', limit: '2mb' }),
+    (req, res) => {
+      try {
+        const secretKey = process.env.PAYSTACK_SECRET_KEY;
+        const signature = String(
+          req.headers['x-paystack-signature'] || req.headers['paystack-signature'] || ''
+        );
+
+        if (!secretKey) {
+          return res.status(503).json({ error: 'PAYSTACK_SECRET_KEY is not configured.' });
+        }
+
+        const rawBuffer = Buffer.isBuffer(req.body)
+          ? req.body
+          : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || ''));
+
+        const expectedHash = crypto
+          .createHmac('sha512', secretKey)
+          .update(rawBuffer)
+          .digest('hex');
+
+        if (!signature || !timingSafeHexEqual(expectedHash, signature)) {
+          return res.status(401).json({ error: 'Invalid Paystack signature.' });
+        }
+
+        const event = JSON.parse(rawBuffer.toString('utf8')) as {
+          event?: string;
+          data?: {
+            reference?: string;
+            amount?: number;
+            currency?: string;
+            channel?: string;
+            customer?: { email?: string };
+            metadata?: { productId?: string; partnerRef?: string };
+          };
+        };
+
+        if (event.event === 'charge.success' && event.data?.reference) {
+          const ref = event.data.reference;
+          const productId = event.data.metadata?.productId || 'single-quote';
+          const product = PRODUCT_CATALOG[productId] || PRODUCT_CATALOG['single-quote'];
+          const amountKsh = Math.round((Number(event.data.amount) || product.amountKsh * 100) / 100);
+          const channel = event.data.channel === 'mobile_money' ? 'mpesa' : 'card';
+
+          const existing = pendingPaystackSessions.get(ref);
+          const record: PendingPaystackSession = {
+            reference: ref,
+            productId: existing?.productId || product.id,
+            productTitle: existing?.productTitle || product.title,
+            amountKsh: existing?.amountKsh || amountKsh,
+            email: (event.data.customer?.email || existing?.email || 'builder@buildsmart.co.ke').toLowerCase(),
+            paymentMethod: existing?.paymentMethod || channel,
+            mode: 'paystack',
+            partnerRef: event.data.metadata?.partnerRef || existing?.partnerRef,
+            verified: true,
+            createdAt: existing?.createdAt || Date.now(),
+          };
+          verifiedPaystackReceipts.set(ref, record);
+        }
+
+        return res.status(200).json({ received: true });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Webhook handling failed.';
+        return res.status(400).json({ error: message });
+      }
+    }
+  );
+
+  app.use(express.json({ limit: '15mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'buildsmart-kenya',
+      runtime: 'express',
+      paystackConfigured: Boolean(process.env.PAYSTACK_SECRET_KEY),
+    });
+  });
+
+  // 1. Server-side Gemini Floor Plan Analysis
+  app.post(['/api/analyze-floorplan', '/api/analyze-plan'], async (req, res) => {
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY is not configured in environment secrets.',
+        });
+      }
+
+      const clientIp =
+        String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'local')
+          .split(',')[0]
+          .trim() || 'local';
+      const now = Date.now();
+      const rl = aiScanRateLimits.get(clientIp);
+      if (rl && rl.resetAt > now && rl.count >= MAX_AI_SCANS_PER_HOUR) {
+        return res.status(429).json({
+          error: 'Hourly scan limit reached (10/hr). Please wait before scanning another plan.',
+        });
+      }
+      if (!rl || rl.resetAt <= now) {
+        aiScanRateLimits.set(clientIp, { count: 1, resetAt: now + 3600_000 });
+      } else {
+        rl.count += 1;
+      }
+
+      const { fileDataBase64, mimeType, fileName } = req.body as {
+        fileDataBase64?: string;
+        mimeType?: string;
+        fileName?: string;
+      };
+
+      const allowedMimeTypes = new Set([
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'application/pdf',
+      ]);
+
+      if (!fileDataBase64 || typeof fileDataBase64 !== 'string') {
+        return res.status(400).json({ error: 'Missing floor plan file payload.' });
+      }
+      if (!mimeType || !allowedMimeTypes.has(mimeType)) {
+        return res.status(415).json({
+          error: 'Unsupported format. Please upload a PNG, JPG, WEBP, or PDF floor plan.',
+        });
+      }
+
+      const cleanBase64 = fileDataBase64.includes(',')
+        ? fileDataBase64.split(',')[1]
+        : fileDataBase64;
+      const approxBytes = Math.floor((cleanBase64.length * 3) / 4);
+      if (approxBytes > MAX_FLOORPLAN_BYTES) {
+        return res.status(413).json({
+          error: 'Floor plan must be under 5 MB.',
+        });
+      }
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType,
+                data: cleanBase64,
+              },
+            },
+            {
+              text: `You are an expert Kenyan Quantity Surveyor inspecting an architectural floor plan (${fileName || 'drawing'}).
+Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms, number of bathrooms, living & kitchen size class (compact, standard, or spacious), roof type (pitched-mabati, stone-coated, or flat-slab), finish tier (economy, standard, or premium), and concise structural notes.`,
+            },
+          ],
+        },
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              houseType: {
+                type: Type.STRING,
+                description: 'One of: bungalow, maisonette, bedsitter',
+              },
+              bedrooms: { type: Type.INTEGER },
+              bathrooms: { type: Type.INTEGER },
+              livingSize: {
+                type: Type.STRING,
+                description: 'One of: compact, standard, spacious',
+              },
+              roofType: {
+                type: Type.STRING,
+                description: 'One of: pitched-mabati, stone-coated, flat-slab',
+              },
+              finishTier: {
+                type: Type.STRING,
+                description: 'One of: economy, standard, premium',
+              },
+              estimatedAreaSqm: { type: Type.NUMBER },
+              structuralNotes: { type: Type.STRING },
+            },
+            required: [
+              'houseType',
+              'bedrooms',
+              'bathrooms',
+              'livingSize',
+              'roofType',
+              'finishTier',
+              'estimatedAreaSqm',
+              'structuralNotes',
+            ],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      const validHouse = ['bungalow', 'maisonette', 'bedsitter'];
+      const validLiving = ['compact', 'standard', 'spacious'];
+      const validRoof = ['pitched-mabati', 'stone-coated', 'flat-slab'];
+      const validFinish = ['economy', 'standard', 'premium'];
+
+      return res.json({
+        houseType: validHouse.includes(parsed.houseType) ? parsed.houseType : 'bungalow',
+        bedrooms: Math.max(1, Math.min(8, Math.round(Number(parsed.bedrooms) || 3))),
+        bathrooms: Math.max(1, Math.min(6, Math.round(Number(parsed.bathrooms) || 2))),
+        livingSize: validLiving.includes(parsed.livingSize) ? parsed.livingSize : 'standard',
+        roofType: validRoof.includes(parsed.roofType) ? parsed.roofType : 'pitched-mabati',
+        finishTier: validFinish.includes(parsed.finishTier) ? parsed.finishTier : 'standard',
+        estimatedAreaSqm: Math.max(30, Math.min(1200, Math.round(Number(parsed.estimatedAreaSqm) || 124))),
+        structuralNotes: String(
+          parsed.structuralNotes || 'Extracted room layout ready for Space Builder.'
+        ).slice(0, 320),
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to analyze floor plan.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // 2. Paystack Configuration & Transaction Initialization (KES Unified Checkout)
+  app.get('/api/paystack/config', (_req, res) => {
+    res.json({
+      autoVerifyAvailable: Boolean(process.env.PAYSTACK_SECRET_KEY?.trim()),
+    });
+  });
+
+  app.post('/api/paystack/initialize', async (req, res) => {
+    try {
+      const { productId, email, phone, channel, partnerRef } = req.body as {
+        productId?: string;
+        email?: string;
+        phone?: string;
+        channel?: 'all' | 'card' | 'mobile_money' | 'mpesa';
+        partnerRef?: string;
+      };
+
+      const product = PRODUCT_CATALOG[String(productId || '')];
+      if (!product) {
+        return res.status(400).json({ error: 'Invalid toolkit or quote product selected.' });
+      }
+
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({
+          error: 'Enter a valid email address for your Paystack receipt.',
+        });
+      }
+
+      const requestedChannel = channel || 'all';
+      const normalizedPhone = phone ? normalizeKenyanPhone(String(phone)) : null;
+      if (phone && phone.trim() && !normalizedPhone) {
+        return res.status(400).json({
+          error: 'Enter a valid Kenyan mobile number (e.g. 0712 345 678) or leave blank.',
+        });
+      }
+
+      const storedMethod: 'mpesa' | 'card' =
+        requestedChannel === 'mobile_money' || requestedChannel === 'mpesa' ? 'mpesa' : 'card';
+      const paystackChannels =
+        requestedChannel === 'card'
+          ? ['card']
+          : requestedChannel === 'mobile_money' || requestedChannel === 'mpesa'
+          ? ['mobile_money']
+          : ['card', 'mobile_money'];
+
+      const reference = `BSK-PS-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+      const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+
+      if (paystackSecret) {
+        const callbackBase = process.env.APP_URL || 'https://buildsmart-kenya.pages.dev';
+        const payload: Record<string, unknown> = {
+          email: cleanEmail,
+          amount: product.amountKsh * 100,
+          currency: 'KES',
+          reference,
+          callback_url: `${callbackBase}/?paystack_ref=${encodeURIComponent(reference)}`,
+          channels: paystackChannels,
+          metadata: {
+            productId: product.id,
+            productTitle: product.title,
+            partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
+            channel: requestedChannel,
+          },
+        };
+        if (normalizedPhone) {
+          payload.mobile_money = {
+            phone: `+${normalizedPhone}`,
+            provider: 'mpesa',
+          };
+        }
+
+        const psResp = await fetch('https://api.paystack.co/transaction/initialize', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${paystackSecret}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+        const psJson = (await psResp.json()) as {
+          status?: boolean;
+          message?: string;
+          data?: { authorization_url?: string; access_code?: string; reference?: string };
+        };
+
+        if (!psResp.ok || !psJson.status || !psJson.data?.reference) {
+          return res.status(502).json({
+            error: psJson.message || 'Paystack initialization failed.',
+          });
+        }
+
+        const finalRef = psJson.data.reference;
+        pendingPaystackSessions.set(finalRef, {
+          reference: finalRef,
+          productId: product.id,
+          productTitle: product.title,
+          amountKsh: product.amountKsh,
+          email: cleanEmail,
+          paymentMethod: storedMethod,
+          mode: 'paystack',
+          partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
+          createdAt: Date.now(),
+        });
+
+        return res.json({
+          mode: 'paystack',
+          reference: finalRef,
+          authorizationUrl: psJson.data.authorization_url,
+          accessCode: psJson.data.access_code,
+          amountKsh: product.amountKsh,
+          productId: product.id,
+          productTitle: product.title,
+          paymentMethod: storedMethod,
+          message: `Paystack checkout ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
+        });
+      }
+
+      pendingPaystackSessions.set(reference, {
+        reference,
+        productId: product.id,
+        productTitle: product.title,
+        amountKsh: product.amountKsh,
+        email: cleanEmail,
+        paymentMethod: storedMethod,
+        mode: 'preview',
+        partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
+        createdAt: Date.now(),
+      });
+
+      return res.json({
+        mode: 'preview',
+        reference,
+        amountKsh: product.amountKsh,
+        productId: product.id,
+        productTitle: product.title,
+        paymentMethod: storedMethod,
+        message: `Paystack preview ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to initialize Paystack checkout.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // 3. Paystack Verification (GET /api/paystack/verify & POST /api/verify-payment, /api/paystack/verify)
+  const handleVerifyPaystack = async (req: express.Request, res: express.Response) => {
+    try {
+      const body = (req.body || {}) as {
+        reference?: string;
+        email?: string;
+        productId?: string;
+        paymentMethod?: 'mpesa' | 'card';
+      };
+      const cleanRef = String(body.reference || req.query.reference || '').trim();
+      if (!cleanRef || !/^[A-Za-z0-9_.-]{6,64}$/.test(cleanRef)) {
+        return res.status(400).json({ error: 'Invalid Paystack transaction reference.' });
+      }
+
+      const webhookConfirmed = verifiedPaystackReceipts.get(cleanRef);
+      if (webhookConfirmed) {
+        return res.json({
+          verified: true,
+          autoVerifyAvailable: true,
+          receiptRef: webhookConfirmed.reference,
+          email: webhookConfirmed.email,
+          productId: webhookConfirmed.productId,
+          productTitle: webhookConfirmed.productTitle,
+          amountKsh: webhookConfirmed.amountKsh,
+          paymentMethod: webhookConfirmed.paymentMethod,
+        });
+      }
+
+      const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+      const session = pendingPaystackSessions.get(cleanRef);
+
+      if (paystackSecret) {
+        const psResp = await fetch(
+          `https://api.paystack.co/transaction/verify/${encodeURIComponent(cleanRef)}`,
+          {
+            headers: {
+              Authorization: `Bearer ${paystackSecret}`,
+            },
+          }
+        );
+        const psJson = (await psResp.json()) as {
+          status?: boolean;
+          message?: string;
+          data?: {
+            status?: string;
+            amount?: number;
+            currency?: string;
+            channel?: string;
+            customer?: { email?: string };
+            metadata?: { productId?: string };
+          };
+        };
+
+        if (!psResp.ok || !psJson.status || psJson.data?.status !== 'success') {
+          return res.status(402).json({
+            verified: false,
+            autoVerifyAvailable: true,
+            error:
+              psJson.message ||
+              'Payment not yet confirmed on Paystack. Complete the prompt and click Verify again.',
+          });
+        }
+
+        const productId = session?.productId || psJson.data.metadata?.productId || 'single-quote';
+        const product = PRODUCT_CATALOG[productId] || PRODUCT_CATALOG['single-quote'];
+        const expectedSubunit = product.amountKsh * 100;
+        if (psJson.data.currency !== 'KES' || (psJson.data.amount || 0) < expectedSubunit) {
+          return res.status(402).json({
+            error: 'Paystack transaction amount or currency does not match selected toolkit.',
+          });
+        }
+
+        const method =
+          session?.paymentMethod ||
+          (psJson.data.channel === 'mobile_money' ? 'mpesa' : 'card');
+        const verifiedRecord: PendingPaystackSession = {
+          reference: cleanRef,
+          productId: product.id,
+          productTitle: product.title,
+          amountKsh: product.amountKsh,
+          email: (session?.email || psJson.data.customer?.email || 'builder@buildsmart.co.ke').toLowerCase(),
+          paymentMethod: method,
+          mode: 'paystack',
+          verified: true,
+          createdAt: session?.createdAt || Date.now(),
+        };
+        verifiedPaystackReceipts.set(cleanRef, verifiedRecord);
+        pendingPaystackSessions.delete(cleanRef);
+
+        return res.json({
+          verified: true,
+          autoVerifyAvailable: true,
+          receiptRef: verifiedRecord.reference,
+          email: verifiedRecord.email,
+          productId: verifiedRecord.productId,
+          productTitle: verifiedRecord.productTitle,
+          amountKsh: verifiedRecord.amountKsh,
+          paymentMethod: verifiedRecord.paymentMethod,
+        });
+      }
+
+      if (!session) {
+        return res.status(404).json({
+          error: 'Checkout session expired or not found. Start a new payment.',
+        });
+      }
+
+      pendingPaystackSessions.delete(cleanRef);
+      verifiedPaystackReceipts.set(cleanRef, { ...session, verified: true });
+
+      return res.json({
+        verified: true,
+        autoVerifyAvailable: false,
+        receiptRef: session.reference,
+        email: session.email,
+        productId: session.productId,
+        productTitle: session.productTitle,
+        amountKsh: session.amountKsh,
+        paymentMethod: session.paymentMethod,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to verify Paystack transaction.';
+      return res.status(500).json({ error: message });
+    }
+  };
+
+  app.get('/api/paystack/verify', handleVerifyPaystack);
+  app.post(['/api/verify-payment', '/api/paystack/verify'], handleVerifyPaystack);
+
+  // 4. Self-Serve Purchase Recovery (by Checkout Email or Paystack Reference)
+  app.get('/api/recover-purchase', async (req, res) => {
+    try {
+      const query = String(req.query.query || '').trim();
+      if (!query) {
+        return res.status(400).json({ error: 'Enter your checkout email or Paystack reference.' });
+      }
+
+      if (query.includes('@')) {
+        const cleanEmail = query.toLowerCase();
+        const matches = Array.from(verifiedPaystackReceipts.values())
+          .filter((r) => r.email.toLowerCase() === cleanEmail)
+          .map((r) => ({
+            receiptRef: r.reference,
+            email: r.email,
+            productId: r.productId,
+            productTitle: r.productTitle,
+            amountKsh: r.amountKsh,
+            paymentMethod: r.paymentMethod,
+            paidAt: new Date(r.createdAt).toISOString(),
+          }));
+        return res.json({ records: matches });
+      }
+
+      const cached = verifiedPaystackReceipts.get(query);
+      if (cached) {
+        return res.json({
+          records: [
+            {
+              receiptRef: cached.reference,
+              email: cached.email,
+              productId: cached.productId,
+              productTitle: cached.productTitle,
+              amountKsh: cached.amountKsh,
+              paymentMethod: cached.paymentMethod,
+              paidAt: new Date(cached.createdAt).toISOString(),
+            },
+          ],
+        });
+      }
+
+      const secretKey = process.env.PAYSTACK_SECRET_KEY;
+      if (secretKey && /^[A-Za-z0-9_.-]{6,64}$/.test(query)) {
+        const psResp = await fetch(
+          `https://api.paystack.co/transaction/verify/${encodeURIComponent(query)}`,
+          { headers: { Authorization: `Bearer ${secretKey}` } }
+        );
+        const psJson = (await psResp.json()) as {
+          status?: boolean;
+          data?: {
+            reference?: string;
+            status?: string;
+            amount?: number;
+            currency?: string;
+            channel?: string;
+            paid_at?: string;
+            customer?: { email?: string };
+            metadata?: { productId?: string };
+          };
+        };
+
+        if (
+          psResp.ok &&
+          psJson.status &&
+          psJson.data?.status === 'success' &&
+          psJson.data.currency === 'KES'
+        ) {
+          const productId = psJson.data.metadata?.productId || 'single-quote';
+          const product = PRODUCT_CATALOG[productId] || PRODUCT_CATALOG['single-quote'];
+          const method = psJson.data.channel === 'mobile_money' ? 'mpesa' : 'card';
+          const record: PendingPaystackSession = {
+            reference: psJson.data.reference || query,
+            productId: product.id,
+            productTitle: product.title,
+            amountKsh: Math.round((psJson.data.amount || product.amountKsh * 100) / 100),
+            email: (psJson.data.customer?.email || 'builder@buildsmart.co.ke').toLowerCase(),
+            paymentMethod: method,
+            mode: 'paystack',
+            verified: true,
+            createdAt: Date.now(),
+          };
+          verifiedPaystackReceipts.set(record.reference, record);
+          return res.json({
+            records: [
+              {
+                receiptRef: record.reference,
+                email: record.email,
+                productId: record.productId,
+                productTitle: record.productTitle,
+                amountKsh: record.amountKsh,
+                paymentMethod: record.paymentMethod,
+                paidAt: psJson.data.paid_at || new Date(record.createdAt).toISOString(),
+              },
+            ],
+          });
+        }
+      }
+
+      return res.json({ records: [] });
+    } catch (error) {
+      return res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to recover purchase.',
+      });
+    }
+  });
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`BuildSmart Kenya server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();

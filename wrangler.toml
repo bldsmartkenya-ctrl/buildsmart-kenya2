@@ -1,0 +1,16 @@
+name = "buildsmart-kenya"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+# Optional Cloudflare KV & D1 Bindings
+# Uncomment and insert your existing namespace/database IDs when deploying via Wrangler,
+# or bind BSK_KV / BSK_DB directly in the Cloudflare Pages Dashboard -> Settings -> Functions.
+#
+# [[kv_namespaces]]
+# binding = "BSK_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
+#
+# [[d1_databases]]
+# binding = "BSK_DB"
+# database_name = "buildsmart-kenya-db"
+# database_id = "YOUR_D1_DATABASE_ID"
