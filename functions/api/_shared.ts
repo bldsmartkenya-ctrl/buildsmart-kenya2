@@ -17,7 +17,11 @@ export interface CfD1Database {
 export interface CfEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  PAYSTACK_PUBLIC_KEY?: string;
   PAYSTACK_SECRET_KEY?: string;
+  WHATSAPP_NUMBER?: string;
+  ADMIN_PASSWORD?: string;
+  ADMIN_SESSION_SECRET?: string;
   APP_URL?: string;
   BSK_KV?: CfKVNamespace;
   TOOLKITS_KV?: CfKVNamespace;

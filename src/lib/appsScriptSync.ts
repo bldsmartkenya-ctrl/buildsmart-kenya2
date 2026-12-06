@@ -1,20 +1,45 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc, setDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from './firebase';
 import { BRAND_CONFIG } from '../config/brand';
 import { STRUCTURAL_LIVE_RATES } from '../data/liveRatesCatalog';
 
+export interface LeadSnapshotPayload {
+  mode: string;
+  countyCode: string;
+  houseType: 'bungalow' | 'maisonette' | 'bedsitter';
+  bedrooms: number;
+  bathrooms: number;
+  livingSize: 'compact' | 'standard' | 'spacious';
+  soilCode: 'red-firm' | 'black-cotton' | 'sloped-rocky';
+  roofType: 'pitched-mabati' | 'stone-coated' | 'flat-slab';
+  finishTier: 'economy' | 'standard' | 'premium';
+  includeMep: boolean;
+  singleTradeQty: number;
+  overrideSqm?: number;
+  areaLabel?: string;
+}
+
 export interface AppsScriptLeadPayload {
   quoteNumber: string;
+  receiptRef?: string;
+  customerName?: string;
   trade: string;
   email: string;
+  phone?: string;
   county: string;
   project?: string;
+  finishTier?: string;
+  areaLabel?: string;
   partner?: string;
   materialsTotal?: number;
   labourTotal?: number;
   grandTotal?: number;
+  paidAmountKsh?: number;
+  paymentMethod?: 'mpesa' | 'card' | 'none';
+  productId?: string;
   status?: string;
+  snapshot?: LeadSnapshotPayload;
 }
 
 function buildDefaultSeedRates(): Record<string, number> {
@@ -42,13 +67,82 @@ function buildDefaultSeedRates(): Record<string, number> {
 }
 
 export async function postAppsScriptLead(payload: AppsScriptLeadPayload): Promise<void> {
+  const leadId = `lead_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const leadDoc: Record<string, unknown> = {
+    id: leadId,
+    userId: auth.currentUser?.uid ?? null,
+    quoteNumber: String(payload.quoteNumber || `BSK-${Date.now()}`).slice(0, 64),
+    email: String(payload.email || '').trim().slice(0, 160),
+    county: String(payload.county || 'Nairobi').trim().slice(0, 60),
+    trade: String(payload.trade || 'Construction Quote').trim().slice(0, 120),
+    materialsTotal: Math.max(0, Math.round(Number(payload.materialsTotal) || 0)),
+    labourTotal: Math.max(0, Math.round(Number(payload.labourTotal) || 0)),
+    grandTotal: Math.max(0, Math.round(Number(payload.grandTotal) || 0)),
+    status: String(payload.status || 'Estimate').trim().slice(0, 48),
+    createdAt: serverTimestamp(),
+  };
+
+  if (payload.receiptRef?.trim()) {
+    leadDoc.receiptRef = payload.receiptRef.trim().slice(0, 64);
+  }
+  if (payload.customerName?.trim()) {
+    leadDoc.customerName = payload.customerName.trim().slice(0, 120);
+  }
+  if (payload.phone?.trim()) {
+    leadDoc.phone = payload.phone.trim().slice(0, 24);
+  }
+  if (payload.project?.trim()) {
+    leadDoc.project = payload.project.trim().slice(0, 160);
+  }
+  if (payload.finishTier?.trim()) {
+    leadDoc.finishTier = payload.finishTier.trim().slice(0, 32);
+  }
+  if (payload.areaLabel?.trim()) {
+    leadDoc.areaLabel = payload.areaLabel.trim().slice(0, 40);
+  }
+  if (typeof payload.paidAmountKsh === 'number' && Number.isFinite(payload.paidAmountKsh)) {
+    leadDoc.paidAmountKsh = Math.max(0, Math.round(payload.paidAmountKsh));
+  }
+  if (payload.paymentMethod) {
+    leadDoc.paymentMethod = payload.paymentMethod;
+  }
+  if (payload.productId?.trim()) {
+    leadDoc.productId = payload.productId.trim().slice(0, 40);
+  }
+  if (payload.partner?.trim()) {
+    leadDoc.partner = payload.partner.trim().slice(0, 64);
+  }
+  if (payload.snapshot) {
+    const cleanSnapshot: Record<string, unknown> = {
+      mode: String(payload.snapshot.mode).slice(0, 32),
+      countyCode: String(payload.snapshot.countyCode).slice(0, 12),
+      houseType: payload.snapshot.houseType,
+      bedrooms: Math.max(1, Math.min(20, Math.round(payload.snapshot.bedrooms))),
+      bathrooms: Math.max(1, Math.min(20, Math.round(payload.snapshot.bathrooms))),
+      livingSize: payload.snapshot.livingSize,
+      soilCode: payload.snapshot.soilCode,
+      roofType: payload.snapshot.roofType,
+      finishTier: payload.snapshot.finishTier,
+      includeMep: Boolean(payload.snapshot.includeMep),
+      singleTradeQty: Math.max(1, Math.min(100000, Math.round(payload.snapshot.singleTradeQty))),
+    };
+    if (
+      typeof payload.snapshot.overrideSqm === 'number' &&
+      Number.isFinite(payload.snapshot.overrideSqm) &&
+      payload.snapshot.overrideSqm > 0
+    ) {
+      cleanSnapshot.overrideSqm = Math.round(payload.snapshot.overrideSqm);
+    }
+    if (payload.snapshot.areaLabel?.trim()) {
+      cleanSnapshot.areaLabel = payload.snapshot.areaLabel.trim().slice(0, 40);
+    }
+    leadDoc.snapshot = cleanSnapshot;
+  }
+
   try {
-    await addDoc(collection(db, 'leads'), {
-      ...payload,
-      createdAt: serverTimestamp(),
-    });
+    await setDoc(doc(db, 'leads', leadId), leadDoc);
   } catch {
-    // Fallback if unauthenticated or offline
+    // Fallback cleanly if rules are pending deployment or offline
   }
 
   if (!BRAND_CONFIG.appsScriptWebhookUrl) return;

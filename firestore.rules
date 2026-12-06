@@ -92,6 +92,8 @@ service cloud.firestore {
           'bathrooms', 'livingSize', 'includeMep', 'singleTradeQty',
           'areaLabel', 'substructureKsh', 'superstructureKsh', 'mepKsh',
           'grandTotalKsh', 'tradeSpecs', 'appliedSpecLabels', 'partnerRef',
+          'quoteNumber', 'customerName', 'customerEmail', 'customerPhone',
+          'materialsKsh', 'labourKsh', 'status', 'receiptRef',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -122,6 +124,14 @@ service cloud.firestore {
           (data.appliedSpecLabels.size() == 0 || data.appliedSpecLabels[0] is string)
         ))
         && (!('partnerRef' in data) || (data.partnerRef is string && data.partnerRef.size() <= 64))
+        && (!('quoteNumber' in data) || (data.quoteNumber is string && data.quoteNumber.size() <= 64))
+        && (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 120))
+        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 160))
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 24))
+        && (!('materialsKsh' in data) || (data.materialsKsh is number && data.materialsKsh >= 0))
+        && (!('labourKsh' in data) || (data.labourKsh is number && data.labourKsh >= 0))
+        && (!('status' in data) || (data.status is string && data.status.size() <= 48))
+        && (!('receiptRef' in data) || (data.receiptRef is string && data.receiptRef.size() <= 64))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -192,6 +202,42 @@ service cloud.firestore {
 
     function isValidAnyQuote(data) {
       return isValidSavedProject(data) || isValidLegacyQuote(data);
+    }
+
+    function isValidLead(data, leadId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'quoteNumber', 'email', 'county', 'trade',
+          'materialsTotal', 'labourTotal', 'grandTotal', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'quoteNumber', 'receiptRef', 'customerName', 'email', 'phone',
+          'county', 'trade', 'project', 'finishTier', 'areaLabel',
+          'materialsTotal', 'labourTotal', 'grandTotal', 'paidAmountKsh',
+          'paymentMethod', 'productId', 'partner', 'status', 'snapshot', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == leadId
+        && (data.userId == null || isValidId(data.userId))
+        && data.quoteNumber is string && data.quoteNumber.size() >= 3 && data.quoteNumber.size() <= 64
+        && (!('receiptRef' in data) || (data.receiptRef is string && data.receiptRef.size() <= 64))
+        && (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 120))
+        && data.email is string && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && data.county is string && data.county.size() >= 2 && data.county.size() <= 60
+        && data.trade is string && data.trade.size() >= 1 && data.trade.size() <= 120
+        && (!('project' in data) || (data.project is string && data.project.size() <= 160))
+        && (!('finishTier' in data) || (data.finishTier is string && data.finishTier.size() <= 32))
+        && (!('areaLabel' in data) || (data.areaLabel is string && data.areaLabel.size() <= 40))
+        && data.materialsTotal is number && data.materialsTotal >= 0
+        && data.labourTotal is number && data.labourTotal >= 0
+        && data.grandTotal is number && data.grandTotal >= 0
+        && (!('paidAmountKsh' in data) || (data.paidAmountKsh is number && data.paidAmountKsh >= 0))
+        && (!('paymentMethod' in data) || data.paymentMethod in ['mpesa', 'card', 'none'])
+        && (!('productId' in data) || (data.productId is string && data.productId.size() <= 40))
+        && (!('partner' in data) || (data.partner is string && data.partner.size() <= 64))
+        && data.status is string && data.status.size() >= 1 && data.status.size() <= 48
+        && (!('snapshot' in data) || (data.snapshot is map && data.snapshot.keys().size() <= 20))
+        && data.createdAt is timestamp;
     }
 
     function isValidPurchaseReceipt(data) {
@@ -290,6 +336,14 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // Live rate benchmarks (public get, admin write)
+    match /rates/{rateId} {
+      allow get: if isValidId(rateId);
+      allow list: if false;
+      allow create, update: if isVerified() && isValidId(rateId) && isAdmin();
+      allow delete: if false;
+    }
+
     // Read-only admin roster
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
@@ -370,7 +424,7 @@ service cloud.firestore {
       }
     }
 
-    // Saved Space Builder projects & legacy quote requests (strictly owner-scoped via ownerUid / userId)
+    // Saved Space Builder projects & legacy quote requests (owner-scoped + bootstrapped admin read)
     match /quotes/{quoteId} {
       allow get: if isValidId(quoteId) && isSignedIn() && (
         resource.data.ownerUid == request.auth.uid ||
@@ -419,7 +473,9 @@ service cloud.firestore {
               'finishTier', 'houseType', 'bedrooms', 'bathrooms', 'livingSize',
               'includeMep', 'singleTradeQty', 'areaLabel', 'substructureKsh',
               'superstructureKsh', 'mepKsh', 'grandTotalKsh', 'tradeSpecs',
-              'appliedSpecLabels', 'partnerRef', 'updatedAt'
+              'appliedSpecLabels', 'partnerRef', 'quoteNumber', 'customerName',
+              'customerEmail', 'customerPhone', 'materialsKsh', 'labourKsh',
+              'status', 'receiptRef', 'updatedAt'
             ])
           ) ||
           (
@@ -443,6 +499,28 @@ service cloud.firestore {
           existing().userId == request.auth.uid ||
           isAdmin()
         );
+    }
+
+    // Paid orders & customer quote leads (validated create; owner/bootstrapped admin read)
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isValidId(leadId)
+        && isValidLead(incoming(), leadId)
+        && (
+          (request.auth == null && incoming().userId == null) ||
+          (isSignedIn() && incoming().userId == request.auth.uid)
+        )
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
     }
 
     // Verified M-Pesa & Card purchase receipts (immutable, owner-scoped)

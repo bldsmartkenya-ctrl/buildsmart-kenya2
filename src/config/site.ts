@@ -28,13 +28,13 @@ export const ROUTE_SEO_META: Record<SeoRouteKey, RouteSeoMeta> = {
     path: '/',
     title: 'BuildSmart Kenya — 2026 Construction Cost Estimator & Toolkits',
     description:
-      'Price your Kenyan build in 60 seconds by rooms, 47 counties, and soil type. Unlock preliminary PDF quotes and offline Excel toolkits via M-Pesa or Card.',
+      'Price your Kenyan build in 60 seconds by rooms, county, and soil type. Unlock preliminary PDF quotes and offline Excel toolkits via M-Pesa or Card.',
   },
   quote: {
     path: '/portal',
-    title: 'Quote Studio — 47-County BOQ & Trade Estimator | BuildSmart Kenya',
+    title: 'Quote Studio — Kenya County BOQ & Trade Estimator | BuildSmart Kenya',
     description:
-      'Estimate full Kenyan residential builds or 12 individual construction trades across all 47 counties with soil adjustments, AI floor plan scans, and instant M-Pesa PDFs.',
+      'Estimate full Kenyan residential builds or 12 individual construction trades across Kenya with soil adjustments, AI floor plan scans, and instant M-Pesa PDFs.',
   },
   trades: {
     path: '/trades',
@@ -64,7 +64,7 @@ export const ROUTE_SEO_META: Record<SeoRouteKey, RouteSeoMeta> = {
     path: '/partners',
     title: 'Partner Referral Links for Hardware, SACCOs & Studios | BuildSmart Kenya',
     description:
-      'Create co-branded 47-county construction estimator links for Kenyan land companies, SACCOs, chamas, hardware yards, and architectural studios.',
+      'Create co-branded Kenyan county construction estimator links for land companies, SACCOs, chamas, hardware yards, and architectural studios.',
   },
   privacy: {
     path: '/privacy',

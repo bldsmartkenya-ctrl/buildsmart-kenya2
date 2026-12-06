@@ -61,7 +61,7 @@ export const TRADE_SIX_WS: Record<string, TradeSixWsEntry> = {
     why: 'Gives one complete cost benchmark from bare plot to key-handover so you do not run out of cash at finishes stage.',
     who: 'NCA-registered contractor or organized foreman team, backed by architectural drawings and engineer sign-off.',
     when: 'Runs sequentially across 4 stages (Substructure -> Walling/Slab -> Roofing/Windows -> Finishes/MEP) over 4–9 months.',
-    where: 'Your entire plot footprint in any of the 47 counties, adjusted for county material freight and local ground soil.',
+    where: 'Your entire plot footprint in any Kenyan county, adjusted for county material freight and local ground soil.',
     worth: 'Economy starts near KSh 29,500/m², Standard around KSh 39,500/m², and Premium finishes reach KSh 56,000/m²+.',
   },
   form08: {

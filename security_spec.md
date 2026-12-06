@@ -8,6 +8,7 @@
 5. Activating `bundleActive: true` on `/users/{userId}` requires a non-empty `bundleReceiptRef` (`size >= 6`) and cannot be self-assigned during initial profile creation.
 6. Hardware benchmark documents in `/vendor_prices/{storeId}` allow public reads and strictly verified authenticated writes (`updatedByUid == request.auth.uid`, bounded prices, `request.time`), while `/price_history/{pointId}` writes are strictly admin-only.
 7. Registered QS / Stamped BOQ review requests in `/qs_requests/{requestId}` allow validated creates by guests (`userId == null`) or signed-in users (`userId == request.auth.uid`) with `status == 'new'` and `request.time`, while `get`/`list` are restricted strictly to signed-in owners or verified admins to protect contact phone numbers.
+8. Paid orders and customer leads in `/leads/{leadId}` enforce strict ID, bounded fields, numeric totals >= 0, and `request.time` on creation (`userId == null` for guest checkouts or `userId == request.auth.uid`), while `get`/`list` are restricted strictly to the creating user or the verified bootstrapped admin (`bldsmartkenya@gmail.com`).
 
 ## 2. Adversarial "Dirty Dozen" Payloads (Expected: PERMISSION_DENIED)
 1. Unauthenticated read/list on `/quotes`, `/purchases`, or `/users`.

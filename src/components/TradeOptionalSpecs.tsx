@@ -39,33 +39,33 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
   ).length;
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#16181D] overflow-hidden">
+    <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] overflow-hidden">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs font-semibold text-[#F4F4F5] hover:bg-[#1C1F26] transition"
+        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
       >
         <span className="flex flex-wrap items-center gap-2 min-w-0">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[#F59E0B] shrink-0" />
+          <SlidersHorizontal className="h-3.5 w-3.5 text-amber-800 shrink-0" />
           <span className="truncate">Optional Specs (Refine Estimate)</span>
           {customizedSpecsCount > 0 && (
-            <span className="text-[11px] font-bold text-[#F59E0B] whitespace-nowrap">
+            <span className="text-[11px] font-bold text-amber-800 whitespace-nowrap">
               · {customizedSpecsCount} customized
             </span>
           )}
         </span>
         <ChevronDown
-          className={`h-4 w-4 text-[#A1A1AA] shrink-0 transition-transform duration-150 ${
+          className={`h-4 w-4 text-[#78716C] shrink-0 transition-transform duration-150 ${
             isOpen ? 'rotate-180' : ''
           }`}
         />
       </button>
 
       {isOpen && (
-        <div className="border-t border-white/[0.08] p-3.5 space-y-4 bg-[#16181D]">
+        <div className="border-t border-[#D6CEC0] p-3.5 space-y-4 bg-[#F4EFE6]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-[#A1A1AA]">
+            <p className="text-[11px] text-[#57534E]">
               Defaults reflect 2026 Kenya specifications. Customize materials, profiles, or add-ons
               below.
             </p>
@@ -73,7 +73,7 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
               <button
                 type="button"
                 onClick={onReset}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F59E0B] hover:text-[#D97706] whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 hover:text-amber-900 whitespace-nowrap"
               >
                 <RotateCcw className="h-3 w-3" />
                 Reset all specs
@@ -86,13 +86,13 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
               const currentValue = String(resolved[field.key] ?? field.defaultValue);
               return (
                 <label key={field.key} className="block min-w-0">
-                  <span className="block text-[11px] font-semibold text-[#A1A1AA] mb-1 truncate">
+                  <span className="block text-[11px] font-semibold text-[#57534E] mb-1 truncate">
                     {field.label}
                   </span>
                   <select
                     value={currentValue}
                     onChange={(e) => onChange(field.key, e.target.value)}
-                    className="w-full min-w-0 rounded-lg border border-white/[0.12] bg-[#0B0C0F] px-2.5 py-2 text-xs text-[#F4F4F5] focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B] focus:outline-none"
+                    className="w-full min-w-0 rounded-lg border border-[#C8BFAF] bg-[#EAE2D3] px-2.5 py-2 text-xs text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                   >
                     {field.options?.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -114,20 +114,20 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
                     key={field.key}
                     className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer transition min-h-[40px] ${
                       checked
-                        ? 'border-[#F59E0B]/40 bg-[#F59E0B]/[0.1] text-[#F4F4F5]'
-                        : 'border-white/[0.08] bg-[#0B0C0F] text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5]'
+                        ? 'border-amber-700/35 bg-amber-500/15 text-[#1C1917]'
+                        : 'border-[#D6CEC0] bg-[#EAE2D3] text-[#57534E] hover:border-[#C5BBA9] hover:text-[#1C1917]'
                     }`}
                   >
                     <span className="font-medium leading-snug">{field.label}</span>
                     <span className="inline-flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-bold text-[#A1A1AA]">
+                      <span className="text-[11px] font-bold text-[#57534E]">
                         {checked ? 'Yes' : 'No'}
                       </span>
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={(e) => onChange(field.key, e.target.checked)}
-                        className="h-4 w-4 accent-[#F59E0B]"
+                        className="h-4 w-4 accent-[#D97706]"
                       />
                     </span>
                   </label>

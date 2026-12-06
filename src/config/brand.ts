@@ -22,13 +22,25 @@ export interface BrandConfig {
   };
 }
 
+function sanitizeKenyanWhatsAppDigits(raw: string | undefined): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (/^254[17]\d{8}$/.test(digits)) return digits;
+  if (/^0[17]\d{8}$/.test(digits)) return `254${digits.slice(1)}`;
+  if (/^[17]\d{8}$/.test(digits)) return `254${digits}`;
+  return '';
+}
+
+const envMeta = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
+const DEFAULT_WHATSAPP_DIGITS =
+  sanitizeKenyanWhatsAppDigits(envMeta.VITE_WHATSAPP_NUMBER) || '254740692214';
+
 export const BRAND_CONFIG: BrandConfig = {
   appName: SITE_CONFIG.appName,
   tagline: 'Construction Cost Estimator & Builder Toolkits',
   supportEmail: SITE_CONFIG.supportEmail,
-  whatsappNumber: '254740692214',
-  whatsappDisplay: 'WhatsApp Support',
-  whatsappBaseUrl: 'https://wa.me/254740692214',
+  whatsappNumber: DEFAULT_WHATSAPP_DIGITS,
+  whatsappDisplay: 'Need Help? Chat with Support',
+  whatsappBaseUrl: `https://wa.me/${DEFAULT_WHATSAPP_DIGITS}`,
   siteUrl: SITE_CONFIG.siteUrl,
   appsScriptWebhookUrl:
     'https://script.google.com/macros/s/AKfycbz9AjutPLF0k_ZQUSnymBmqa681TveAcaZeXlZbKQNo3DmaRiTJvG1UiLbR1fJo8cZMRw/exec',
@@ -44,3 +56,7 @@ export const BRAND_CONFIG: BrandConfig = {
     interior750: 'https://paystack.shop/pay/6j4gat54-m',
   },
 };
+
+export function resolveConfiguredWhatsAppNumber(runtimeOverride?: string | null): string {
+  return sanitizeKenyanWhatsAppDigits(runtimeOverride || undefined) || BRAND_CONFIG.whatsappNumber;
+}

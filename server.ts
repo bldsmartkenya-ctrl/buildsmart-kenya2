@@ -7,7 +7,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import {
   buildBuilderAssistantSystemPrompt,
   sanitizeChatPayload,
-} from './functions/api/_chatPrompt';
+} from './functions/api/_chatPrompt.ts';
 
 dotenv.config();
 
@@ -69,10 +69,41 @@ const pendingPaystackSessions = new Map<string, PendingPaystackSession>();
 const verifiedPaystackReceipts = new Map<string, PendingPaystackSession>();
 const aiScanRateLimits = new Map<string, { count: number; resetAt: number }>();
 const aiChatRateLimits = new Map<string, { count: number; resetAt: number }>();
+const ownerVerifyRateLimits = new Map<string, { count: number; resetAt: number }>();
+
+const OWNER_SESSION_SECRET =
+  process.env.ADMIN_SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+let claimedOwnerPasscodeHash: { saltHex: string; hashHex: string } | null = null;
+
+function hashOwnerPasscodeNode(passcode: string): { saltHex: string; hashHex: string } {
+  const saltHex = crypto.randomBytes(16).toString('hex');
+  const hashHex = crypto.scryptSync(passcode, saltHex, 64).toString('hex');
+  return { saltHex, hashHex };
+}
+
+function verifyOwnerPasscodeNode(
+  passcode: string,
+  stored: { saltHex: string; hashHex: string }
+): boolean {
+  const candidate = crypto.scryptSync(passcode, stored.saltHex, 64);
+  const expected = Buffer.from(stored.hashHex, 'hex');
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
+
+function issueOwnerSessionToken(): string {
+  const payload = Buffer.from(
+    JSON.stringify({ role: 'owner', iat: Date.now(), exp: Date.now() + 12 * 3600 * 1000 }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', OWNER_SESSION_SECRET).update(payload).digest('hex');
+  return `${payload}.${sig}`;
+}
 
 const MAX_FLOORPLAN_BYTES = 5 * 1024 * 1024;
 const MAX_AI_SCANS_PER_HOUR = 10;
 const MAX_AI_CHAT_PER_HOUR = 40;
+const MAX_OWNER_AUTH_PER_15MIN = 10;
 
 function normalizeKenyanPhone(raw: string): string | null {
   const digits = raw.replace(/\D/g, '');
@@ -583,20 +614,33 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
   });
 
   // 2. Paystack Configuration & Transaction Initialization (KES Unified Checkout)
-  app.get('/api/paystack/config', (_req, res) => {
+  app.get(['/api/paystack/config', '/api/config'], (_req, res) => {
+    const publicKey =
+      process.env.PAYSTACK_PUBLIC_KEY?.trim() ||
+      process.env.VITE_PAYSTACK_PUBLIC_KEY?.trim() ||
+      '';
+    const rawWhatsapp =
+      process.env.WHATSAPP_NUMBER?.trim() ||
+      process.env.VITE_WHATSAPP_NUMBER?.trim() ||
+      '';
+    const whatsappNumber = rawWhatsapp ? normalizeKenyanPhone(rawWhatsapp) || '' : '';
+
     res.json({
       autoVerifyAvailable: Boolean(process.env.PAYSTACK_SECRET_KEY?.trim()),
+      publicKey,
+      whatsappNumber,
     });
   });
 
   app.post('/api/paystack/initialize', async (req, res) => {
     try {
-      const { productId, email, phone, channel, partnerRef } = req.body as {
+      const { productId, email, phone, channel, partnerRef, flow } = req.body as {
         productId?: string;
         email?: string;
         phone?: string;
         channel?: 'all' | 'card' | 'mobile_money' | 'mpesa';
         partnerRef?: string;
+        flow?: 'inline' | 'redirect';
       };
 
       const product = PRODUCT_CATALOG[String(productId || '')];
@@ -629,9 +673,40 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           : ['card', 'mobile_money'];
 
       const reference = `BSK-PS-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-      const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+      const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+      const publicKey =
+        process.env.PAYSTACK_PUBLIC_KEY?.trim() ||
+        process.env.VITE_PAYSTACK_PUBLIC_KEY?.trim() ||
+        '';
+      const wantsInline = flow === 'inline';
 
-      if (paystackSecret) {
+      if (wantsInline && publicKey) {
+        pendingPaystackSessions.set(reference, {
+          reference,
+          productId: product.id,
+          productTitle: product.title,
+          amountKsh: product.amountKsh,
+          email: cleanEmail,
+          paymentMethod: storedMethod,
+          mode: 'paystack',
+          partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
+          createdAt: Date.now(),
+        });
+
+        return res.json({
+          mode: 'inline',
+          reference,
+          publicKey,
+          channels: paystackChannels,
+          amountKsh: product.amountKsh,
+          productId: product.id,
+          productTitle: product.title,
+          paymentMethod: storedMethod,
+          message: `Paystack popup ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
+        });
+      }
+
+      if (paystackSecret && !wantsInline) {
         const callbackBase = process.env.APP_URL || 'https://buildsmart-kenya.pages.dev';
         const payload: Record<string, unknown> = {
           email: cleanEmail,
@@ -692,6 +767,8 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           reference: finalRef,
           authorizationUrl: psJson.data.authorization_url,
           accessCode: psJson.data.access_code,
+          publicKey,
+          channels: paystackChannels,
           amountKsh: product.amountKsh,
           productId: product.id,
           productTitle: product.title,
@@ -715,6 +792,8 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
       return res.json({
         mode: 'preview',
         reference,
+        publicKey: '',
+        channels: paystackChannels,
         amountKsh: product.amountKsh,
         productId: product.id,
         productTitle: product.title,
@@ -726,6 +805,79 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         error instanceof Error ? error.message : 'Unable to initialize Paystack checkout.';
       return res.status(500).json({ error: message });
     }
+  });
+
+  // 2b. Owner Portal Passcode Setup & Verification (server-side scrypt + ADMIN_PASSWORD override)
+  app.get('/api/owner/status', (_req, res) => {
+    const hasEnv = Boolean(process.env.ADMIN_PASSWORD?.trim());
+    if (hasEnv) {
+      return res.json({ configured: true, source: 'env' });
+    }
+    if (claimedOwnerPasscodeHash) {
+      return res.json({ configured: true, source: 'claimed' });
+    }
+    return res.json({ configured: false, source: 'unclaimed' });
+  });
+
+  app.post('/api/owner/setup', (req, res) => {
+    if (process.env.ADMIN_PASSWORD?.trim() || claimedOwnerPasscodeHash) {
+      return res.status(409).json({ error: 'Owner passcode is already configured.' });
+    }
+    const { passcode } = (req.body || {}) as { passcode?: string };
+    const clean = String(passcode || '');
+    if (clean.length < 6 || clean.length > 128) {
+      return res.status(400).json({ error: 'Choose an owner passcode between 6 and 128 characters.' });
+    }
+    claimedOwnerPasscodeHash = hashOwnerPasscodeNode(clean);
+    const token = issueOwnerSessionToken();
+    return res.json({ configured: true, verified: true, token });
+  });
+
+  app.post('/api/owner/verify', (req, res) => {
+    const clientIp =
+      String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'local')
+        .split(',')[0]
+        .trim() || 'local';
+    const now = Date.now();
+    const rl = ownerVerifyRateLimits.get(clientIp);
+    if (rl && rl.resetAt > now && rl.count >= MAX_OWNER_AUTH_PER_15MIN) {
+      return res.status(429).json({
+        error: 'Too many passcode attempts. Wait 15 minutes and try again.',
+      });
+    }
+    if (!rl || rl.resetAt <= now) {
+      ownerVerifyRateLimits.set(clientIp, { count: 1, resetAt: now + 15 * 60_000 });
+    } else {
+      rl.count += 1;
+    }
+
+    const { passcode } = (req.body || {}) as { passcode?: string };
+    const clean = String(passcode || '');
+    if (!clean || clean.length > 128) {
+      return res.status(400).json({ error: 'Enter your owner passcode.' });
+    }
+
+    const envPass = process.env.ADMIN_PASSWORD?.trim();
+    if (envPass) {
+      const a = crypto.createHash('sha256').update(clean).digest();
+      const b = crypto.createHash('sha256').update(envPass).digest();
+      if (!crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({ error: 'Incorrect owner passcode.' });
+      }
+      ownerVerifyRateLimits.delete(clientIp);
+      return res.json({ verified: true, token: issueOwnerSessionToken() });
+    }
+
+    if (!claimedOwnerPasscodeHash) {
+      return res.status(409).json({ error: 'Owner passcode has not been set up yet.' });
+    }
+
+    if (!verifyOwnerPasscodeNode(clean, claimedOwnerPasscodeHash)) {
+      return res.status(401).json({ error: 'Incorrect owner passcode.' });
+    }
+
+    ownerVerifyRateLimits.delete(clientIp);
+    return res.json({ verified: true, token: issueOwnerSessionToken() });
   });
 
   // 3. Paystack Verification (GET /api/paystack/verify & POST /api/verify-payment, /api/paystack/verify)

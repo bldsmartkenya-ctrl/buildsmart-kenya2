@@ -14,6 +14,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       phone?: string;
       channel?: 'all' | 'card' | 'mobile_money' | 'mpesa';
       partnerRef?: string;
+      flow?: 'inline' | 'redirect';
     };
 
     const product = PRODUCT_CATALOG[String(body.productId || '')];
@@ -45,9 +46,43 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
         : ['card', 'mobile_money'];
 
     const reference = `BSK-PS-${randomHex(4)}`;
-    const secretKey = context.env.PAYSTACK_SECRET_KEY;
+    const secretKey = context.env.PAYSTACK_SECRET_KEY?.trim();
+    const publicKey = context.env.PAYSTACK_PUBLIC_KEY?.trim() || '';
+    const wantsInline = body.flow === 'inline';
 
-    if (secretKey) {
+    if (context.env.BSK_KV) {
+      await context.env.BSK_KV.put(
+        `pending:${reference}`,
+        JSON.stringify({
+          reference,
+          productId: product.id,
+          productTitle: product.title,
+          amountKsh: product.amountKsh,
+          email: cleanEmail,
+          paymentMethod: storedMethod,
+        }),
+        { expirationTtl: 3600 }
+      );
+    }
+
+    // For Paystack Inline v2 Popup, return the unused ref & publicKey directly so PaystackPop handles it on-site
+    if (wantsInline && publicKey) {
+      return jsonResponse({
+        mode: 'inline',
+        reference,
+        publicKey,
+        channels: paystackChannels,
+        amountKsh: product.amountKsh,
+        productId: product.id,
+        productTitle: product.title,
+        paymentMethod: storedMethod,
+        message: `Paystack popup ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString(
+          'en-KE'
+        )}).`,
+      });
+    }
+
+    if (secretKey && !wantsInline) {
       const origin = new URL(context.request.url).origin;
       const callbackBase = context.env.APP_URL || origin;
 
@@ -111,6 +146,8 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
         reference: finalRef,
         authorizationUrl: psJson.data.authorization_url,
         accessCode: psJson.data.access_code,
+        publicKey,
+        channels: paystackChannels,
         amountKsh: product.amountKsh,
         productId: product.id,
         productTitle: product.title,
@@ -121,24 +158,11 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       });
     }
 
-    if (context.env.BSK_KV) {
-      await context.env.BSK_KV.put(
-        `pending:${reference}`,
-        JSON.stringify({
-          reference,
-          productId: product.id,
-          productTitle: product.title,
-          amountKsh: product.amountKsh,
-          email: cleanEmail,
-          paymentMethod: storedMethod,
-        }),
-        { expirationTtl: 3600 }
-      );
-    }
-
     return jsonResponse({
       mode: 'preview',
       reference,
+      publicKey: '',
+      channels: paystackChannels,
       amountKsh: product.amountKsh,
       productId: product.id,
       productTitle: product.title,

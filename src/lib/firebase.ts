@@ -17,6 +17,7 @@ import {
   getFirestore,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   where,
@@ -37,6 +38,7 @@ import {
 import type { TradeSpecsMap } from '../data/tradeSpecs';
 
 export const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'] as const;
+export const ADMIN_EMAIL = 'bldsmartkenya@gmail.com';
 
 const GITHUB_PROD_FIREBASE_CONFIG = {
   projectId: 'woven-benefit-307208',
@@ -224,8 +226,57 @@ export interface SavedProjectDoc {
   tradeSpecs?: TradeSpecsMap;
   appliedSpecLabels?: string[];
   partnerRef?: string;
+  quoteNumber?: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  materialsKsh?: number;
+  labourKsh?: number;
+  status?: string;
+  receiptRef?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export interface LeadOrderSnapshot {
+  mode: string;
+  countyCode: string;
+  houseType: HouseTypeId;
+  bedrooms: number;
+  bathrooms: number;
+  livingSize: LivingSizeId;
+  soilCode: SoilCodeId;
+  roofType: RoofTypeId;
+  finishTier: FinishTierId;
+  includeMep: boolean;
+  singleTradeQty: number;
+  overrideSqm?: number;
+  areaLabel?: string;
+}
+
+export interface LeadOrderDoc {
+  id: string;
+  userId: string | null;
+  quoteNumber: string;
+  receiptRef?: string;
+  customerName?: string;
+  email: string;
+  phone?: string;
+  county: string;
+  trade: string;
+  project?: string;
+  finishTier?: string;
+  areaLabel?: string;
+  materialsTotal: number;
+  labourTotal: number;
+  grandTotal: number;
+  paidAmountKsh?: number;
+  paymentMethod?: 'mpesa' | 'card' | 'none';
+  productId?: string;
+  partner?: string;
+  status: string;
+  snapshot?: LeadOrderSnapshot;
+  createdAt?: Timestamp;
 }
 
 export interface PurchaseReceiptDoc {
@@ -248,6 +299,21 @@ export async function signInWithGoogle(): Promise<User> {
     cachedSheetsAccessToken = credential.accessToken;
   }
   await ensureUserProfile(result.user, 'Nairobi');
+  return result.user;
+}
+
+export async function signInAsOwnerGoogle(): Promise<User> {
+  const ownerProvider = new GoogleAuthProvider();
+  ownerProvider.setCustomParameters({
+    prompt: 'select_account',
+    login_hint: ADMIN_EMAIL,
+  });
+  const result = await signInWithPopup(auth, ownerProvider);
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  if (credential?.accessToken) {
+    cachedSheetsAccessToken = credential.accessToken;
+  }
+  await ensureUserProfile(result.user, 'Nairobi').catch(() => {});
   return result.user;
 }
 
@@ -362,6 +428,13 @@ function normalizeSavedQuoteDoc(raw: Record<string, unknown>, fallbackId: string
     mepKsh: 0,
     grandTotalKsh,
     partnerRef: typeof raw.partner === 'string' ? raw.partner : undefined,
+    quoteNumber: quoteNumber || undefined,
+    customerName: typeof raw.customerName === 'string' ? raw.customerName : undefined,
+    customerEmail: typeof raw.customerEmail === 'string' ? raw.customerEmail : undefined,
+    customerPhone: typeof raw.customerPhone === 'string' ? raw.customerPhone : undefined,
+    materialsKsh: typeof raw.materialsTotal === 'number' ? raw.materialsTotal : undefined,
+    labourKsh: typeof raw.labourTotal === 'number' ? raw.labourTotal : undefined,
+    status: typeof raw.status === 'string' ? raw.status : undefined,
     createdAt: raw.createdAt as Timestamp | undefined,
     updatedAt: raw.updatedAt as Timestamp | undefined,
   };
@@ -519,10 +592,34 @@ export async function saveWorkspaceProject(
   if (payload.partnerRef?.trim()) {
     docData.partnerRef = payload.partnerRef.trim().slice(0, 64);
   }
+  if (payload.quoteNumber?.trim()) {
+    docData.quoteNumber = payload.quoteNumber.trim().slice(0, 64);
+  }
+  if (payload.customerName?.trim()) {
+    docData.customerName = payload.customerName.trim().slice(0, 120);
+  }
+  if (payload.customerEmail?.trim()) {
+    docData.customerEmail = payload.customerEmail.trim().slice(0, 160);
+  }
+  if (payload.customerPhone?.trim()) {
+    docData.customerPhone = payload.customerPhone.trim().slice(0, 24);
+  }
+  if (typeof payload.materialsKsh === 'number' && Number.isFinite(payload.materialsKsh)) {
+    docData.materialsKsh = Math.max(0, Math.round(payload.materialsKsh));
+  }
+  if (typeof payload.labourKsh === 'number' && Number.isFinite(payload.labourKsh)) {
+    docData.labourKsh = Math.max(0, Math.round(payload.labourKsh));
+  }
+  if (payload.status?.trim()) {
+    docData.status = payload.status.trim().slice(0, 48);
+  }
+  if (payload.receiptRef?.trim()) {
+    docData.receiptRef = payload.receiptRef.trim().slice(0, 64);
+  }
 
   if (payload.tradeSpecs && Object.keys(payload.tradeSpecs).length > 0) {
     const sanitizedSpecs: Record<string, string | boolean | number> = {};
-    for (const [k, v] of Object.entries(payload.tradeSpecs).slice(0, 48)) {
+    for (const [k, v] of Object.entries(payload.tradeSpecs).slice(0, 16)) {
       if (typeof v === 'boolean') {
         sanitizedSpecs[k.slice(0, 40)] = v;
       } else if (typeof v === 'string') {
@@ -536,7 +633,7 @@ export async function saveWorkspaceProject(
 
   if (payload.appliedSpecLabels && payload.appliedSpecLabels.length > 0) {
     docData.appliedSpecLabels = payload.appliedSpecLabels
-      .slice(0, 28)
+      .slice(0, 16)
       .map((s) => String(s).slice(0, 120));
   }
 
@@ -651,5 +748,49 @@ export async function submitQsReviewRequest(
     return requestId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `qs_requests/${requestId}`);
+  }
+}
+
+export async function fetchAdminLeads(): Promise<LeadOrderDoc[]> {
+  try {
+    let snap;
+    try {
+      snap = await getDocs(query(collection(db, 'leads'), orderBy('createdAt', 'desc'), limit(200)));
+    } catch {
+      snap = await getDocs(query(collection(db, 'leads'), limit(200)));
+    }
+    const items = snap.docs.map((d) => {
+      const raw = d.data() as Record<string, unknown>;
+      return {
+        ...(raw as unknown as LeadOrderDoc),
+        id: typeof raw.id === 'string' && raw.id ? raw.id : d.id,
+      };
+    });
+    items.sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
+    return items;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'leads');
+  }
+}
+
+export async function fetchAdminQuotes(): Promise<SavedProjectDoc[]> {
+  try {
+    let snap;
+    try {
+      snap = await getDocs(query(collection(db, 'quotes'), orderBy('createdAt', 'desc'), limit(200)));
+    } catch {
+      snap = await getDocs(query(collection(db, 'quotes'), limit(200)));
+    }
+    const items = snap.docs.map((d) =>
+      normalizeSavedQuoteDoc(d.data() as Record<string, unknown>, d.id)
+    );
+    items.sort(
+      (a, b) =>
+        (b.updatedAt?.seconds ?? b.createdAt?.seconds ?? 0) -
+        (a.updatedAt?.seconds ?? a.createdAt?.seconds ?? 0)
+    );
+    return items;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'quotes');
   }
 }
