@@ -1,4 +1,5 @@
 import React from 'react';
+import { getFriendlyFirestoreErrorMessage } from '../lib/firebase';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -23,33 +24,22 @@ export class ErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
-      let friendly = 'Something went wrong while syncing your project data.';
-      try {
-        const parsed = JSON.parse(this.state.message) as {
-          operationType?: string;
-          error?: string;
-        };
-        if (parsed.error?.toLowerCase().includes('permission')) {
-          friendly =
-            'Please sign in with your verified Google account to access or save this quote.';
-        }
-      } catch {
-        if (this.state.message) {
-          friendly = this.state.message;
-        }
-      }
+      const friendly = getFriendlyFirestoreErrorMessage(
+        this.state.message,
+        'Something went wrong while syncing your project data. Please try reloading.'
+      );
 
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900">
+        <div className="min-h-screen bg-[#0E0F12] text-[#F4F4F5] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[#16181D] border border-white/[0.08] rounded-xl p-6 space-y-4 shadow-xl">
+            <h2 className="text-lg font-semibold text-[#F4F4F5]">
               Unable to complete request
             </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">{friendly}</p>
+            <p className="text-sm text-[#A1A1AA] leading-relaxed">{friendly}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors"
+              className="px-4 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0E0F12] text-sm font-bold rounded-lg transition-colors"
             >
               Reload BuildSmart
             </button>

@@ -3,7 +3,7 @@
  * Provides offline caching for calculators, schedules, and assets on Kenyan construction sites.
  */
 
-const CACHE_NAME = 'bsk-cache-v4';
+const CACHE_NAME = 'bsk-cache-v6';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -12,6 +12,7 @@ const PRECACHE_ASSETS = [
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/apple-touch-icon.png',
+  '/assets/aistudio/buildsmart-new-01-low-angle-crane_8185fcd1.jpg',
 ];
 
 self.addEventListener('install', (event) => {

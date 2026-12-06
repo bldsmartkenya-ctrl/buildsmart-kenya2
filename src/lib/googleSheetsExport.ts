@@ -1,3 +1,4 @@
+import { calculate4PhaseCashflow } from '../data/buildUpgrades';
 import {
   BENCHMARKS,
   FINISH_TIER_MAP,
@@ -6,6 +7,7 @@ import {
   type EstimateInput,
   type EstimateOutput,
 } from '../data/kenyaCatalog';
+import type { FundiQuoteAuditSummary } from '../data/quoteCheckerCatalog';
 
 export interface GoogleSheetExportResult {
   spreadsheetId: string;
@@ -30,36 +32,57 @@ function buildSheetBatches(
     ['Scope / Mode', estimate.tradeName],
     ['County', `${estimate.county.name} (${estimate.county.multiplier.toFixed(2)}x)`],
     ['County Freight Note', estimate.county.note],
-    ['Estimated Size', estimate.areaLabel],
+    [estimate.isSpaceBuilder ? 'Estimated Size' : 'Estimated Quantity', estimate.areaLabel],
     ...(estimate.isSpaceBuilder
       ? [
-          ['Layout', `${input.bedrooms} Bedroom(s), ${input.bathrooms} Bathroom(s), ${input.livingSize} living/kitchen`],
+          [
+            'Layout',
+            `${input.bedrooms} Bedroom(s), ${input.bathrooms} Bathroom(s), ${input.livingSize} living/kitchen`,
+          ],
           ['Ground / Soil Condition', soilLabel],
           ['Roof Specification', roofLabel],
           ['Finish Tier', finishLabel],
           ['MEP Allowance', input.includeMep ? '13% Included (7% Plumbing / 6% Electrical)' : 'Excluded'],
         ]
-      : []),
+      : estimate.appliedSpecLabels.length > 0
+      ? [['Applied Optional Specs', estimate.appliedSpecLabels.join(' · ')]]
+      : [['Applied Optional Specs', 'Standard 2026 Kenya Trade Benchmarks']]),
     [''],
     ['Cost Breakdown Component', 'Amount (KSh)'],
-    ['Substructure (Soil & County Adjusted)', estimate.substructureKsh],
-    ['Superstructure & Finishes', estimate.superstructureKsh],
-    ['Plumbing & Electrical (13% MEP)', estimate.mepKsh],
-    ['ESTIMATED GRAND TOTAL', '=SUM(B15:B17)'],
   ];
 
-  // Dynamically locate the grand total cell row index in Summary sheet
-  const grandTotalRowNumber = summaryRows.length;
+  const breakdownStartRow = summaryRows.length + 1;
+  if (estimate.isSpaceBuilder) {
+    summaryRows.push(
+      ['Substructure (Soil & County Adjusted)', estimate.substructureKsh],
+      ['Superstructure & Finishes', estimate.superstructureKsh],
+      ['Plumbing & Electrical (13% MEP)', estimate.mepKsh]
+    );
+  } else {
+    summaryRows.push(
+      ['Estimated Materials', estimate.materialsKsh],
+      ['Estimated Fundi Labour', estimate.labourKsh]
+    );
+  }
+  const breakdownEndRow = summaryRows.length;
+  summaryRows.push(['ESTIMATED GRAND TOTAL', `=SUM(B${breakdownStartRow}:B${breakdownEndRow})`]);
 
+  const phases = calculate4PhaseCashflow(input, estimate);
   const stageRows: (string | number)[][] = [
-    ['BuildSmart Kenya — Construction Stage Budgets & M-Pesa Tracker'],
-    ['Stage', 'Share %', 'Budgeted (KSh)', 'Actual M-Pesa Spend', 'Remaining Balance'],
-    ['Substructure', 0.22, `='${sheetTitles.summary}'!B${grandTotalRowNumber}*B3`, 0, '=C3-D3'],
-    ['Walling', 0.28, `='${sheetTitles.summary}'!B${grandTotalRowNumber}*B4`, 0, '=C4-D4'],
-    ['Roofing', 0.16, `='${sheetTitles.summary}'!B${grandTotalRowNumber}*B5`, 0, '=C5-D5'],
-    ['MEP (Plumbing & Electrical)', 0.13, `='${sheetTitles.summary}'!B${grandTotalRowNumber}*B6`, 0, '=C6-D6'],
-    ['Finishes', 0.21, `='${sheetTitles.summary}'!B${grandTotalRowNumber}*B7`, 0, '=C7-D7'],
-    ['TOTAL BUILD BUDGET', '=SUM(B3:B7)', '=SUM(C3:C7)', '=SUM(D3:D7)', '=SUM(E3:E7)'],
+    ['BuildSmart Kenya — 4-Phase Kenyan Build Cashflow & M-Pesa Tracker'],
+    ['Build Phase', 'Share %', 'Budgeted (KSh)', 'Actual M-Pesa Spend', 'Remaining Balance', 'Typical Scope'],
+    ...phases.map((p, idx) => {
+      const r = idx + 3;
+      return [
+        p.label,
+        p.sharePct / 100,
+        p.amountKsh,
+        0,
+        `=C${r}-D${r}`,
+        p.scopeHint,
+      ];
+    }),
+    ['TOTAL BUILD BUDGET', '=SUM(B3:B6)', '=SUM(C3:C6)', '=SUM(D3:D6)', '=SUM(E3:E6)', ''],
   ];
 
   const materialRows: (string | number)[][] = [
@@ -88,7 +111,6 @@ export async function exportEstimateToGoogleSheet(params: {
   const sheetTitle = `BuildSmart Kenya — ${estimate.county.name} (${estimate.areaLabel})`;
 
   if (existingSpreadsheetId) {
-    // Always fetch spreadsheet metadata first to discover actual tab names
     const metaResp = await fetch(
       `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
         existingSpreadsheetId
@@ -160,10 +182,9 @@ export async function exportEstimateToGoogleSheet(params: {
     };
   }
 
-  // Create a brand new 3-tab Google Sheet
   const tabNames = {
     summary: 'Quote Summary',
-    stages: 'Stage Budgets',
+    stages: '4-Phase Cashflow',
     materials: 'Material Benchmarks',
   };
 
@@ -218,6 +239,113 @@ export async function exportEstimateToGoogleSheet(params: {
     throw new Error(
       (errJson as { error?: { message?: string } }).error?.message ||
         'Created spreadsheet, but populating cells failed.'
+    );
+  }
+
+  return {
+    spreadsheetId: created.spreadsheetId,
+    spreadsheetUrl: created.spreadsheetUrl,
+    title: sheetTitle,
+  };
+}
+
+export async function exportFundiAuditToGoogleSheet(params: {
+  accessToken: string;
+  audit: FundiQuoteAuditSummary;
+}): Promise<GoogleSheetExportResult> {
+  const { accessToken, audit } = params;
+  const sheetTitle = `BuildSmart Quote Audit — ${audit.countyName} (${new Date()
+    .toISOString()
+    .slice(0, 10)})`;
+
+  const createResp = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      properties: { title: sheetTitle },
+      sheets: [
+        { properties: { title: 'Quote Audit' } },
+        { properties: { title: 'Missing Essentials' } },
+      ],
+    }),
+  });
+
+  if (!createResp.ok) {
+    const errJson = await createResp.json().catch(() => ({}));
+    throw new Error(
+      (errJson as { error?: { message?: string } }).error?.message ||
+        'Could not create Google Sheet.'
+    );
+  }
+
+  const created = (await createResp.json()) as {
+    spreadsheetId: string;
+    spreadsheetUrl: string;
+  };
+
+  const auditRows: (string | number)[][] = [
+    ['BuildSmart Kenya — Fundi & Hardware Quote Audit'],
+    ['Preliminary Cap 525 / BORAQS Guidance — Not a Formal QS Audit'],
+    ['County', `${audit.countyName} (${audit.countyMultiplier.toFixed(2)}x)`],
+    ['Context', audit.detectedContext],
+    ['Total Quoted (KSh)', audit.totalQuotedKsh],
+    ['Potential Overcharge Flagged (KSh)', audit.totalOverchargeKsh],
+    [''],
+    [
+      'Item',
+      'Qty',
+      'Unit',
+      'Quoted Unit Price (KSh)',
+      'Quoted Total (KSh)',
+      '2026 County Benchmark (KSh)',
+      'Status',
+      'Notes',
+    ],
+    ...audit.checkedItems.map((it) => [
+      it.itemName,
+      it.quantity,
+      it.unit,
+      it.quotedUnitPriceKsh,
+      it.quotedTotalKsh,
+      it.benchmarkUnitPriceKsh ?? 'N/A',
+      it.status,
+      it.guidanceNote,
+    ]),
+  ];
+
+  const missingRows: (string | number)[][] = [
+    ['Missing Essentials Checklist (Commonly Omitted in Informal Kenyan Quotes)'],
+    ...audit.missingEssentials.map((m, idx) => [idx + 1, m]),
+  ];
+
+  const writeResp = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+      created.spreadsheetId
+    )}/values:batchUpdate`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        valueInputOption: 'USER_ENTERED',
+        data: [
+          { range: `'Quote Audit'!A1`, values: auditRows },
+          { range: `'Missing Essentials'!A1`, values: missingRows },
+        ],
+      }),
+    }
+  );
+
+  if (!writeResp.ok) {
+    const errJson = await writeResp.json().catch(() => ({}));
+    throw new Error(
+      (errJson as { error?: { message?: string } }).error?.message ||
+        'Created audit spreadsheet, but populating cells failed.'
     );
   }
 

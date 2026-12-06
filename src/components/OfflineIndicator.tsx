@@ -9,7 +9,7 @@ export const OfflineIndicator: React.FC = () => {
 
   return (
     <div
-      className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-lg"
+      className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl border border-white/[0.12] bg-[#16181D]/95 backdrop-blur-md px-3.5 py-2 text-xs font-semibold text-[#F59E0B] shadow-lg"
       role="status"
       aria-live="polite"
     >

@@ -13,6 +13,7 @@ import {
   doc,
   getDoc,
   getDocFromServer,
+  getDocs,
   getFirestore,
   limit,
   onSnapshot,
@@ -33,6 +34,7 @@ import {
   type RoofTypeId,
   type SoilCodeId,
 } from '../data/kenyaCatalog';
+import type { TradeSpecsMap } from '../data/tradeSpecs';
 
 export const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'] as const;
 
@@ -152,6 +154,47 @@ async function testConnection() {
 }
 void testConnection();
 
+export function getFriendlyFirestoreErrorMessage(
+  error: unknown,
+  fallback = "Couldn't save to Workspace right now. Please check your connection or sign in again."
+): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+
+  // Never surface raw FirestoreErrorInfo JSON or authInfo PII in UI toasts
+  if (trimmed.startsWith('{') || trimmed.includes('"authInfo"') || trimmed.includes('"userId"')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { error?: string };
+      const inner = (parsed.error || '').toLowerCase();
+      if (inner.includes('permission') || inner.includes('insufficient')) {
+        return "Couldn't save to Workspace right now. Please check your connection or sign in again.";
+      }
+      if (inner.includes('quota')) {
+        return 'Daily Workspace sync limit reached. Please try again tomorrow.';
+      }
+      if (inner.includes('offline') || inner.includes('network')) {
+        return 'You appear to be offline. Reconnect to sync with Workspace.';
+      }
+    } catch {
+      // fall through to safe fallback
+    }
+    return fallback;
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (lower.includes('permission') || lower.includes('insufficient')) {
+    return "Couldn't save to Workspace right now. Please check your connection or sign in again.";
+  }
+  if (lower.includes('offline') || lower.includes('network')) {
+    return 'You appear to be offline. Reconnect to sync with Workspace.';
+  }
+  if (lower.includes('popup-closed') || lower.includes('cancelled')) {
+    return 'Google Sign-In was cancelled. Try again when ready.';
+  }
+  return fallback;
+}
+
 export interface UserProfileDoc {
   uid: string;
   displayName: string;
@@ -163,6 +206,7 @@ export interface UserProfileDoc {
 export interface SavedProjectDoc {
   id: string;
   ownerUid: string;
+  userId?: string;
   title: string;
   mode: string;
   countyCode: string;
@@ -181,6 +225,8 @@ export interface SavedProjectDoc {
   superstructureKsh: number;
   mepKsh: number;
   grandTotalKsh: number;
+  tradeSpecs?: TradeSpecsMap;
+  appliedSpecLabels?: string[];
   partnerRef?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -364,15 +410,29 @@ export function subscribeSavedProjects(
   onError: (err: Error) => void
 ): () => void {
   const path = 'quotes';
-  const q = query(collection(db, path), where('ownerUid', '==', ownerUid), limit(50));
-  return onSnapshot(
-    q,
+  let active = true;
+  let userIdDocs: SavedProjectDoc[] = [];
+  let legacyOwnerDocs: SavedProjectDoc[] = [];
+
+  const emitMerged = () => {
+    if (!active) return;
+    const merged = new Map<string, SavedProjectDoc>();
+    for (const item of legacyOwnerDocs) merged.set(item.id, item);
+    for (const item of userIdDocs) merged.set(item.id, item);
+    const list = Array.from(merged.values());
+    list.sort((a, b) => (b.updatedAt?.seconds ?? 0) - (a.updatedAt?.seconds ?? 0));
+    onData(list);
+  };
+
+  // Query by userId (compatible with both Console rules & hardened rules)
+  const qByUserId = query(collection(db, path), where('userId', '==', ownerUid), limit(50));
+  const unsubUserId = onSnapshot(
+    qByUserId,
     (snapshot) => {
-      const items = snapshot.docs.map((d) =>
+      userIdDocs = snapshot.docs.map((d) =>
         normalizeSavedQuoteDoc(d.data() as Record<string, unknown>, d.id)
       );
-      items.sort((a, b) => (b.updatedAt?.seconds ?? 0) - (a.updatedAt?.seconds ?? 0));
-      onData(items);
+      emitMerged();
     },
     (error) => {
       try {
@@ -382,6 +442,25 @@ export function subscribeSavedProjects(
       }
     }
   );
+
+  // Also fetch legacy ownerUid-only docs silently when rules permit
+  const qByOwnerUid = query(collection(db, path), where('ownerUid', '==', ownerUid), limit(50));
+  void getDocs(qByOwnerUid)
+    .then((snapshot) => {
+      if (!active) return;
+      legacyOwnerDocs = snapshot.docs.map((d) =>
+        normalizeSavedQuoteDoc(d.data() as Record<string, unknown>, d.id)
+      );
+      emitMerged();
+    })
+    .catch(() => {
+      // Silently skip if external rules strictly enforce userId-only queries
+    });
+
+  return () => {
+    active = false;
+    unsubUserId();
+  };
 }
 
 export function subscribePurchaseReceipts(
@@ -410,7 +489,7 @@ export function subscribePurchaseReceipts(
 
 export async function saveWorkspaceProject(
   ownerUid: string,
-  payload: Omit<SavedProjectDoc, 'id' | 'ownerUid' | 'createdAt' | 'updatedAt'>
+  payload: Omit<SavedProjectDoc, 'id' | 'ownerUid' | 'userId' | 'createdAt' | 'updatedAt'>
 ): Promise<string> {
   const projectId = `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const ref = doc(db, 'quotes', projectId);
@@ -418,6 +497,7 @@ export async function saveWorkspaceProject(
   const docData: Record<string, unknown> = {
     id: projectId,
     ownerUid,
+    userId: ownerUid,
     title: payload.title.slice(0, 140),
     mode: payload.mode.slice(0, 32),
     countyCode: payload.countyCode.slice(0, 12),
@@ -442,6 +522,26 @@ export async function saveWorkspaceProject(
 
   if (payload.partnerRef?.trim()) {
     docData.partnerRef = payload.partnerRef.trim().slice(0, 64);
+  }
+
+  if (payload.tradeSpecs && Object.keys(payload.tradeSpecs).length > 0) {
+    const sanitizedSpecs: Record<string, string | boolean | number> = {};
+    for (const [k, v] of Object.entries(payload.tradeSpecs).slice(0, 16)) {
+      if (typeof v === 'boolean') {
+        sanitizedSpecs[k.slice(0, 40)] = v;
+      } else if (typeof v === 'string') {
+        sanitizedSpecs[k.slice(0, 40)] = v.slice(0, 60);
+      } else if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        sanitizedSpecs[k.slice(0, 40)] = Math.round(v);
+      }
+    }
+    docData.tradeSpecs = sanitizedSpecs;
+  }
+
+  if (payload.appliedSpecLabels && payload.appliedSpecLabels.length > 0) {
+    docData.appliedSpecLabels = payload.appliedSpecLabels
+      .slice(0, 16)
+      .map((s) => String(s).slice(0, 120));
   }
 
   try {
@@ -509,5 +609,51 @@ export async function recordVerifiedPurchase(
     return purchaseId;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `purchases/${purchaseId}`);
+  }
+}
+
+export interface QsReviewRequestPayload {
+  name: string;
+  whatsappPhone: string;
+  countyCode: string;
+  countyName: string;
+  projectType: string;
+  savedQuoteId?: string;
+  notes?: string;
+}
+
+export async function submitQsReviewRequest(
+  payload: QsReviewRequestPayload
+): Promise<string> {
+  const requestId = `qsr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const ref = doc(db, 'qs_requests', requestId);
+  const currentUid = auth.currentUser?.uid ?? null;
+
+  const docData: Record<string, unknown> = {
+    id: requestId,
+    userId: currentUid,
+    name: payload.name.trim().slice(0, 100),
+    whatsappPhone: payload.whatsappPhone.trim().slice(0, 24),
+    countyCode: payload.countyCode.trim().slice(0, 12),
+    countyName: payload.countyName.trim().slice(0, 60),
+    projectType: payload.projectType.trim().slice(0, 80),
+    status: 'new',
+    createdAt: serverTimestamp(),
+  };
+
+  if (payload.savedQuoteId?.trim()) {
+    docData.savedQuoteId = payload.savedQuoteId.trim().slice(0, 128);
+  }
+  if (payload.notes?.trim()) {
+    docData.notes = payload.notes.trim().slice(0, 600);
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(ref, docData);
+    await batch.commit();
+    return requestId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `qs_requests/${requestId}`);
   }
 }

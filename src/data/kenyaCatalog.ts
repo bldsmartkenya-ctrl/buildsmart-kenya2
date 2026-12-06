@@ -1,4 +1,8 @@
 import { KENYA_47_COUNTIES } from '../config/kenyaCounties.js';
+import {
+  computeTradeCostWithSpecs,
+  type TradeSpecsMap,
+} from './tradeSpecs';
 
 export type ViewId =
   | 'home'
@@ -161,24 +165,107 @@ export const GUIDES: BuilderGuide[] = [
   },
 ];
 
-export const EXPLAINERS: Record<'soil' | 'roof' | 'septic' | 'brc', { title: string; body: string }> = {
+export type ExplainerKey =
+  | 'soil'
+  | 'roof'
+  | 'septic'
+  | 'brc'
+  | 'painting'
+  | 'openings'
+  | 'tiling'
+  | 'gypsum'
+  | 'kitchen'
+  | 'plumbing'
+  | 'electrical';
+
+export const EXPLAINERS: Record<ExplainerKey, { title: string; chipLabel: string; body: string }> = {
   soil: {
     title: 'Black Cotton vs. Red Soil',
+    chipLabel: 'Black Cotton vs Red Soil',
     body: 'Red soil supports standard strip footings (1.00×). Black cotton soil swells when wet, requiring deeper excavation, hardcore fill, and reinforced strip/pad footings (+28% on substructure only).',
   },
   roof: {
     title: 'Mabati Gauge 28 vs. Stone-Coated',
-    body: 'Gauge 28 Box Profile Mabati is the Kenyan value benchmark. Stone-coated tiles add ~6% to total build cost for acoustic insulation and aesthetic upgrades.',
+    chipLabel: 'G28 vs Stone-Coated',
+    body: 'Gauge 28 Box Profile Mabati is the Kenyan value benchmark. Stone-coated tiles add ~6% to total build cost (or higher on roof-only quotes) for acoustic insulation and aesthetic upgrades.',
   },
   septic: {
     title: 'Biodigester vs. Septic Tank',
-    body: 'A 1m³ biodigester (KSh 85,000) fits tight quarter-acre or 50x100 plots with minimal emptying, while a 2,000L stone-lined septic and soak pit suits larger rural compounds.',
+    chipLabel: 'Biodigester vs Septic',
+    body: 'A 1m³ biodigester (KSh 85,000) fits tight quarter-acre or 50×100 plots with minimal emptying, while a stone-lined septic and soak pit suits larger compounds and adds masonry labour.',
   },
   brc: {
     title: 'BRC Mesh A142 vs. A98',
+    chipLabel: 'BRC A142 vs A98',
     body: 'A142 is heavier structural steel mesh used for suspended slabs and heavy driveways; A98 is lighter mesh used for ground-floor screeds and light pedestrian paving.',
   },
+  painting: {
+    title: 'Silk Vinyl vs. Weatherguard',
+    chipLabel: 'Silk Vinyl vs Weatherguard',
+    body: 'Use washable Silk Vinyl on interior walls for easy cleaning, and UV-resistant Silicone Weatherguard on exterior facades exposed to sun and rain.',
+  },
+  openings: {
+    title: 'Steel Casement vs. Powder Aluminium',
+    chipLabel: 'Steel vs Aluminium Windows',
+    body: 'Mild-steel casements offer lower upfront cost and built-in security bars; powder-coated aluminium resists coastal corrosion and adds sleek double-track glazing options.',
+  },
+  tiling: {
+    title: 'Ceramic vs. Porcelain Tiles',
+    chipLabel: 'Ceramic vs Porcelain',
+    body: 'Ceramic tiles work well in bedrooms and light living rooms; denser porcelain requires polymer-modified adhesive and handles heavy foot traffic, wet kitchens, and verandahs.',
+  },
+  gypsum: {
+    title: 'Standard 12mm vs. Moisture Green Board',
+    chipLabel: 'Standard vs Green Gypsum',
+    body: 'Use 12mm standard gypsum boards on dry living ceilings and moisture-resistant green boards (or PVC T&G) in bathrooms and kitchens to prevent sagging.',
+  },
+  kitchen: {
+    title: 'Melamine MDF vs. Marine Board',
+    chipLabel: 'MDF vs Marine Board',
+    body: 'Melamine MDF keeps wardrobe and upper-cabinet costs lean, while waterproof marine plywood protects under-sink carcasses from plumbing leaks.',
+  },
+  plumbing: {
+    title: 'PPR Pipework & Solar Sizing',
+    chipLabel: 'PPR Pipes & Solar Heating',
+    body: 'Heat-fused PPR pipes prevent joint leaks behind plastered walls. Pre-piping for a 200L–300L solar collector during rough-in avoids breaking tiles later.',
+  },
+  electrical: {
+    title: 'Single-Phase vs. Hybrid Solar DB',
+    chipLabel: 'KPLC Phase & Solar Sub-DB',
+    body: 'Most Kenyan 3–4 bed homes run on single-phase KPLC supply; adding a hybrid inverter sub-DB during first fix separates essential backup circuits cleanly.',
+  },
 };
+
+export function getExplainersForMode(mode: string): ExplainerKey[] {
+  switch (mode) {
+    case 'form01':
+      return ['roof'];
+    case 'form02':
+      return ['soil', 'brc'];
+    case 'form03':
+      return ['brc', 'soil'];
+    case 'form04':
+      return ['septic', 'soil'];
+    case 'form05':
+      return ['painting'];
+    case 'form06':
+      return ['openings'];
+    case 'form07':
+      return ['soil', 'roof', 'septic', 'brc'];
+    case 'form08':
+      return ['tiling'];
+    case 'form09':
+      return ['gypsum'];
+    case 'form10':
+      return ['kitchen'];
+    case 'form11':
+      return ['plumbing', 'septic'];
+    case 'form12':
+      return ['electrical'];
+    default:
+      return ['soil', 'roof', 'septic', 'brc'];
+  }
+}
 
 export const PRODUCTS: Record<
   ProductId,
@@ -222,6 +309,8 @@ export interface EstimateInput {
   finishTier: FinishTierId;
   includeMep: boolean;
   singleTradeQty: number;
+  overrideSqm?: number;
+  tradeSpecs?: Record<string, TradeSpecsMap>;
 }
 
 export interface EstimateOutput {
@@ -233,6 +322,9 @@ export interface EstimateOutput {
   substructureKsh: number;
   superstructureKsh: number;
   mepKsh: number;
+  materialsKsh: number;
+  labourKsh: number;
+  appliedSpecLabels: string[];
   grandTotalKsh: number;
 }
 
@@ -247,7 +339,13 @@ export function calculateEstimate(input: EstimateInput): EstimateOutput {
       input.livingSize === 'spacious' ? 58 : input.livingSize === 'compact' ? 36 : 46;
     const houseOffset =
       input.houseType === 'maisonette' ? 18 : input.houseType === 'bedsitter' ? 24 : 0;
-    const sqm = Math.round(livingSqm + beds * 16 + baths * 6 + houseOffset);
+    const computedSqm = Math.round(livingSqm + beds * 16 + baths * 6 + houseOffset);
+    const sqm =
+      typeof input.overrideSqm === 'number' &&
+      Number.isFinite(input.overrideSqm) &&
+      input.overrideSqm >= 25
+        ? Math.max(25, Math.min(1200, Math.round(input.overrideSqm)))
+        : computedSqm;
 
     const tierRate = FINISH_TIER_MAP[input.finishTier].ratePerSqm;
     const roofMult = ROOF_MAP[input.roofType].mult;
@@ -271,15 +369,22 @@ export function calculateEstimate(input: EstimateInput): EstimateOutput {
       substructureKsh,
       superstructureKsh,
       mepKsh,
+      materialsKsh: Math.round(grandTotalKsh * 0.66),
+      labourKsh: grandTotalKsh - Math.round(grandTotalKsh * 0.66),
+      appliedSpecLabels: [],
       grandTotalKsh,
     };
   }
 
   const trade = TRADES.find((t) => t.id === input.mode) || TRADES[0];
   const qty = Math.max(1, Number(input.singleTradeQty) || 1);
-  const grandTotalKsh = Math.round(qty * trade.baseRate * county.multiplier);
-  const substructureKsh = Math.round(grandTotalKsh * 0.35);
-  const superstructureKsh = grandTotalKsh - substructureKsh;
+  const tradeResult = computeTradeCostWithSpecs({
+    tradeId: trade.id,
+    qty,
+    baseRate: trade.baseRate,
+    countyMultiplier: county.multiplier,
+    specs: input.tradeSpecs?.[trade.id],
+  });
 
   return {
     county,
@@ -287,9 +392,12 @@ export function calculateEstimate(input: EstimateInput): EstimateOutput {
     tradeName: trade.name,
     areaLabel: `${qty} ${trade.unit}`,
     sqm: qty,
-    substructureKsh,
-    superstructureKsh,
+    substructureKsh: tradeResult.materialsKsh,
+    superstructureKsh: tradeResult.labourKsh,
     mepKsh: 0,
-    grandTotalKsh,
+    materialsKsh: tradeResult.materialsKsh,
+    labourKsh: tradeResult.labourKsh,
+    appliedSpecLabels: tradeResult.appliedSpecLabels,
+    grandTotalKsh: tradeResult.grandTotalKsh,
   };
 }

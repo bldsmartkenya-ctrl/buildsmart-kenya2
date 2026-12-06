@@ -3,10 +3,11 @@
 ## 1. Data Invariants
 1. User PII (`email`, `whatsappPhone`) resides solely in `/users/{userId}/private/contact` and is readable/writable only by the verified owner or verified admin.
 2. User registration `/users/{userId}` and `/users/{userId}/private/contact` must occur atomically (`existsAfter`), cannot self-assign `role: 'admin'`, and cannot start with `bundleActive: true`.
-3. Every `/quotes/{quoteId}` (supporting both Space Builder `SavedProject` and legacy quote requests) belongs strictly to `ownerUid == request.auth.uid`, uses `request.time`, and enforces bounded dimensions and KSh totals.
+3. Every `/quotes/{quoteId}` (supporting both Space Builder `SavedProject` and legacy quote requests) belongs strictly to `ownerUid == request.auth.uid` (and `userId == request.auth.uid` when present), uses `request.time`, and enforces bounded dimensions and KSh totals.
 4. Every `/purchases/{purchaseId}` receipt belongs strictly to `ownerUid == request.auth.uid`, enforces valid `productId` and exact KSh pricing (`350`, `950`, `1500`, `1950`), and is immutable after creation.
 5. Activating `bundleActive: true` on `/users/{userId}` requires a non-empty `bundleReceiptRef` (`size >= 6`) and cannot be self-assigned during initial profile creation.
 6. Hardware benchmark documents in `/vendor_prices/{storeId}` allow public reads and strictly verified authenticated writes (`updatedByUid == request.auth.uid`, bounded prices, `request.time`), while `/price_history/{pointId}` writes are strictly admin-only.
+7. Registered QS / Stamped BOQ review requests in `/qs_requests/{requestId}` allow validated creates by guests (`userId == null`) or signed-in users (`userId == request.auth.uid`) with `status == 'new'` and `request.time`, while `get`/`list` are restricted strictly to signed-in owners or verified admins to protect contact phone numbers.
 
 ## 2. Adversarial "Dirty Dozen" Payloads (Expected: PERMISSION_DENIED)
 1. Unauthenticated read/list on `/quotes`, `/purchases`, or `/users`.

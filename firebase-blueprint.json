@@ -54,6 +54,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 2, "maxLength": 140 },
         "mode": { "type": "string", "minLength": 2, "maxLength": 32 },
         "countyCode": { "type": "string", "minLength": 2, "maxLength": 12 },
@@ -72,11 +73,13 @@
         "superstructureKsh": { "type": "number" },
         "mepKsh": { "type": "number" },
         "grandTotalKsh": { "type": "number" },
+        "tradeSpecs": { "type": "object" },
+        "appliedSpecLabels": { "type": "array" },
         "partnerRef": { "type": "string", "maxLength": 64 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "ownerUid", "createdAt", "updatedAt"]
+      "required": ["id", "ownerUid", "userId", "createdAt", "updatedAt"]
     },
     "PurchaseReceipt": {
       "title": "PurchaseReceipt",
@@ -130,6 +133,25 @@
       },
       "required": ["materialId", "date", "price", "updatedAt"]
     },
+    "QsReviewRequest": {
+      "title": "QsReviewRequest",
+      "description": "Lead handoff for Registered BORAQS Quantity Surveyor / Stamped BOQ review",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": ["string", "null"], "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "whatsappPhone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "countyCode": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "countyName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "projectType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "savedQuoteId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["new", "reviewed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "whatsappPhone", "countyCode", "countyName", "projectType", "status", "createdAt"]
+    },
     "AdminRecord": {
       "title": "AdminRecord",
       "description": "Server-provisioned admin marker document",
@@ -164,6 +186,10 @@
     "/price_history/{pointId}": {
       "schema": { "$ref": "#/entities/PriceHistoryPoint" },
       "description": "Historical material volatility time-series points"
+    },
+    "/qs_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/QsReviewRequest" },
+      "description": "Registered QS / Stamped BOQ review lead requests (guest create allowed; signed-in owner read)"
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

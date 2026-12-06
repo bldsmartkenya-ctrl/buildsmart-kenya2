@@ -1,5 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { PDF_BOQ_DISCLAIMER } from '../config/disclaimers';
+import { SITE_CONFIG } from '../config/site';
+import { calculate4PhaseCashflow } from '../data/buildUpgrades';
 import {
   FINISH_TIER_MAP,
   fmtKsh,
@@ -8,6 +10,10 @@ import {
   type EstimateInput,
   type EstimateOutput,
 } from '../data/kenyaCatalog';
+import type { FundiQuoteAuditSummary } from '../data/quoteCheckerCatalog';
+
+const QS_FOOTER_CTA =
+  'Need a Stamped BOQ for Bank/County Approval or a Site Visit? Request a BORAQS-Registered QS Review in Workspace.';
 
 export function downloadPreliminaryPdf(params: {
   input: EstimateInput;
@@ -28,7 +34,7 @@ export function downloadPreliminaryPdf(params: {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text('BuildSmart Kenya', 40, 38);
+  doc.text(SITE_CONFIG.appName, 40, 38);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
@@ -51,36 +57,36 @@ export function downloadPreliminaryPdf(params: {
   );
 
   // Cap 525 / BORAQS Watermark Notice Box
-  let y = 114;
+  let y = 112;
   doc.setFillColor(255, 251, 235);
   doc.setDrawColor(253, 230, 138);
-  doc.roundedRect(40, y, pageWidth - 80, 36, 4, 4, 'FD');
+  doc.roundedRect(40, y, pageWidth - 80, 34, 4, 4, 'FD');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(146, 64, 14);
-  doc.text(PDF_BOQ_DISCLAIMER, 50, y + 21, { maxWidth: pageWidth - 100 });
+  doc.text(PDF_BOQ_DISCLAIMER, 50, y + 20, { maxWidth: pageWidth - 100 });
 
-  y += 58;
+  y += 52;
 
   // Specifications
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(15, 23, 42);
   doc.text('Project Parameters', 40, y);
-  y += 18;
+  y += 16;
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setTextColor(51, 65, 85);
 
   const soilLabel = SOIL_MAP[input.soilCode].label;
   const roofLabel = ROOF_MAP[input.roofType].label;
   const finishLabel = FINISH_TIER_MAP[input.finishTier].label;
 
-  const lines = [
+  const lines: string[] = [
     `Mode / Scope: ${estimate.tradeName}`,
     `County & Multiplier: ${estimate.county.name} (${estimate.county.multiplier.toFixed(2)}x) — ${estimate.county.note}`,
-    `Estimated Size: ${estimate.areaLabel}`,
+    `${estimate.isSpaceBuilder ? 'Estimated Size' : 'Estimated Quantity'}: ${estimate.areaLabel}`,
     ...(estimate.isSpaceBuilder
       ? [
           `Layout: ${input.bedrooms} Bedroom(s), ${input.bathrooms} Bathroom(s), ${input.livingSize} living/kitchen`,
@@ -89,55 +95,259 @@ export function downloadPreliminaryPdf(params: {
           `Finish Tier: ${finishLabel}`,
           `MEP Allowance: ${input.includeMep ? 'Included (13% Plumbing & Electrical)' : 'Excluded'}`,
         ]
-      : []),
+      : estimate.appliedSpecLabels.length > 0
+      ? [`Refined Specs: ${estimate.appliedSpecLabels.join(' · ')}`]
+      : ['Refined Specs: Standard 2026 Kenya Trade Benchmarks']),
   ];
 
   lines.forEach((line) => {
-    doc.text(line, 40, y);
-    y += 16;
+    const wrapped = doc.splitTextToSize(line, pageWidth - 80) as string[];
+    wrapped.forEach((segment) => {
+      doc.text(segment, 40, y);
+      y += 14;
+    });
   });
 
-  y += 16;
+  y += 10;
 
-  // Cost Summary Table
+  // Cost Summary Table (mode-aware)
+  const boxHeight = estimate.isSpaceBuilder ? 132 : 110;
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(40, y, pageWidth - 80, 138, 6, 6, 'FD');
+  doc.roundedRect(40, y, pageWidth - 80, boxHeight, 6, 6, 'FD');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
-  doc.text('2026 Kenya Cost Summary', 56, y + 24);
+  doc.text('2026 Kenya Cost Summary', 56, y + 22);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.text('Substructure (Soil & County Adjusted)', 56, y + 50);
-  doc.text(fmtKsh(estimate.substructureKsh), pageWidth - 56, y + 50, { align: 'right' });
+  doc.setFontSize(9.5);
 
-  doc.text('Superstructure & Finishes', 56, y + 72);
-  doc.text(fmtKsh(estimate.superstructureKsh), pageWidth - 56, y + 72, { align: 'right' });
+  if (estimate.isSpaceBuilder) {
+    doc.text('Substructure (Soil & County Adjusted)', 56, y + 46);
+    doc.text(fmtKsh(estimate.substructureKsh), pageWidth - 56, y + 46, { align: 'right' });
 
-  doc.text('Plumbing & Electrical (13% MEP)', 56, y + 94);
-  doc.text(fmtKsh(estimate.mepKsh), pageWidth - 56, y + 94, { align: 'right' });
+    doc.text('Superstructure & Finishes', 56, y + 66);
+    doc.text(fmtKsh(estimate.superstructureKsh), pageWidth - 56, y + 66, { align: 'right' });
 
-  doc.setDrawColor(203, 213, 225);
-  doc.line(56, y + 106, pageWidth - 56, y + 106);
+    doc.text('Plumbing & Electrical (13% MEP)', 56, y + 86);
+    doc.text(fmtKsh(estimate.mepKsh), pageWidth - 56, y + 86, { align: 'right' });
 
+    doc.setDrawColor(203, 213, 225);
+    doc.line(56, y + 98, pageWidth - 56, y + 98);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12.5);
+    doc.setTextColor(180, 83, 9);
+    doc.text('ESTIMATED GRAND TOTAL', 56, y + 118);
+    doc.text(fmtKsh(estimate.grandTotalKsh), pageWidth - 56, y + 118, { align: 'right' });
+  } else {
+    doc.text('Estimated Materials (County & Spec Adjusted)', 56, y + 46);
+    doc.text(fmtKsh(estimate.materialsKsh), pageWidth - 56, y + 46, { align: 'right' });
+
+    doc.text('Estimated Fundi Labour', 56, y + 66);
+    doc.text(fmtKsh(estimate.labourKsh), pageWidth - 56, y + 66, { align: 'right' });
+
+    doc.setDrawColor(203, 213, 225);
+    doc.line(56, y + 78, pageWidth - 56, y + 78);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12.5);
+    doc.setTextColor(180, 83, 9);
+    doc.text('ESTIMATED GRAND TOTAL', 56, y + 98);
+    doc.text(fmtKsh(estimate.grandTotalKsh), pageWidth - 56, y + 98, { align: 'right' });
+  }
+
+  y += boxHeight + 18;
+
+  // 4-Phase Kenyan Build Cashflow Split
+  if (estimate.isSpaceBuilder) {
+    const phases = calculate4PhaseCashflow(input, estimate);
+    const phaseBoxHeight = 148;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(40, y, pageWidth - 80, phaseBoxHeight, 6, 6, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text('4-Phase Kenyan Build Cashflow Split', 56, y + 22);
+
+    let py = y + 42;
+    phases.forEach((p) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(30, 41, 59);
+      doc.text(`${p.label} (${p.sharePct}%)`, 56, py);
+      doc.text(fmtKsh(p.amountKsh), pageWidth - 56, py, { align: 'right' });
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(p.scopeHint, 56, py + 11, { maxWidth: pageWidth - 190 });
+      py += 26;
+    });
+
+    y += phaseBoxHeight + 18;
+  }
+
+  // Footer + Registered QS handoff CTA
+  doc.setFillColor(255, 251, 235);
+  doc.setDrawColor(253, 230, 138);
+  doc.roundedRect(40, y, pageWidth - 80, 32, 4, 4, 'FD');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(180, 83, 9);
-  doc.text('ESTIMATED GRAND TOTAL', 56, y + 125);
-  doc.text(fmtKsh(estimate.grandTotalKsh), pageWidth - 56, y + 125, { align: 'right' });
+  doc.setFontSize(8.5);
+  doc.setTextColor(146, 64, 14);
+  doc.text(QS_FOOTER_CTA, 50, y + 19, { maxWidth: pageWidth - 100 });
 
-  y += 168;
+  y += 46;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'BuildSmart Kenya · bldsmartkenya@gmail.com · 47 Counties Benchmark Rates',
+    `${SITE_CONFIG.appName} · ${SITE_CONFIG.supportEmail} · ${SITE_CONFIG.siteUrl}`,
     40,
     y
   );
 
   doc.save(`BuildSmart-${estimate.county.name}-${estimate.areaLabel.replace(/\s+/g, '')}.pdf`);
+}
+
+export function downloadFundiAuditPdf(params: {
+  audit: FundiQuoteAuditSummary;
+  receiptRef?: string;
+  isFreeTrial?: boolean;
+}): void {
+  const { audit, receiptRef, isFreeTrial } = params;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  // Header
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pageWidth, 88, 'F');
+  doc.setFillColor(217, 119, 6);
+  doc.rect(0, 84, pageWidth, 4, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text(`${SITE_CONFIG.appName} — Fundi Quote Audit`, 40, 36);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(252, 211, 77);
+  doc.text(
+    `${audit.countyName} (${audit.countyMultiplier.toFixed(2)}x) · ${audit.detectedContext}`,
+    40,
+    54
+  );
+
+  doc.setTextColor(226, 232, 240);
+  doc.text(
+    receiptRef
+      ? `Receipt: ${receiptRef}`
+      : isFreeTrial
+      ? 'Free Trial Audit Copy'
+      : new Date().toISOString().slice(0, 10),
+    pageWidth - 40,
+    36,
+    { align: 'right' }
+  );
+
+  let y = 108;
+  doc.setFillColor(255, 251, 235);
+  doc.setDrawColor(253, 230, 138);
+  doc.roundedRect(40, y, pageWidth - 80, 34, 4, 4, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(146, 64, 14);
+  doc.text(
+    'Preliminary Cap 525 / BORAQS benchmark comparison — not a formal Quantity Surveyor audit.',
+    50,
+    y + 20,
+    { maxWidth: pageWidth - 100 }
+  );
+
+  y += 50;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text(
+    `Total Quoted: ${fmtKsh(audit.totalQuotedKsh)}   |   Potential Overcharge Flagged: ${fmtKsh(
+      audit.totalOverchargeKsh
+    )}`,
+    40,
+    y
+  );
+
+  y += 22;
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Item', 40, y);
+  doc.text('Quoted Unit', 280, y, { align: 'right' });
+  doc.text('2026 Benchmark', 395, y, { align: 'right' });
+  doc.text('Status', 420, y);
+  y += 6;
+  doc.setDrawColor(203, 213, 225);
+  doc.line(40, y, pageWidth - 40, y);
+  y += 14;
+
+  audit.checkedItems.forEach((item) => {
+    if (y > pageHeight - 130) {
+      doc.addPage();
+      y = 50;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(item.itemName.slice(0, 36), 40, y);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${item.quantity} x ${fmtKsh(item.quotedUnitPriceKsh)}`, 280, y, {
+      align: 'right',
+    });
+    doc.text(
+      item.benchmarkUnitPriceKsh !== null
+        ? fmtKsh(item.benchmarkUnitPriceKsh)
+        : 'N/A',
+      395,
+      y,
+      { align: 'right' }
+    );
+    doc.text(item.status, 420, y);
+    y += 16;
+  });
+
+  if (audit.missingEssentials.length > 0) {
+    y += 10;
+    if (y > pageHeight - 120) {
+      doc.addPage();
+      y = 50;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(146, 64, 14);
+    doc.text('Missing Essentials Checklist', 40, y);
+    y += 14;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(51, 65, 85);
+    audit.missingEssentials.forEach((m) => {
+      doc.text(`• ${m}`, 48, y, { maxWidth: pageWidth - 96 });
+      y += 13;
+    });
+  }
+
+  y += 16;
+  if (y > pageHeight - 60) {
+    doc.addPage();
+    y = 50;
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(146, 64, 14);
+  doc.text(QS_FOOTER_CTA, 40, y, { maxWidth: pageWidth - 80 });
+
+  doc.save(`BuildSmart-Quote-Audit-${audit.countyName}.pdf`);
 }

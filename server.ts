@@ -238,7 +238,7 @@ async function startServer() {
             },
             {
               text: `You are an expert Kenyan Quantity Surveyor inspecting an architectural floor plan (${fileName || 'drawing'}).
-Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms, number of bathrooms, living & kitchen size class (compact, standard, or spacious), roof type (pitched-mabati, stone-coated, or flat-slab), finish tier (economy, standard, or premium), and concise structural notes.`,
+Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms, number of bathrooms, living & kitchen size class (compact, standard, or spacious), roof type (pitched-mabati, stone-coated, or flat-slab), finish tier (economy, standard, or premium), estimated area in sqm, extraction confidence (High if room labels and dimensions are clearly readable, Medium if partially blurry or inferred, Low if very rough or unclear), and concise structural notes.`,
             },
           ],
         },
@@ -266,6 +266,10 @@ Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms,
                 description: 'One of: economy, standard, premium',
               },
               estimatedAreaSqm: { type: Type.NUMBER },
+              confidence: {
+                type: Type.STRING,
+                description: 'One of: High, Medium, Low',
+              },
               structuralNotes: { type: Type.STRING },
             },
             required: [
@@ -276,6 +280,7 @@ Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms,
               'roofType',
               'finishTier',
               'estimatedAreaSqm',
+              'confidence',
               'structuralNotes',
             ],
           },
@@ -287,6 +292,7 @@ Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms,
       const validLiving = ['compact', 'standard', 'spacious'];
       const validRoof = ['pitched-mabati', 'stone-coated', 'flat-slab'];
       const validFinish = ['economy', 'standard', 'premium'];
+      const validConfidence = ['High', 'Medium', 'Low'];
 
       return res.json({
         houseType: validHouse.includes(parsed.houseType) ? parsed.houseType : 'bungalow',
@@ -296,6 +302,7 @@ Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms,
         roofType: validRoof.includes(parsed.roofType) ? parsed.roofType : 'pitched-mabati',
         finishTier: validFinish.includes(parsed.finishTier) ? parsed.finishTier : 'standard',
         estimatedAreaSqm: Math.max(30, Math.min(1200, Math.round(Number(parsed.estimatedAreaSqm) || 124))),
+        confidence: validConfidence.includes(parsed.confidence) ? parsed.confidence : 'Medium',
         structuralNotes: String(
           parsed.structuralNotes || 'Extracted room layout ready for Space Builder.'
         ).slice(0, 320),
@@ -303,6 +310,196 @@ Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms,
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Failed to analyze floor plan.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // 1b. Server-side Gemini Fundi & Hardware Quote Checker
+  app.post('/api/check-fundi-quote', async (req, res) => {
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY is not configured in environment secrets.',
+        });
+      }
+
+      const clientIp =
+        String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'local')
+          .split(',')[0]
+          .trim() || 'local';
+      const now = Date.now();
+      const rl = aiScanRateLimits.get(clientIp);
+      if (rl && rl.resetAt > now && rl.count >= MAX_AI_SCANS_PER_HOUR) {
+        return res.status(429).json({
+          error: 'Hourly AI check limit reached (10/hr). Please wait before running another scan.',
+        });
+      }
+      if (!rl || rl.resetAt <= now) {
+        aiScanRateLimits.set(clientIp, { count: 1, resetAt: now + 3600_000 });
+      } else {
+        rl.count += 1;
+      }
+
+      const { quoteText, fileDataBase64, mimeType, fileName, countyName } = req.body as {
+        quoteText?: string;
+        fileDataBase64?: string;
+        mimeType?: string;
+        fileName?: string;
+        countyName?: string;
+      };
+
+      const cleanText = typeof quoteText === 'string' ? quoteText.trim().slice(0, 12000) : '';
+      const hasFile = Boolean(fileDataBase64 && typeof fileDataBase64 === 'string');
+
+      if (!cleanText && !hasFile) {
+        return res.status(400).json({
+          error: 'Paste a WhatsApp quote/material list or upload a photo/PDF quotation.',
+        });
+      }
+
+      const parts: Array<
+        { inlineData: { mimeType: string; data: string } } | { text: string }
+      > = [];
+
+      if (hasFile && fileDataBase64) {
+        const allowedMimeTypes = new Set([
+          'image/png',
+          'image/jpeg',
+          'image/webp',
+          'application/pdf',
+        ]);
+        if (!mimeType || !allowedMimeTypes.has(mimeType)) {
+          return res.status(415).json({
+            error: 'Unsupported file format. Upload a PNG, JPG, WEBP, or PDF quotation.',
+          });
+        }
+        const cleanBase64 = fileDataBase64.includes(',')
+          ? fileDataBase64.split(',')[1]
+          : fileDataBase64;
+        const approxBytes = Math.floor((cleanBase64.length * 3) / 4);
+        if (approxBytes > MAX_FLOORPLAN_BYTES) {
+          return res.status(413).json({
+            error: 'Quotation file must be under 5 MB.',
+          });
+        }
+        parts.push({
+          inlineData: {
+            mimeType,
+            data: cleanBase64,
+          },
+        });
+      }
+
+      parts.push({
+        text: `You are an expert Kenyan Quantity Surveyor auditing an informal Kenyan hardware or fundi quotation (${fileName || 'WhatsApp text'}). Target county: ${countyName || 'Kenya'}.
+Extract every quoted material or labour line item cleanly into JSON. Expand Kenyan shorthand such as "180k" -> 180000, "1.2m" -> 1200000, "D12" -> "Rebar D12 (12m)", "G28" -> "Mabati Gauge 28", "cut stone" -> "Machine-Cut Stone 6x9".
+If only a line total is given (e.g. "labour 480k"), set quantity=1, unit="lump sum", quotedUnitPriceKsh=480000, quotedTotalKsh=480000.
+If quantity and unit price are given (e.g. "180 bags cement @ 920"), compute quotedTotalKsh = quantity * quotedUnitPriceKsh.
+Also list important Missing Essentials commonly omitted in informal Kenyan quotes that do NOT appear in this quote (examples: Damp Proof Membrane / DPC, BRC Slab Mesh A142, Binding Wire & Hoop Iron, Timber Treatment, Transport / Offloading, 10% Contingency).
+${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
+      });
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: { parts },
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              detectedContext: { type: Type.STRING },
+              items: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    itemName: { type: Type.STRING },
+                    category: {
+                      type: Type.STRING,
+                      description: 'One of: material, labour, transport, other',
+                    },
+                    quantity: { type: Type.NUMBER },
+                    unit: { type: Type.STRING },
+                    quotedUnitPriceKsh: { type: Type.NUMBER },
+                    quotedTotalKsh: { type: Type.NUMBER },
+                  },
+                  required: [
+                    'itemName',
+                    'category',
+                    'quantity',
+                    'unit',
+                    'quotedUnitPriceKsh',
+                    'quotedTotalKsh',
+                  ],
+                },
+              },
+              missingEssentials: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              notes: { type: Type.STRING },
+            },
+            required: ['detectedContext', 'items', 'missingEssentials', 'notes'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        detectedContext?: string;
+        items?: Array<{
+          itemName?: string;
+          category?: string;
+          quantity?: number;
+          unit?: string;
+          quotedUnitPriceKsh?: number;
+          quotedTotalKsh?: number;
+        }>;
+        missingEssentials?: string[];
+        notes?: string;
+      };
+
+      const rawItems = Array.isArray(parsed.items) ? parsed.items.slice(0, 40) : [];
+      const sanitizedItems = rawItems
+        .map((item) => {
+          const qty = Math.max(0.1, Number(item.quantity) || 1);
+          const unitPrice = Math.max(0, Math.round(Number(item.quotedUnitPriceKsh) || 0));
+          const total = Math.max(
+            0,
+            Math.round(Number(item.quotedTotalKsh) || qty * unitPrice)
+          );
+          const derivedUnitPrice = unitPrice > 0 ? unitPrice : Math.round(total / qty);
+          const validCat = ['material', 'labour', 'transport', 'other'].includes(
+            String(item.category || '')
+          )
+            ? String(item.category)
+            : 'material';
+          return {
+            itemName: String(item.itemName || 'Unspecified item').slice(0, 120),
+            category: validCat as 'material' | 'labour' | 'transport' | 'other',
+            quantity: Number(qty.toFixed(2)),
+            unit: String(item.unit || 'unit').slice(0, 32),
+            quotedUnitPriceKsh: derivedUnitPrice,
+            quotedTotalKsh: total > 0 ? total : Math.round(qty * derivedUnitPrice),
+          };
+        })
+        .filter((it) => it.itemName && (it.quotedUnitPriceKsh > 0 || it.quotedTotalKsh > 0));
+
+      return res.json({
+        detectedContext: String(
+          parsed.detectedContext || 'Extracted Kenyan Hardware / Fundi Quote'
+        ).slice(0, 180),
+        items: sanitizedItems,
+        missingEssentials: (Array.isArray(parsed.missingEssentials)
+          ? parsed.missingEssentials
+          : []
+        )
+          .map((s) => String(s).slice(0, 120))
+          .slice(0, 10),
+        notes: String(parsed.notes || '').slice(0, 320),
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to analyze fundi/hardware quote.';
       return res.status(500).json({ error: message });
     }
   });

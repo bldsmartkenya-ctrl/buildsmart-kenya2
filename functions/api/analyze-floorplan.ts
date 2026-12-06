@@ -76,7 +76,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
                 {
                   text: `You are an expert Kenyan Quantity Surveyor inspecting an architectural floor plan (${
                     body.fileName || 'drawing'
-                  }). Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms, number of bathrooms, living & kitchen size class (compact, standard, or spacious), roof type (pitched-mabati, stone-coated, or flat-slab), finish tier (economy, standard, or premium), estimated area in sqm, and concise structural notes.`,
+                  }). Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms, number of bathrooms, living & kitchen size class (compact, standard, or spacious), roof type (pitched-mabati, stone-coated, or flat-slab), finish tier (economy, standard, or premium), estimated area in sqm, extraction confidence (High, Medium, or Low), and concise structural notes.`,
                 },
               ],
             },
@@ -93,6 +93,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
                 roofType: { type: 'STRING' },
                 finishTier: { type: 'STRING' },
                 estimatedAreaSqm: { type: 'NUMBER' },
+                confidence: { type: 'STRING' },
                 structuralNotes: { type: 'STRING' },
               },
               required: [
@@ -103,6 +104,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
                 'roofType',
                 'finishTier',
                 'estimatedAreaSqm',
+                'confidence',
                 'structuralNotes',
               ],
             },
@@ -130,6 +132,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
     const validLiving = ['compact', 'standard', 'spacious'];
     const validRoof = ['pitched-mabati', 'stone-coated', 'flat-slab'];
     const validFinish = ['economy', 'standard', 'premium'];
+    const validConfidence = ['High', 'Medium', 'Low'];
 
     return jsonResponse({
       houseType: validHouse.includes(parsed.houseType) ? parsed.houseType : 'bungalow',
@@ -142,6 +145,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
         30,
         Math.min(1200, Math.round(Number(parsed.estimatedAreaSqm) || 124))
       ),
+      confidence: validConfidence.includes(parsed.confidence) ? parsed.confidence : 'Medium',
       structuralNotes: String(
         parsed.structuralNotes || 'Extracted room layout ready for Space Builder.'
       ).slice(0, 320),

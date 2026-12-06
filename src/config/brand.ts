@@ -1,3 +1,5 @@
+import { SITE_CONFIG } from './site';
+
 export interface BrandConfig {
   appName: string;
   tagline: string;
@@ -21,13 +23,13 @@ export interface BrandConfig {
 }
 
 export const BRAND_CONFIG: BrandConfig = {
-  appName: 'BuildSmart Kenya',
+  appName: SITE_CONFIG.appName,
   tagline: 'Construction Cost Estimator & Builder Toolkits',
-  supportEmail: 'bldsmartkenya@gmail.com',
+  supportEmail: SITE_CONFIG.supportEmail,
   whatsappNumber: '254740692214',
-  whatsappDisplay: '+254 740 692 214',
+  whatsappDisplay: 'WhatsApp Support',
   whatsappBaseUrl: 'https://wa.me/254740692214',
-  siteUrl: 'https://buildsmart-kenya.pages.dev',
+  siteUrl: SITE_CONFIG.siteUrl,
   appsScriptWebhookUrl:
     'https://script.google.com/macros/s/AKfycbz9AjutPLF0k_ZQUSnymBmqa681TveAcaZeXlZbKQNo3DmaRiTJvG1UiLbR1fJo8cZMRw/exec',
   appsScriptWebhookSecret: 'bsk_live_2026_kenya_sec_9f4a2c8e',

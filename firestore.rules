@@ -87,14 +87,16 @@ service cloud.firestore {
           'grandTotalKsh', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'ownerUid', 'title', 'mode', 'countyCode', 'countyName',
+          'id', 'ownerUid', 'userId', 'title', 'mode', 'countyCode', 'countyName',
           'soilCode', 'roofType', 'finishTier', 'houseType', 'bedrooms',
           'bathrooms', 'livingSize', 'includeMep', 'singleTradeQty',
           'areaLabel', 'substructureKsh', 'superstructureKsh', 'mepKsh',
-          'grandTotalKsh', 'partnerRef', 'createdAt', 'updatedAt'
+          'grandTotalKsh', 'tradeSpecs', 'appliedSpecLabels', 'partnerRef',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.ownerUid)
+        && (!('userId' in data) || (isValidId(data.userId) && data.userId == data.ownerUid))
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
         && data.mode is string && data.mode.size() >= 2 && data.mode.size() <= 32
         && data.countyCode is string && data.countyCode.size() >= 2 && data.countyCode.size() <= 12
@@ -113,6 +115,12 @@ service cloud.firestore {
         && data.superstructureKsh is number && data.superstructureKsh >= 0
         && data.mepKsh is number && data.mepKsh >= 0
         && data.grandTotalKsh is number && data.grandTotalKsh >= 0
+        && (!('tradeSpecs' in data) || (data.tradeSpecs is map && data.tradeSpecs.keys().size() <= 16))
+        && (!('appliedSpecLabels' in data) || (
+          data.appliedSpecLabels is list &&
+          data.appliedSpecLabels.size() <= 16 &&
+          (data.appliedSpecLabels.size() == 0 || data.appliedSpecLabels[0] is string)
+        ))
         && (!('partnerRef' in data) || (data.partnerRef is string && data.partnerRef.size() <= 64))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -250,6 +258,30 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidQsRequest(data, requestId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'name', 'whatsappPhone', 'countyCode',
+          'countyName', 'projectType', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'name', 'whatsappPhone', 'countyCode',
+          'countyName', 'projectType', 'savedQuoteId', 'notes',
+          'status', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == requestId
+        && (data.userId == null || isValidId(data.userId))
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.whatsappPhone is string && data.whatsappPhone.size() >= 7 && data.whatsappPhone.size() <= 24
+        && data.countyCode is string && data.countyCode.size() >= 2 && data.countyCode.size() <= 12
+        && data.countyName is string && data.countyName.size() >= 2 && data.countyName.size() <= 60
+        && data.projectType is string && data.projectType.size() >= 2 && data.projectType.size() <= 80
+        && (!('savedQuoteId' in data) || (data.savedQuoteId is string && data.savedQuoteId.size() <= 128))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 600))
+        && data.status in ['new', 'reviewed']
+        && data.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Startup connectivity test probe
@@ -338,10 +370,18 @@ service cloud.firestore {
       }
     }
 
-    // Saved Space Builder projects & legacy quote requests (strictly owner-scoped)
+    // Saved Space Builder projects & legacy quote requests (strictly owner-scoped via ownerUid / userId)
     match /quotes/{quoteId} {
-      allow get: if isValidId(quoteId) && isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isBootstrappedAdmin());
+      allow get: if isValidId(quoteId) && isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.userId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
 
       allow create: if isVerified()
         && isValidId(quoteId)
@@ -358,6 +398,7 @@ service cloud.firestore {
         )
         && incoming().id == quoteId
         && incoming().ownerUid == request.auth.uid
+        && (!('userId' in incoming()) || incoming().userId == request.auth.uid)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -366,17 +407,19 @@ service cloud.firestore {
         && isValidAnyQuote(incoming())
         && incoming().id == existing().id
         && incoming().ownerUid == existing().ownerUid
+        && (!('userId' in existing()) || incoming().userId == existing().userId)
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
           (
             isValidSavedProject(incoming()) &&
-            (isAdmin() || existing().ownerUid == request.auth.uid) &&
+            (isAdmin() || existing().ownerUid == request.auth.uid || existing().userId == request.auth.uid) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'mode', 'countyCode', 'countyName', 'soilCode', 'roofType',
               'finishTier', 'houseType', 'bedrooms', 'bathrooms', 'livingSize',
               'includeMep', 'singleTradeQty', 'areaLabel', 'substructureKsh',
-              'superstructureKsh', 'mepKsh', 'grandTotalKsh', 'partnerRef', 'updatedAt'
+              'superstructureKsh', 'mepKsh', 'grandTotalKsh', 'tradeSpecs',
+              'appliedSpecLabels', 'partnerRef', 'updatedAt'
             ])
           ) ||
           (
@@ -395,7 +438,11 @@ service cloud.firestore {
 
       allow delete: if isVerified()
         && isValidId(quoteId)
-        && (existing().ownerUid == request.auth.uid || isAdmin());
+        && (
+          existing().ownerUid == request.auth.uid ||
+          existing().userId == request.auth.uid ||
+          isAdmin()
+        );
     }
 
     // Verified M-Pesa & Card purchase receipts (immutable, owner-scoped)
@@ -451,6 +498,29 @@ service cloud.firestore {
         && isAdmin();
 
       allow delete: if false;
+    }
+
+    // Registered QS / Stamped BOQ Review lead requests (validated guest creates + signed-in owner reads)
+    match /qs_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        isBootstrappedAdmin()
+      );
+
+      allow create: if isValidId(requestId)
+        && isValidQsRequest(incoming(), requestId)
+        && (
+          (request.auth == null && incoming().userId == null) ||
+          (isSignedIn() && incoming().userId == request.auth.uid)
+        )
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
     }
   }
 }
