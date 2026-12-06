@@ -42,7 +42,7 @@ const GITHUB_PROD_FIREBASE_CONFIG = {
   projectId: 'woven-benefit-307208',
   appId: '1:576690618517:web:76e356797b626429ee1b9c',
   apiKey: 'AIzaSyDYzcK9Q8CZFCj7xlMYVdV1uS4KrGy8lK0',
-  authDomain: 'woven-benefit-307208.firebaseapp.com',
+  authDomain: 'buildsmart-kenya.pages.dev',
   firestoreDatabaseId: 'ai-studio-buildsmartkenya-da0f2eed-69f0-4f70-9cfe-a050b7a3c898',
   storageBucket: 'woven-benefit-307208.firebasestorage.app',
   messagingSenderId: '576690618517',

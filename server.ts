@@ -4,6 +4,10 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  buildBuilderAssistantSystemPrompt,
+  sanitizeChatPayload,
+} from './functions/api/_chatPrompt';
 
 dotenv.config();
 
@@ -64,9 +68,11 @@ interface PendingPaystackSession {
 const pendingPaystackSessions = new Map<string, PendingPaystackSession>();
 const verifiedPaystackReceipts = new Map<string, PendingPaystackSession>();
 const aiScanRateLimits = new Map<string, { count: number; resetAt: number }>();
+const aiChatRateLimits = new Map<string, { count: number; resetAt: number }>();
 
 const MAX_FLOORPLAN_BYTES = 5 * 1024 * 1024;
 const MAX_AI_SCANS_PER_HOUR = 10;
+const MAX_AI_CHAT_PER_HOUR = 40;
 
 function normalizeKenyanPhone(raw: string): string | null {
   const digits = raw.replace(/\D/g, '');
@@ -508,6 +514,71 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
       const message =
         error instanceof Error ? error.message : 'Failed to analyze fundi/hardware quote.';
       return res.status(500).json({ error: message });
+    }
+  });
+
+  // 1c. Server-side Context-Aware Builder Assistant Chat
+  app.post('/api/chat', async (req, res) => {
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY is not configured in environment secrets.',
+        });
+      }
+
+      const clientIp =
+        String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'local')
+          .split(',')[0]
+          .trim() || 'local';
+      const now = Date.now();
+      const rl = aiChatRateLimits.get(clientIp);
+      if (rl && rl.resetAt > now && rl.count >= MAX_AI_CHAT_PER_HOUR) {
+        return res.status(429).json({
+          error: 'Hourly chat limit reached (40 messages/hr). Please wait a bit before sending more.',
+        });
+      }
+      if (!rl || rl.resetAt <= now) {
+        aiChatRateLimits.set(clientIp, { count: 1, resetAt: now + 3600_000 });
+      } else {
+        rl.count += 1;
+      }
+
+      const validated = sanitizeChatPayload(req.body);
+      if (validated.ok === false) {
+        return res.status(400).json({ error: validated.error });
+      }
+
+      const { messages, context } = validated.data;
+      const systemInstruction = buildBuilderAssistantSystemPrompt(context);
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: messages.map((msg) => ({
+          role: msg.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: msg.text }],
+        })),
+        config: {
+          systemInstruction,
+        },
+      });
+
+      const reply = (response.text ?? '').trim();
+      if (!reply) {
+        return res.status(502).json({
+          error: 'The assistant returned an empty response. Please rephrase your question.',
+        });
+      }
+
+      return res.json({ reply });
+    } catch (error) {
+      const status =
+        typeof (error as { status?: unknown })?.status === 'number'
+          ? (error as { status: number }).status
+          : 500;
+      const safeStatus = status >= 400 && status < 600 ? status : 500;
+      const message =
+        error instanceof Error ? error.message : 'Unable to reach builder assistant.';
+      return res.status(safeStatus).json({ error: message });
     }
   });
 

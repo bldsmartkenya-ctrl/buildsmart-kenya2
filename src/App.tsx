@@ -22,8 +22,10 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { BuilderChatbot } from './components/BuilderChatbot';
 import { FloorPlanUploader, type FloorPlanExtraction } from './components/FloorPlanUploader';
 import { FundiQuoteChecker } from './components/FundiQuoteChecker';
+import type { BuilderChatContext } from '../functions/api/_chatPrompt';
 import { MpesaCheckoutModal, type VerifiedPurchaseResult } from './components/MpesaCheckoutModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -295,6 +297,50 @@ export default function App() {
     if (!rawAuditResponse) return null;
     return compareFundiQuoteToBenchmarks(rawAuditResponse, estimate.county);
   }, [rawAuditResponse, estimate.county]);
+
+  const builderChatContext = useMemo<BuilderChatContext>(() => {
+    const customActive =
+      !estimate.isSpaceBuilder &&
+      hasCustomTradeRates(
+        quoteInput.mode,
+        estimate.county.multiplier,
+        quoteInput.tradeSpecs?.[quoteInput.mode],
+        liveRates
+      );
+    const hasSheetRates = Boolean(liveRates && Object.keys(liveRates).length > 0);
+    const rateSource: BuilderChatContext['rateSource'] = customActive
+      ? 'custom-edited'
+      : hasSheetRates
+      ? 'sheet-synced'
+      : 'calibrated-default';
+
+    return {
+      activeView: view,
+      countyName: estimate.county.name,
+      countyCode: estimate.county.code,
+      countyMultiplier: estimate.county.multiplier,
+      countyNote: estimate.county.note,
+      mode: quoteInput.mode,
+      tradeName: estimate.tradeName,
+      areaLabel: estimate.areaLabel,
+      houseType: quoteInput.houseType,
+      bedrooms: quoteInput.bedrooms,
+      bathrooms: quoteInput.bathrooms,
+      livingSize: quoteInput.livingSize,
+      finishTier: quoteInput.finishTier,
+      roofType: quoteInput.roofType,
+      soilCode: quoteInput.soilCode,
+      includeMep: quoteInput.includeMep,
+      materialsKsh: estimate.materialsKsh,
+      labourKsh: estimate.labourKsh,
+      substructureKsh: estimate.substructureKsh,
+      superstructureKsh: estimate.superstructureKsh,
+      mepKsh: estimate.mepKsh,
+      grandTotalKsh: estimate.grandTotalKsh,
+      appliedSpecLabels: estimate.appliedSpecLabels,
+      rateSource,
+    };
+  }, [view, quoteInput, estimate, liveRates]);
 
   const allReceipts = useMemo(() => {
     const merged = new Map<string, PurchaseReceiptDoc>();
@@ -3670,6 +3716,7 @@ export default function App() {
         </div>
       )}
 
+      <BuilderChatbot context={builderChatContext} isOnline={isOnline} />
       <OfflineIndicator />
     </div>
   );
