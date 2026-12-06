@@ -526,7 +526,7 @@ export async function saveWorkspaceProject(
 
   if (payload.tradeSpecs && Object.keys(payload.tradeSpecs).length > 0) {
     const sanitizedSpecs: Record<string, string | boolean | number> = {};
-    for (const [k, v] of Object.entries(payload.tradeSpecs).slice(0, 16)) {
+    for (const [k, v] of Object.entries(payload.tradeSpecs).slice(0, 48)) {
       if (typeof v === 'boolean') {
         sanitizedSpecs[k.slice(0, 40)] = v;
       } else if (typeof v === 'string') {
@@ -540,7 +540,7 @@ export async function saveWorkspaceProject(
 
   if (payload.appliedSpecLabels && payload.appliedSpecLabels.length > 0) {
     docData.appliedSpecLabels = payload.appliedSpecLabels
-      .slice(0, 16)
+      .slice(0, 28)
       .map((s) => String(s).slice(0, 120));
   }
 

@@ -2,9 +2,6 @@ import React, { useState } from 'react';
 import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import {
   getActiveTradeSpecLabels,
-  getEffectiveTradeRateValue,
-  hasCustomTradeRates,
-  rateKeyFor,
   resolveTradeSpecs,
   TRADE_SPECS_CATALOG,
   type TradeSpecsMap,
@@ -17,7 +14,6 @@ interface TradeOptionalSpecsProps {
   specs?: TradeSpecsMap;
   onChange: (key: string, value: TradeSpecValue) => void;
   onReset: () => void;
-  onResetRates?: () => void;
   defaultOpen?: boolean;
   compact?: boolean;
 }
@@ -28,7 +24,6 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
   specs,
   onChange,
   onReset,
-  onResetRates,
   defaultOpen = false,
   compact = false,
 }) => {
@@ -37,20 +32,11 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
   if (!schema) return null;
 
   const resolved = resolveTradeSpecs(tradeId, specs);
-  const activeLabels = getActiveTradeSpecLabels(tradeId, specs, countyMultiplier);
-  const customRatesActive = hasCustomTradeRates(tradeId, countyMultiplier, specs);
   const selectFields = schema.fields.filter((f) => f.kind === 'select');
   const toggleFields = schema.fields.filter((f) => f.kind === 'toggle');
-
-  const handleResetRatesOnly = () => {
-    if (onResetRates) {
-      onResetRates();
-      return;
-    }
-    schema.rateItems.forEach((item) => {
-      onChange(rateKeyFor(item.key), 0);
-    });
-  };
+  const customizedSpecsCount = getActiveTradeSpecLabels(tradeId, specs, countyMultiplier).filter(
+    (lbl) => !lbl.startsWith('Custom ')
+  ).length;
 
   return (
     <div className="rounded-xl border border-white/[0.08] bg-[#16181D] overflow-hidden">
@@ -63,14 +49,9 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
         <span className="flex flex-wrap items-center gap-2 min-w-0">
           <SlidersHorizontal className="h-3.5 w-3.5 text-[#F59E0B] shrink-0" />
           <span className="truncate">Optional Specs (Refine Estimate)</span>
-          {activeLabels.length > 0 && (
+          {customizedSpecsCount > 0 && (
             <span className="text-[11px] font-bold text-[#F59E0B] whitespace-nowrap">
-              · {activeLabels.length} customized
-            </span>
-          )}
-          {customRatesActive && (
-            <span className="rounded bg-[#F59E0B]/[0.14] px-1.5 py-0.5 text-[10px] font-bold text-[#F59E0B] whitespace-nowrap">
-              Custom Rate
+              · {customizedSpecsCount} customized
             </span>
           )}
         </span>
@@ -85,10 +66,10 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
         <div className="border-t border-white/[0.08] p-3.5 space-y-4 bg-[#16181D]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] text-[#A1A1AA]">
-              Defaults reflect 2026 Kenya benchmarks. Adjust specs or unit rates below to update
-              materials &amp; labour live.
+              Defaults reflect 2026 Kenya specifications. Customize materials, profiles, or add-ons
+              below.
             </p>
-            {activeLabels.length > 0 && (
+            {customizedSpecsCount > 0 && (
               <button
                 type="button"
                 onClick={onReset}
@@ -152,82 +133,6 @@ export const TradeOptionalSpecs: React.FC<TradeOptionalSpecsProps> = ({
                   </label>
                 );
               })}
-            </div>
-          )}
-
-          {schema.rateItems.length > 0 && (
-            <div className="border-t border-white/[0.08] pt-3.5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#F4F4F5]">
-                    Live Benchmark Rates (KSh) — Edit to Override
-                  </span>
-                  {customRatesActive && (
-                    <span className="rounded bg-[#F59E0B]/[0.14] px-1.5 py-0.5 text-[10px] font-bold text-[#F59E0B]">
-                      Custom Rate
-                    </span>
-                  )}
-                </div>
-                {customRatesActive && (
-                  <button
-                    type="button"
-                    onClick={handleResetRatesOnly}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-[#1F222A] px-2.5 py-1 text-[11px] font-semibold text-[#F59E0B] hover:bg-[#262A33] whitespace-nowrap transition"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset to 2026 Rates
-                  </button>
-                )}
-              </div>
-
-              <div
-                className={`grid gap-2.5 grid-cols-1 ${
-                  schema.rateItems.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
-                }`}
-              >
-                {schema.rateItems.map((item) => {
-                  const eff = getEffectiveTradeRateValue(item, countyMultiplier, specs);
-                  return (
-                    <label
-                      key={item.key}
-                      className={`block rounded-lg border px-2.5 py-2 transition ${
-                        eff.isCustom
-                          ? 'border-[#F59E0B]/45 bg-[#F59E0B]/[0.07]'
-                          : 'border-white/[0.08] bg-[#0B0C0F]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1 mb-1">
-                        <span className="text-[11px] font-semibold text-[#F4F4F5] truncate">
-                          {item.label}
-                        </span>
-                        <span className="text-[10px] font-medium text-[#A1A1AA] shrink-0">
-                          {item.unit}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min={item.isPercentage ? 5 : 1}
-                          max={item.isPercentage ? 85 : 50000000}
-                          value={eff.value}
-                          onChange={(e) => {
-                            const nextVal = Number(e.target.value);
-                            if (Number.isFinite(nextVal) && nextVal > 0) {
-                              onChange(rateKeyFor(item.key), Math.round(nextVal));
-                            }
-                          }}
-                          className="w-full min-w-0 rounded border border-white/[0.12] bg-[#0B0C0F] px-2 py-1 text-xs font-bold text-[#F4F4F5] font-mono-nums tabular-nums focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B] focus:outline-none"
-                        />
-                        {eff.isCustom && (
-                          <span className="text-[10px] font-bold text-[#F59E0B] whitespace-nowrap">
-                            Custom Rate
-                          </span>
-                        )}
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
             </div>
           )}
         </div>

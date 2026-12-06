@@ -1,3 +1,6 @@
+import { getLiveCatalogItemAverage, type LiveRatesMap } from '../lib/appsScriptSync';
+import { FORM_LIVE_RATES } from './liveRatesCatalog';
+
 export type TradeSpecValue = string | boolean | number;
 export type TradeSpecsMap = Record<string, TradeSpecValue>;
 
@@ -693,9 +696,9 @@ export const TRADE_SPECS_CATALOG: Record<string, TradeSpecSchema> = {
       },
     ],
     rateItems: [
-      { key: 'turnkeyRate', label: 'Turnkey Build Rate', unit: 'KSh/m²', defaultBaseKsh: 48000, category: 'material', weightShare: 0.55 },
-      { key: 'cement', label: 'Cement', unit: 'KSh/50kg', defaultBaseKsh: 760, category: 'material', weightShare: 0.25 },
-      { key: 'rebarD12', label: 'Rebar D12', unit: 'KSh/bar', defaultBaseKsh: 1290, category: 'material', weightShare: 0.2 },
+      { key: 'turnkeyRate', label: 'Turnkey Build Rate', unit: 'KSh/m²', defaultBaseKsh: 39500, category: 'material', weightShare: 0.55 },
+      { key: 'cement', label: 'Cement', unit: 'KSh/50kg', defaultBaseKsh: 680, category: 'material', weightShare: 0.25 },
+      { key: 'rebarD12', label: 'Rebar D12', unit: 'KSh/bar', defaultBaseKsh: 1100, category: 'material', weightShare: 0.2 },
       { key: 'labourSharePct', label: 'Labour Share', unit: '%', defaultBaseKsh: 34, category: 'labour', weightShare: 1.0, isPercentage: true },
     ],
   },
@@ -1067,10 +1070,10 @@ export const TRADE_SPECS_CATALOG: Record<string, TradeSpecSchema> = {
       },
     ],
     rateItems: [
-      { key: 'sanitarySet', label: 'Sanitary Set', unit: 'KSh/point', defaultBaseKsh: 5800, category: 'material', weightShare: 0.45 },
-      { key: 'pprPvcPiping', label: 'PPR / PVC Piping', unit: 'KSh/point', defaultBaseKsh: 3560, category: 'material', weightShare: 0.32 },
-      { key: 'tankSolarProvision', label: 'Tank / Solar Provision', unit: 'KSh', defaultBaseKsh: 48000, category: 'material', weightShare: 0.23 },
-      { key: 'plumberLabour', label: 'Plumber Labour', unit: 'KSh/point', defaultBaseKsh: 3640, category: 'labour', weightShare: 1.0 },
+      { key: 'sanitarySet', label: 'Sanitary Set', unit: 'KSh/point', defaultBaseKsh: 5000, category: 'material', weightShare: 0.45 },
+      { key: 'pprPvcPiping', label: 'PPR / PVC Piping', unit: 'KSh/point', defaultBaseKsh: 3000, category: 'material', weightShare: 0.32 },
+      { key: 'tankSolarProvision', label: 'Tank / Solar Provision', unit: 'KSh', defaultBaseKsh: 39500, category: 'material', weightShare: 0.23 },
+      { key: 'plumberLabour', label: 'Plumber Labour', unit: 'KSh/point', defaultBaseKsh: 3000, category: 'labour', weightShare: 1.0 },
     ],
   },
 
@@ -1199,6 +1202,57 @@ export function resolveTradeSpecs(
   return { ...defaults, ...overrides };
 }
 
+export interface TradeUnifiedRateRow {
+  id: string;
+  category: 'material' | 'labour';
+  name: string;
+  unit: string;
+  defaultValue: number;
+  value: number;
+  isCustom: boolean;
+  weightShare: number;
+}
+
+export function getTradeEditableRateRows(
+  tradeId: string,
+  countyMultiplier: number,
+  specs?: TradeSpecsMap,
+  liveRates: LiveRatesMap | null = null
+): TradeUnifiedRateRow[] {
+  const catalogRows = FORM_LIVE_RATES[tradeId] || [];
+  if (catalogRows.length === 0) return [];
+
+  const materialRows = catalogRows.filter((r) => r.category === 'material');
+  const labourRows = catalogRows.filter((r) => r.category === 'labour');
+  const materialWeight = materialRows.length > 0 ? 1 / materialRows.length : 0;
+  const labourWeight = labourRows.length > 0 ? 1 / labourRows.length : 0;
+
+  return catalogRows.map((item) => {
+    const liveAvg = getLiveCatalogItemAverage(tradeId, item.id, item.average, liveRates);
+    const defaultValue = Math.max(1, Math.round(liveAvg * countyMultiplier));
+    const raw = specs?.[rateKeyFor(item.id)];
+    let value = defaultValue;
+    let isCustom = false;
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+      const rounded = Math.max(1, Math.round(raw));
+      if (rounded !== defaultValue) {
+        value = rounded;
+        isCustom = true;
+      }
+    }
+    return {
+      id: item.id,
+      category: item.category,
+      name: item.name,
+      unit: item.unit,
+      defaultValue,
+      value,
+      isCustom,
+      weightShare: item.category === 'material' ? materialWeight : labourWeight,
+    };
+  });
+}
+
 export function getDefaultBenchmarkRateValue(
   item: TradeRateBenchmarkItem,
   countyMultiplier: number
@@ -1228,12 +1282,12 @@ export function getEffectiveTradeRateValue(
 export function hasCustomTradeRates(
   tradeId: string,
   countyMultiplier: number,
-  specs?: TradeSpecsMap
+  specs?: TradeSpecsMap,
+  liveRates: LiveRatesMap | null = null
 ): boolean {
-  const schema = TRADE_SPECS_CATALOG[tradeId];
-  if (!schema || !specs) return false;
-  return schema.rateItems.some(
-    (item) => getEffectiveTradeRateValue(item, countyMultiplier, specs).isCustom
+  if (!specs) return false;
+  return getTradeEditableRateRows(tradeId, countyMultiplier, specs, liveRates).some(
+    (r) => r.isCustom
   );
 }
 
@@ -1251,7 +1305,8 @@ export function stripCustomTradeRates(specs?: TradeSpecsMap): TradeSpecsMap {
 export function getActiveTradeSpecLabels(
   tradeId: string,
   overrides?: TradeSpecsMap,
-  countyMultiplier = 1
+  countyMultiplier = 1,
+  liveRates: LiveRatesMap | null = null
 ): string[] {
   const schema = TRADE_SPECS_CATALOG[tradeId];
   if (!schema) return [];
@@ -1272,13 +1327,10 @@ export function getActiveTradeSpecLabels(
     }
   }
 
-  for (const item of schema.rateItems) {
-    const eff = getEffectiveTradeRateValue(item, countyMultiplier, overrides);
-    if (eff.isCustom) {
+  for (const row of getTradeEditableRateRows(tradeId, countyMultiplier, overrides, liveRates)) {
+    if (row.isCustom) {
       labels.push(
-        item.isPercentage
-          ? `Custom ${item.label}: ${eff.value}%`
-          : `Custom ${item.label}: KSh ${eff.value.toLocaleString('en-KE')} (${item.unit})`
+        `Custom ${row.name}: KSh ${row.value.toLocaleString('en-KE')} (${row.unit})`
       );
     }
   }
@@ -1292,15 +1344,16 @@ export function computeTradeCostWithSpecs(params: {
   baseRate: number;
   countyMultiplier: number;
   specs?: TradeSpecsMap;
+  liveRates?: LiveRatesMap | null;
 }): {
   materialsKsh: number;
   labourKsh: number;
   grandTotalKsh: number;
   appliedSpecLabels: string[];
 } {
-  const { tradeId, qty, baseRate, countyMultiplier, specs } = params;
+  const { tradeId, qty, baseRate, countyMultiplier, specs, liveRates = null } = params;
   const schema = TRADE_SPECS_CATALOG[tradeId];
-  let materialShare = schema?.materialShare ?? 0.68;
+  const materialShare = schema?.materialShare ?? 0.68;
 
   const baseTotal = qty * baseRate * countyMultiplier;
   let materialMult = 1;
@@ -1333,27 +1386,22 @@ export function computeTradeCostWithSpecs(params: {
         }
       }
     }
+  }
 
-    let matRateDelta = 0;
-    let labRateDelta = 0;
-    for (const item of schema.rateItems) {
-      const eff = getEffectiveTradeRateValue(item, countyMultiplier, specs);
-      if (eff.isCustom) {
-        if (item.isPercentage) {
-          materialShare = Math.max(0.15, Math.min(0.9, 1 - eff.value / 100));
-        } else {
-          const ratioDelta = eff.value / eff.defaultValue - 1;
-          if (item.category === 'material') {
-            matRateDelta += item.weightShare * ratioDelta;
-          } else {
-            labRateDelta += item.weightShare * ratioDelta;
-          }
-        }
+  let matRateDelta = 0;
+  let labRateDelta = 0;
+  for (const row of getTradeEditableRateRows(tradeId, countyMultiplier, specs, liveRates)) {
+    if (row.isCustom) {
+      const ratioDelta = row.value / row.defaultValue - 1;
+      if (row.category === 'material') {
+        matRateDelta += row.weightShare * ratioDelta;
+      } else {
+        labRateDelta += row.weightShare * ratioDelta;
       }
     }
-    materialMult *= Math.max(0.2, 1 + matRateDelta);
-    labourMult *= Math.max(0.2, 1 + labRateDelta);
   }
+  materialMult *= Math.max(0.2, 1 + matRateDelta);
+  labourMult *= Math.max(0.2, 1 + labRateDelta);
 
   const baseMaterials = baseTotal * materialShare;
   const baseLabour = baseTotal * (1 - materialShare);
@@ -1366,6 +1414,6 @@ export function computeTradeCostWithSpecs(params: {
     materialsKsh,
     labourKsh,
     grandTotalKsh,
-    appliedSpecLabels: getActiveTradeSpecLabels(tradeId, specs, countyMultiplier),
+    appliedSpecLabels: getActiveTradeSpecLabels(tradeId, specs, countyMultiplier, liveRates),
   };
 }

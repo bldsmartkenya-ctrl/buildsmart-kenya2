@@ -1,5 +1,10 @@
 import { KENYA_47_COUNTIES } from '../config/kenyaCounties.js';
 import {
+  getLiveFinishTierRate,
+  getLiveTradeBaseRate,
+  type LiveRatesMap,
+} from '../lib/appsScriptSync';
+import {
   computeTradeCostWithSpecs,
   type TradeSpecsMap,
 } from './tradeSpecs';
@@ -78,32 +83,32 @@ export const ROOF_MAP: Record<RoofTypeId, { label: string; mult: number }> = {
 };
 
 export const FINISH_TIER_MAP: Record<FinishTierId, { label: string; ratePerSqm: number }> = {
-  economy: { label: 'Economy (KSh 36,000/m²)', ratePerSqm: 36000 },
-  standard: { label: 'Standard (KSh 48,000/m²)', ratePerSqm: 48000 },
-  premium: { label: 'Premium (KSh 68,000/m²)', ratePerSqm: 68000 },
+  economy: { label: 'Economy (KSh 29,500/m²)', ratePerSqm: 29500 },
+  standard: { label: 'Standard (KSh 39,500/m²)', ratePerSqm: 39500 },
+  premium: { label: 'Premium (KSh 56,000/m²)', ratePerSqm: 56000 },
 };
 
 export const TRADES: TradeItem[] = [
-  { id: 'form01', group: 'structural', name: '01. Roofing (Mabati & Timber)', unit: 'm²', baseRate: 2800, defaultQty: 140 },
-  { id: 'form02', group: 'structural', name: '02. Foundation & Walling', unit: 'm²', baseRate: 9500, defaultQty: 120 },
-  { id: 'form03', group: 'structural', name: '03. Cabro Paving & Driveways', unit: 'm²', baseRate: 1850, defaultQty: 80 },
-  { id: 'form04', group: 'structural', name: '04. Septic Tank & Biodigester', unit: 'unit', baseRate: 85000, defaultQty: 1 },
-  { id: 'form05', group: 'structural', name: '05. House Painting', unit: 'm²', baseRate: 480, defaultQty: 320 },
-  { id: 'form06', group: 'structural', name: '06. Windows & Doors', unit: 'opening', baseRate: 14500, defaultQty: 14 },
-  { id: 'form07', group: 'structural', name: '07. Full House Construction', unit: 'm²', baseRate: 48000, defaultQty: 124 },
-  { id: 'form08', group: 'interior', name: '08. Tiling & Flooring', unit: 'm²', baseRate: 1850, defaultQty: 110 },
-  { id: 'form09', group: 'interior', name: '09. Gypsum & Ceiling', unit: 'm²', baseRate: 2200, defaultQty: 110 },
-  { id: 'form10', group: 'interior', name: '10. Kitchen & Cabinetry', unit: 'linear m', baseRate: 21500, defaultQty: 6 },
-  { id: 'form11', group: 'interior', name: '11. Plumbing & Sanitary Ware', unit: 'point', baseRate: 13000, defaultQty: 10 },
-  { id: 'form12', group: 'interior', name: '12. Electrical & Lighting', unit: 'point', baseRate: 2590, defaultQty: 36 },
+  { id: 'form01', group: 'structural', name: '01. Roofing (Mabati & Timber)', unit: 'm²', baseRate: 2300, defaultQty: 140 },
+  { id: 'form02', group: 'structural', name: '02. Foundation & Walling', unit: 'm²', baseRate: 7800, defaultQty: 120 },
+  { id: 'form03', group: 'structural', name: '03. Cabro Paving & Driveways', unit: 'm²', baseRate: 1550, defaultQty: 80 },
+  { id: 'form04', group: 'structural', name: '04. Septic Tank & Biodigester', unit: 'unit', baseRate: 72000, defaultQty: 1 },
+  { id: 'form05', group: 'structural', name: '05. House Painting', unit: 'm²', baseRate: 390, defaultQty: 320 },
+  { id: 'form06', group: 'structural', name: '06. Windows & Doors', unit: 'opening', baseRate: 11800, defaultQty: 14 },
+  { id: 'form07', group: 'structural', name: '07. Full House Construction', unit: 'm²', baseRate: 39500, defaultQty: 124 },
+  { id: 'form08', group: 'interior', name: '08. Tiling & Flooring', unit: 'm²', baseRate: 1550, defaultQty: 110 },
+  { id: 'form09', group: 'interior', name: '09. Gypsum & Ceiling', unit: 'm²', baseRate: 1800, defaultQty: 110 },
+  { id: 'form10', group: 'interior', name: '10. Kitchen & Cabinetry', unit: 'linear m', baseRate: 17500, defaultQty: 6 },
+  { id: 'form11', group: 'interior', name: '11. Plumbing & Sanitary Ware', unit: 'point', baseRate: 10500, defaultQty: 10 },
+  { id: 'form12', group: 'interior', name: '12. Electrical & Lighting', unit: 'point', baseRate: 2100, defaultQty: 36 },
 ];
 
 export const BENCHMARKS: BenchmarkMaterial[] = [
-  { name: 'Cement (32.5R/42.5N)', base: 760, unit: '/50kg' },
-  { name: 'Rebar D12 (12m)', base: 1290, unit: '/bar' },
-  { name: 'Clean River Sand', base: 2050, unit: '/tonne' },
-  { name: 'Ballast 3/4"', base: 1800, unit: '/tonne' },
-  { name: 'Mabati G28 Box', base: 580, unit: '/m' },
+  { name: 'Cement (32.5R/42.5N)', base: 680, unit: '/50kg' },
+  { name: 'Rebar D12 (12m)', base: 1100, unit: '/bar' },
+  { name: 'Clean River Sand', base: 1750, unit: '/tonne' },
+  { name: 'Ballast 3/4"', base: 1550, unit: '/tonne' },
+  { name: 'Mabati G28 Box', base: 490, unit: '/m' },
 ];
 
 export const GUIDES: BuilderGuide[] = [
@@ -192,7 +197,7 @@ export const EXPLAINERS: Record<ExplainerKey, { title: string; chipLabel: string
   septic: {
     title: 'Biodigester vs. Septic Tank',
     chipLabel: 'Biodigester vs Septic',
-    body: 'A 1m³ biodigester (KSh 85,000) fits tight quarter-acre or 50×100 plots with minimal emptying, while a stone-lined septic and soak pit suits larger compounds and adds masonry labour.',
+    body: 'A 1m³ biodigester (from ~KSh 72,000) fits tight quarter-acre or 50×100 plots with minimal emptying, while a stone-lined septic and soak pit suits larger compounds and adds masonry labour.',
   },
   brc: {
     title: 'BRC Mesh A142 vs. A98',
@@ -328,7 +333,10 @@ export interface EstimateOutput {
   grandTotalKsh: number;
 }
 
-export function calculateEstimate(input: EstimateInput): EstimateOutput {
+export function calculateEstimate(
+  input: EstimateInput,
+  liveRates: LiveRatesMap | null = null
+): EstimateOutput {
   const county = COUNTIES.find((c) => c.code === input.countyCode) || COUNTIES[0];
   const isSpaceBuilder = input.mode === 'space-builder';
 
@@ -347,7 +355,11 @@ export function calculateEstimate(input: EstimateInput): EstimateOutput {
         ? Math.max(25, Math.min(1200, Math.round(input.overrideSqm)))
         : computedSqm;
 
-    const tierRate = FINISH_TIER_MAP[input.finishTier].ratePerSqm;
+    const tierRate = getLiveFinishTierRate(
+      input.finishTier,
+      FINISH_TIER_MAP[input.finishTier].ratePerSqm,
+      liveRates
+    );
     const roofMult = ROOF_MAP[input.roofType].mult;
     const soilMult = SOIL_MAP[input.soilCode].mult;
 
@@ -378,12 +390,14 @@ export function calculateEstimate(input: EstimateInput): EstimateOutput {
 
   const trade = TRADES.find((t) => t.id === input.mode) || TRADES[0];
   const qty = Math.max(1, Number(input.singleTradeQty) || 1);
+  const effectiveBaseRate = getLiveTradeBaseRate(trade.id, trade.baseRate, liveRates);
   const tradeResult = computeTradeCostWithSpecs({
     tradeId: trade.id,
     qty,
-    baseRate: trade.baseRate,
+    baseRate: effectiveBaseRate,
     countyMultiplier: county.multiplier,
     specs: input.tradeSpecs?.[trade.id],
+    liveRates,
   });
 
   return {

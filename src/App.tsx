@@ -31,6 +31,7 @@ import { QsReviewModal } from './components/QsReviewModal';
 import { RecoverPurchaseCard, type RecoveredPurchaseRecord } from './components/RecoverPurchaseCard';
 import { ToolkitsView } from './components/ToolkitsView';
 import { TradeOptionalSpecs } from './components/TradeOptionalSpecs';
+import { TradeSixWsGuide } from './components/TradeSixWsGuide';
 import { PrivacyTermsPage } from './pages/PrivacyTermsPage';
 import {
   getSelectedCountyCode,
@@ -46,7 +47,6 @@ import {
   getSmartValueEngineeringSwaps,
   type SmartSwapSuggestion,
 } from './data/buildUpgrades';
-import { FORM_LIVE_RATES } from './data/liveRatesCatalog';
 import {
   compareFundiQuoteToBenchmarks,
   type FundiQuoteApiResponse,
@@ -76,6 +76,9 @@ import {
 import {
   computeTradeCostWithSpecs,
   getDefaultTradeSpecs,
+  getTradeEditableRateRows,
+  hasCustomTradeRates,
+  rateKeyFor,
   stripCustomTradeRates,
   type TradeSpecValue,
 } from './data/tradeSpecs';
@@ -102,7 +105,12 @@ import {
   type UserProfileDoc,
 } from './lib/firebase';
 import { BRAND_CONFIG } from './config/brand';
-import { postAppsScriptLead } from './lib/appsScriptSync';
+import {
+  getLiveFinishTierRate,
+  getLiveTradeBaseRate,
+  postAppsScriptLead,
+  useLiveSheetRates,
+} from './lib/appsScriptSync';
 import {
   exportEstimateToGoogleSheet,
   exportFundiAuditToGoogleSheet,
@@ -209,8 +217,8 @@ export default function App() {
   const [siteDetailsConfirmed, setSiteDetailsConfirmed] = useState(false);
   const [showCashflowPlan, setShowCashflowPlan] = useState(false);
   const [preSwapInput, setPreSwapInput] = useState<EstimateInput | null>(null);
-  const [activeTradeRateId, setActiveTradeRateId] = useState<string>('form01');
-  const [tradesPageQtyByTrade, setTradesPageQtyByTrade] = useState<Record<string, number>>({});
+  const [showStudioRates, setShowStudioRates] = useState(false);
+  const [rateInputDrafts, setRateInputDrafts] = useState<Record<string, string>>({});
   const [partnerSegment, setPartnerSegment] = useState<'land' | 'sacco' | 'chama' | 'studio'>(
     'land'
   );
@@ -245,7 +253,6 @@ export default function App() {
 
   // Emails & inputs
   const [checkoutEmail, setCheckoutEmail] = useState('');
-  const [fundiEmail, setFundiEmail] = useState('');
 
   // Modals for AI Floor Plan, QS Review, & M-Pesa/Card Checkout
   const [aiUploaderOpen, setAiUploaderOpen] = useState(false);
@@ -273,8 +280,9 @@ export default function App() {
   const [lastGoogleSheet, setLastGoogleSheet] = useState<GoogleSheetExportResult | null>(null);
 
   const bundleActive = Boolean(userProfile?.bundleActive || localBundleActive);
+  const { liveRates } = useLiveSheetRates();
 
-  const estimate = useMemo(() => calculateEstimate(quoteInput), [quoteInput]);
+  const estimate = useMemo(() => calculateEstimate(quoteInput, liveRates), [quoteInput, liveRates]);
   const phaseCashflow = useMemo(
     () => calculate4PhaseCashflow(quoteInput, estimate),
     [quoteInput, estimate]
@@ -339,7 +347,6 @@ export default function App() {
 
       if (user.email) {
         setCheckoutEmail((prev) => prev || user.email || '');
-        setFundiEmail((prev) => prev || user.email || '');
       }
 
       try {
@@ -409,6 +416,8 @@ export default function App() {
 
   const selectTradeMode = (mode: string, customQty?: number) => {
     const trade = TRADES.find((t) => t.id === mode);
+    setShowStudioRates(false);
+    setRateInputDrafts({});
     setQuoteInput((prev) => ({
       ...prev,
       mode,
@@ -453,6 +462,7 @@ export default function App() {
   };
 
   const handleTradeRateReset = (tradeId: string) => {
+    setRateInputDrafts({});
     setQuoteInput((prev) => ({
       ...prev,
       tradeSpecs: {
@@ -984,17 +994,17 @@ export default function App() {
   const hasTrackerAccess = bundleActive || unlockedLocalProducts.has('home-builder-tracker');
 
   return (
-    <div className="relative isolate z-0 min-h-screen bg-[#0E0F12] text-[#F4F4F5] pb-20 md:pb-0">
-      {/* Subtle Blended Twilight Crane + Warm Obsidian Architectural Layers */}
+    <div className="relative isolate z-0 min-h-screen text-[#F4F4F5] pb-20 md:pb-0">
+      {/* Twilight Crane Background + Warm Obsidian Architectural Layers */}
       <img
         src="/assets/aistudio/buildsmart-new-01-low-angle-crane_8185fcd1.jpg"
         alt=""
         aria-hidden="true"
-        className="fixed inset-0 -z-30 h-full w-full object-cover object-center opacity-20 grayscale contrast-110 pointer-events-none select-none"
+        className="fixed inset-0 -z-30 h-full w-full object-cover object-center opacity-55 pointer-events-none select-none"
       />
       <div
         aria-hidden="true"
-        className="fixed inset-0 -z-20 bg-gradient-to-b from-[#0E0F12]/80 via-[#0E0F12]/90 to-[#0E0F12]/96 pointer-events-none"
+        className="fixed inset-0 -z-20 bg-gradient-to-b from-[#0E0F12]/45 via-[#0E0F12]/68 to-[#0E0F12]/88 pointer-events-none"
       />
       <div
         aria-hidden="true"
@@ -1024,17 +1034,6 @@ export default function App() {
           <nav className="hidden items-center gap-6 md:flex">
             <button
               type="button"
-              onClick={() => navigate('quote')}
-              className={`whitespace-nowrap shrink-0 text-sm font-semibold transition ${
-                view === 'quote'
-                  ? 'text-[#F59E0B] underline underline-offset-4'
-                  : 'text-[#F59E0B] hover:text-[#D97706]'
-              }`}
-            >
-              Quote Studio
-            </button>
-            <button
-              type="button"
               onClick={() => navigate('trades')}
               className={`whitespace-nowrap shrink-0 text-sm font-medium transition ${
                 view === 'trades'
@@ -1054,6 +1053,17 @@ export default function App() {
               }`}
             >
               Toolkits
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('partners')}
+              className={`whitespace-nowrap shrink-0 text-sm font-medium transition ${
+                view === 'partners'
+                  ? 'text-[#F4F4F5] font-semibold underline underline-offset-4'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+              }`}
+            >
+              Partners
             </button>
             <button
               type="button"
@@ -1088,17 +1098,10 @@ export default function App() {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => navigate('quote')}
-                className="rounded-lg bg-[#F59E0B]/[0.14] border border-white/[0.08] px-3 py-2 text-left text-sm font-semibold text-[#F59E0B]"
-              >
-                Quote Studio
-              </button>
-              <button
-                type="button"
                 onClick={() => navigate('trades')}
                 className="rounded-lg bg-[#16181D] border border-white/[0.08] px-3 py-2 text-left text-sm font-medium text-[#F4F4F5]"
               >
-                All 12 Trades
+                Trades
               </button>
               <button
                 type="button"
@@ -1109,13 +1112,6 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('guides')}
-                className="rounded-lg bg-[#16181D] border border-white/[0.08] px-3 py-2 text-left text-sm font-medium text-[#F4F4F5]"
-              >
-                Builder Guides
-              </button>
-              <button
-                type="button"
                 onClick={() => navigate('partners')}
                 className="rounded-lg bg-[#16181D] border border-white/[0.08] px-3 py-2 text-left text-sm font-medium text-[#F4F4F5]"
               >
@@ -1123,8 +1119,15 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => navigate('guides')}
+                className="rounded-lg bg-[#16181D] border border-white/[0.08] px-3 py-2 text-left text-sm font-medium text-[#F4F4F5]"
+              >
+                Builder Guides
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate('workspace')}
-                className="rounded-lg bg-[#1F222A] border border-white/[0.12] px-3 py-2 text-left text-sm font-semibold text-[#F4F4F5]"
+                className="col-span-2 rounded-lg bg-[#1F222A] border border-white/[0.12] px-3 py-2 text-left text-sm font-semibold text-[#F4F4F5]"
               >
                 Workspace{currentUser ? ' (Signed In)' : ''}
               </button>
@@ -1168,28 +1171,6 @@ export default function App() {
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      setStudioTab('estimate');
-                      navigate('quote');
-                    }}
-                    className="rounded-xl bg-[#F59E0B] px-5 py-3 text-sm font-bold text-[#0E0F12] shadow-sm transition hover:bg-[#D97706]"
-                  >
-                    Open Quote Studio (Free Trial) →
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStudioTab('estimate');
-                      navigate('quote');
-                      setAiUploaderOpen(true);
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/[0.12] bg-[#1F222A] px-4 py-3 text-sm font-bold text-[#F4F4F5] transition hover:bg-[#272B35]"
-                  >
-                    <Sparkles className="h-4 w-4 text-[#F59E0B]" />
-                    Upload Floor Plan (PDF or WhatsApp Photo)
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setModal({ type: 'sample-pdf' })}
                     className="rounded-xl border border-white/[0.12] bg-[#1F222A] px-4 py-3 text-sm font-semibold text-[#F4F4F5] transition hover:bg-[#272B35]"
                   >
@@ -1204,7 +1185,7 @@ export default function App() {
                 )}
               </div>
 
-              <div className="lg:col-span-5 space-y-3">
+              <div className="lg:col-span-5">
                 <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0F] p-4 text-[#F4F4F5]">
                   <div className="flex items-center justify-between text-xs text-[#A1A1AA] mb-2.5">
                     <span className="font-semibold text-[#F59E0B]">60-Sec Walkthrough</span>
@@ -1243,26 +1224,6 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-
-                {/* Primary Hero Entry Card: Fundi Quote Checker */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudioTab('check-quote');
-                    navigate('quote');
-                  }}
-                  className="w-full rounded-xl border border-white/[0.08] bg-[#16181D] p-3.5 text-left transition hover:bg-[#1C1F26] hover:border-white/[0.16] flex items-center justify-between gap-3"
-                >
-                  <div>
-                    <div className="inline-block rounded-md bg-[#10B981]/[0.12] px-2 py-0.5 text-[11px] font-bold text-[#10B981] mb-1">
-                      New · Free AI Quote Audit
-                    </div>
-                    <div className="text-sm font-bold text-[#F4F4F5]">
-                      Check a Fundi / Hardware Quote for Overcharges →
-                    </div>
-                  </div>
-                  <ShieldCheck className="h-5 w-5 text-[#10B981] shrink-0" />
-                </button>
               </div>
             </div>
           </section>
@@ -1535,9 +1496,21 @@ export default function App() {
               sheetExporting={sheetExporting}
             />
           ) : (
-            <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-              {/* Left Controls */}
-              <div className="lg:col-span-7 rounded-2xl border border-white/[0.08] bg-[#16181D] p-6 shadow-xl space-y-5">
+            <div className="space-y-6">
+              {/* Compact 1-Line 6Ws Trade Guide Bar (Collapsed by Default) */}
+              {!estimate.isSpaceBuilder && (
+                <TradeSixWsGuide
+                  key={quoteInput.mode}
+                  tradeId={quoteInput.mode}
+                  countyName={estimate.county.name}
+                  countyMultiplier={estimate.county.multiplier}
+                  liveRates={liveRates}
+                  defaultOpen={false}
+                />
+              )}
+
+              {/* Full-Width Input Controls */}
+              <div className="rounded-2xl border border-white/[0.08] bg-[#16181D] p-6 shadow-xl space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <select
@@ -1562,14 +1535,6 @@ export default function App() {
                         ))}
                       </optgroup>
                     </select>
-                    <button
-                      type="button"
-                      onClick={() => setAiUploaderOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-[#1F222A] px-3.5 py-2 text-xs font-semibold text-[#F4F4F5] transition hover:bg-[#272B35]"
-                    >
-                      <Sparkles className="h-3.5 w-3.5 text-[#F59E0B]" />
-                      AI Floor Plan Scan
-                    </button>
                   </div>
 
                   {estimate.isSpaceBuilder && (
@@ -2019,11 +1984,25 @@ export default function App() {
                           }
                           className="w-full rounded-xl border border-white/[0.12] bg-[#0B0C0F] px-3 py-2 text-sm text-[#F4F4F5] focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B] focus:outline-none"
                         >
-                          {Object.entries(FINISH_TIER_MAP).map(([id, info]) => (
-                            <option key={id} value={id}>
-                              {info.label}
-                            </option>
-                          ))}
+                          {Object.entries(FINISH_TIER_MAP).map(([id, info]) => {
+                            const tierKey = id as FinishTierId;
+                            const effectiveRate = getLiveFinishTierRate(
+                              tierKey,
+                              info.ratePerSqm,
+                              liveRates
+                            );
+                            const tierTitle =
+                              tierKey === 'economy'
+                                ? 'Economy'
+                                : tierKey === 'standard'
+                                ? 'Standard'
+                                : 'Premium';
+                            return (
+                              <option key={id} value={id}>
+                                {tierTitle} (KSh {effectiveRate.toLocaleString('en-KE')}/m²)
+                              </option>
+                            );
+                          })}
                         </select>
                       </div>
                     </div>
@@ -2053,17 +2032,10 @@ export default function App() {
                       <h3 className="text-sm font-bold text-[#F4F4F5]">{estimate.tradeName}</h3>
                       <button
                         type="button"
-                        onClick={() => {
-                          setActiveTradeRateId(quoteInput.mode);
-                          setTradesPageQtyByTrade((prev) => ({
-                            ...prev,
-                            [quoteInput.mode]: quoteInput.singleTradeQty,
-                          }));
-                          navigate('trades');
-                        }}
-                        className="text-xs font-semibold text-[#F59E0B] underline"
+                        onClick={() => navigate('trades')}
+                        className="text-xs font-semibold text-[#F59E0B] underline hover:text-[#D97706]"
                       >
-                        Compare Live Rates &amp; All 12 Trades →
+                        ← All 12 Trades
                       </button>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -2111,8 +2083,204 @@ export default function App() {
                       specs={quoteInput.tradeSpecs?.[quoteInput.mode]}
                       onChange={(key, value) => handleTradeSpecChange(quoteInput.mode, key, value)}
                       onReset={() => handleTradeSpecReset(quoteInput.mode)}
-                      onResetRates={() => handleTradeRateReset(quoteInput.mode)}
                     />
+
+                    {/* Unified Editable Material & Fundi Labour Rates Accordion */}
+                    {(() => {
+                      const activeTradeSpecs = quoteInput.tradeSpecs?.[quoteInput.mode];
+                      const rateRows = getTradeEditableRateRows(
+                        quoteInput.mode,
+                        estimate.county.multiplier,
+                        activeTradeSpecs,
+                        liveRates
+                      );
+                      if (rateRows.length === 0) return null;
+
+                      const customRateCount = rateRows.filter((r) => r.isCustom).length;
+                      const customRatesActive = hasCustomTradeRates(
+                        quoteInput.mode,
+                        estimate.county.multiplier,
+                        activeTradeSpecs,
+                        liveRates
+                      );
+                      const materialRows = rateRows.filter((r) => r.category === 'material');
+                      const labourRows = rateRows.filter((r) => r.category === 'labour');
+
+                      const renderRateInput = (row: (typeof rateRows)[number]) => {
+                        const draftKey = `${quoteInput.mode}:${row.id}`;
+                        const displayVal =
+                          draftKey in rateInputDrafts
+                            ? rateInputDrafts[draftKey]
+                            : String(row.value);
+                        return (
+                          <input
+                            type="number"
+                            min={1}
+                            max={50000000}
+                            aria-label={`${row.name} (${row.unit}) in KSh`}
+                            value={displayVal}
+                            onChange={(e) => {
+                              const rawStr = e.target.value;
+                              setRateInputDrafts((prev) => ({ ...prev, [draftKey]: rawStr }));
+                              const parsed = Number(rawStr);
+                              if (Number.isFinite(parsed) && parsed >= 1) {
+                                handleTradeSpecChange(
+                                  quoteInput.mode,
+                                  rateKeyFor(row.id),
+                                  Math.round(parsed)
+                                );
+                              }
+                            }}
+                            onBlur={() => {
+                              setRateInputDrafts((prev) => {
+                                if (!(draftKey in prev)) return prev;
+                                const next = { ...prev };
+                                delete next[draftKey];
+                                return next;
+                              });
+                            }}
+                            className={`w-24 rounded-lg border px-2 py-1 text-right text-xs font-bold text-[#F4F4F5] font-mono-nums tabular-nums focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B] focus:outline-none ${
+                              row.isCustom
+                                ? 'border-[#F59E0B]/50 bg-[#F59E0B]/[0.08]'
+                                : 'border-white/[0.12] bg-[#0B0C0F]'
+                            }`}
+                          />
+                        );
+                      };
+
+                      return (
+                        <div className="rounded-xl border border-white/[0.08] bg-[#16181D] overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => setShowStudioRates((prev) => !prev)}
+                            aria-expanded={showStudioRates}
+                            className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition hover:bg-[#1C1F26]"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-semibold text-[#F4F4F5]">
+                                  Material &amp; Labour Rates ({estimate.county.name})
+                                </span>
+                                {customRatesActive && (
+                                  <span className="rounded bg-[#F59E0B]/[0.14] px-1.5 py-0.5 text-[10px] font-bold text-[#F59E0B] whitespace-nowrap">
+                                    {customRateCount} Custom Rate{customRateCount === 1 ? '' : 's'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-[#A1A1AA]">
+                                {BENCHMARK_RATE_LABEL} ·{' '}
+                                <span className="font-mono-nums text-[#F59E0B]">
+                                  {estimate.county.multiplier.toFixed(2)}×
+                                </span>{' '}
+                                · Edit any KSh rate to update this trade
+                              </div>
+                            </div>
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-[#A1A1AA] transition-transform duration-150 ${
+                                showStudioRates ? 'rotate-180 text-[#F59E0B]' : ''
+                              }`}
+                            />
+                          </button>
+
+                          {showStudioRates && (
+                            <div className="border-t border-white/[0.08] p-3.5 space-y-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[11px] text-[#A1A1AA]">
+                                  Override any hardware or fundi unit rate below to recalculate
+                                  this trade&apos;s Materials, Labour, PDF &amp; saved build.
+                                </p>
+                                {customRatesActive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleTradeRateReset(quoteInput.mode)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-[#1F222A] px-2.5 py-1 text-[11px] font-semibold text-[#F59E0B] hover:bg-[#272B35] whitespace-nowrap transition"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                    Reset to 2026 Rates
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="grid gap-5 md:grid-cols-2">
+                                <div>
+                                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#A1A1AA] mb-2">
+                                    Materials (Editable KSh)
+                                  </div>
+                                  <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-xs text-[#A1A1AA]">
+                                      <thead className="border-b border-white/[0.08] text-[#A1A1AA]">
+                                        <tr>
+                                          <th className="py-1.5 pr-2">Item</th>
+                                          <th className="py-1.5 pr-2">Unit</th>
+                                          <th className="py-1.5 text-right">Rate (KSh)</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-white/[0.08]">
+                                        {materialRows.map((m) => (
+                                          <tr key={m.id}>
+                                            <td className="py-1.5 pr-2 font-medium text-[#F4F4F5]">
+                                              <div>{m.name}</div>
+                                              {m.isCustom && (
+                                                <span className="text-[10px] font-semibold text-[#F59E0B]">
+                                                  2026 avg: {fmtKsh(m.defaultValue)}
+                                                </span>
+                                              )}
+                                            </td>
+                                            <td className="py-1.5 pr-2 text-[#A1A1AA] whitespace-nowrap">
+                                              {m.unit}
+                                            </td>
+                                            <td className="py-1.5 text-right">
+                                              {renderRateInput(m)}
+                                            </td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#F59E0B] mb-2">
+                                    Fundi Labour Rates (Editable KSh)
+                                  </div>
+                                  <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-xs text-[#A1A1AA]">
+                                      <thead className="border-b border-white/[0.08] text-[#A1A1AA]">
+                                        <tr>
+                                          <th className="py-1.5 pr-2">Role / Activity</th>
+                                          <th className="py-1.5 pr-2">Unit</th>
+                                          <th className="py-1.5 text-right">Rate (KSh)</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-white/[0.08]">
+                                        {labourRows.map((l) => (
+                                          <tr key={l.id}>
+                                            <td className="py-1.5 pr-2 font-medium text-[#F4F4F5]">
+                                              <div>{l.name}</div>
+                                              {l.isCustom && (
+                                                <span className="text-[10px] font-semibold text-[#F59E0B]">
+                                                  2026 avg: {fmtKsh(l.defaultValue)}
+                                                </span>
+                                              )}
+                                            </td>
+                                            <td className="py-1.5 pr-2 text-[#A1A1AA] whitespace-nowrap">
+                                              {l.unit}
+                                            </td>
+                                            <td className="py-1.5 text-right">
+                                              {renderRateInput(l)}
+                                            </td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -2132,11 +2300,11 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right Live Output, Checkout & Smart Save-Money Swaps */}
-              <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-16">
+              {/* Bottom Live Output, Checkout & Smart Save-Money Swaps */}
+              <div className="space-y-4">
                 <div
                   id="estimateOutputCard"
-                  className="rounded-2xl border border-white/[0.08] bg-[#16181D] p-5 shadow-xl space-y-3"
+                  className="rounded-2xl border border-white/[0.08] bg-[#16181D] p-5 shadow-xl space-y-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -2196,7 +2364,8 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0F] p-3.5 text-[#F4F4F5]">
+                  <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+                    <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0F] p-4 text-[#F4F4F5]">
                     <div className="text-xs text-[#A1A1AA]">
                       Estimated Total ({estimate.areaLabel})
                     </div>
@@ -2289,8 +2458,8 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Free Trial or Checkout Paywall */}
-                  <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0F] p-3.5 space-y-2.5">
+                    {/* Free Trial or Checkout Paywall */}
+                    <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0F] p-4 space-y-2.5">
                     {bundleActive ? (
                       <div className="space-y-2">
                         <div className="text-xs font-semibold text-[#10B981] flex items-center gap-1.5">
@@ -2373,6 +2542,7 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+              </div>
 
                 {/* Smart "Save Money" Swap Suggestions */}
                 {smartSwaps.length > 0 && (
@@ -2392,7 +2562,7 @@ export default function App() {
                         </button>
                       )}
                     </div>
-                    <div className="space-y-2">
+                    <div className="grid gap-3 md:grid-cols-2">
                       {smartSwaps.map((swap) => (
                         <div
                           key={swap.id}
@@ -2476,40 +2646,31 @@ export default function App() {
               Structural &amp; Exterior (01–07)
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {TRADES.filter((t) => t.group === 'structural').map((t) => {
-                const isSelected = activeTradeRateId === t.id;
-                return (
-                  <div
-                    key={t.id}
-                    className={`rounded-2xl border p-4 shadow-sm transition ${
-                      isSelected
-                        ? 'border-white/[0.22] bg-[#1C1F26]'
-                        : 'border-white/[0.08] bg-[#16181D] hover:bg-[#1C1F26] hover:border-white/[0.16]'
-                    }`}
-                  >
-                    <div className="text-sm font-bold text-[#F4F4F5]">{t.name}</div>
-                    <div className="mt-1 text-xs text-[#A1A1AA] font-mono-nums tabular-nums">
-                      County Rate: {fmtKsh(t.baseRate * estimate.county.multiplier)} / {t.unit}
+              {TRADES.filter((t) => t.group === 'structural').map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => handleOpenTradeInStudio(t.id)}
+                  className="group w-full rounded-2xl border border-white/[0.08] bg-[#16181D]/90 p-5 text-left shadow-sm transition hover:bg-[#1C1F26] hover:border-white/[0.16] focus:outline-none focus:border-[#F59E0B]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="text-sm font-bold text-[#F4F4F5] group-hover:text-[#F59E0B] transition">
+                      {t.name}
                     </div>
-                    <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTradeRateId(t.id)}
-                        className="font-semibold text-[#F4F4F5] hover:text-[#F59E0B] underline"
-                      >
-                        {isSelected ? 'Showing Rates ↓' : 'View Material & Labour'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenTradeInStudio(t.id)}
-                        className="font-semibold text-[#F59E0B] hover:text-[#D97706]"
-                      >
-                        Quote Studio →
-                      </button>
-                    </div>
+                    <span className="text-xs font-semibold text-[#F59E0B] opacity-75 group-hover:opacity-100 group-hover:translate-x-0.5 transition shrink-0">
+                      →
+                    </span>
                   </div>
-                );
-              })}
+                  <div className="mt-2 text-xs text-[#A1A1AA] font-mono-nums tabular-nums">
+                    County Rate:{' '}
+                    {fmtKsh(
+                      getLiveTradeBaseRate(t.id, t.baseRate, liveRates) *
+                        estimate.county.multiplier
+                    )}{' '}
+                    / {t.unit}
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -2518,266 +2679,31 @@ export default function App() {
               Interior, Plumbing &amp; Electrical (08–12)
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {TRADES.filter((t) => t.group === 'interior').map((t) => {
-                const isSelected = activeTradeRateId === t.id;
-                return (
-                  <div
-                    key={t.id}
-                    className={`rounded-2xl border p-4 shadow-sm transition ${
-                      isSelected
-                        ? 'border-white/[0.22] bg-[#1C1F26]'
-                        : 'border-white/[0.08] bg-[#16181D] hover:bg-[#1C1F26] hover:border-white/[0.16]'
-                    }`}
-                  >
-                    <div className="text-sm font-bold text-[#F4F4F5]">{t.name}</div>
-                    <div className="mt-1 text-xs text-[#A1A1AA] font-mono-nums tabular-nums">
-                      County Rate: {fmtKsh(t.baseRate * estimate.county.multiplier)} / {t.unit}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTradeRateId(t.id)}
-                        className="font-semibold text-[#F4F4F5] hover:text-[#F59E0B] underline"
-                      >
-                        {isSelected ? 'Showing Rates ↓' : 'View Material & Labour'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenTradeInStudio(t.id)}
-                        className="font-semibold text-[#F59E0B] hover:text-[#D97706]"
-                      >
-                        Quote Studio →
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Itemized Live Benchmark & Inline Calculator for Selected Trade */}
-          {FORM_LIVE_RATES[activeTradeRateId] && (() => {
-            const activeTradeMeta = TRADES.find((t) => t.id === activeTradeRateId) || TRADES[0];
-            const activeTradeQty = tradesPageQtyByTrade[activeTradeRateId] ?? activeTradeMeta.defaultQty;
-            const activeTradeCalc = computeTradeCostWithSpecs({
-              tradeId: activeTradeMeta.id,
-              qty: activeTradeQty,
-              baseRate: activeTradeMeta.baseRate,
-              countyMultiplier: estimate.county.multiplier,
-              specs: quoteInput.tradeSpecs?.[activeTradeMeta.id],
-            });
-            return (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#16181D] p-5 shadow-xl space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-                  <div>
-                    <h3 className="text-base font-bold text-[#F4F4F5]">
-                      {activeTradeMeta.name} — Live Trade Calculator &amp; Benchmarks (
-                      {estimate.county.name})
-                    </h3>
-                    <p className="text-xs text-[#A1A1AA]">
-                      {BENCHMARK_RATE_LABEL} · Freight multiplier{' '}
-                      <span className="font-mono-nums text-[#F59E0B]">
-                        {estimate.county.multiplier.toFixed(2)}×
-                      </span>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenTradeInStudio(activeTradeRateId, activeTradeQty)}
-                    className="rounded-xl bg-[#F59E0B] px-3.5 py-2 text-xs font-bold text-[#0E0F12] transition hover:bg-[#D97706]"
-                  >
-                    Open in Quote Studio →
-                  </button>
-                </div>
-
-                {/* Inline Live Calculator + Optional Specs */}
-                <div className="rounded-xl border border-white/[0.08] bg-[#1C1F26] p-4 space-y-3">
-                  <div className="grid gap-3 md:grid-cols-12 md:items-end">
-                    <div className="md:col-span-3">
-                      <label className="block text-xs font-semibold text-[#A1A1AA] mb-1">
-                        Quantity ({activeTradeMeta.unit})
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={activeTradeQty}
-                        onChange={(e) =>
-                          setTradesPageQtyByTrade((prev) => ({
-                            ...prev,
-                            [activeTradeRateId]: Math.max(1, Number(e.target.value) || 1),
-                          }))
-                        }
-                        className="w-full rounded-xl border border-white/[0.12] bg-[#0B0C0F] px-3 py-2 text-sm text-[#F4F4F5] font-mono-nums focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B] focus:outline-none"
-                      />
-                    </div>
-                    <div className="md:col-span-9 grid grid-cols-3 gap-2">
-                      <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0F] px-3 py-2">
-                        <div className="text-[11px] text-[#A1A1AA]">Estimated Materials</div>
-                        <div className="text-sm font-bold text-[#F4F4F5] font-mono-nums tabular-nums">
-                          {fmtKsh(activeTradeCalc.materialsKsh)}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0F] px-3 py-2">
-                        <div className="text-[11px] text-[#A1A1AA]">Estimated Fundi Labour</div>
-                        <div className="text-sm font-bold text-[#F4F4F5] font-mono-nums tabular-nums">
-                          {fmtKsh(activeTradeCalc.labourKsh)}
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0F] px-3 py-2 text-[#F4F4F5]">
-                        <div className="text-[11px] text-[#A1A1AA]">Grand Total</div>
-                        <div className="text-sm font-extrabold text-[#F59E0B] font-mono-nums tabular-nums">
-                          {fmtKsh(activeTradeCalc.grandTotalKsh)}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <TradeOptionalSpecs
-                    tradeId={activeTradeMeta.id}
-                    countyMultiplier={estimate.county.multiplier}
-                    specs={quoteInput.tradeSpecs?.[activeTradeMeta.id]}
-                    onChange={(key, value) => handleTradeSpecChange(activeTradeMeta.id, key, value)}
-                    onReset={() => handleTradeSpecReset(activeTradeMeta.id)}
-                    onResetRates={() => handleTradeRateReset(activeTradeMeta.id)}
-                    compact
-                  />
-                </div>
-
-                <div className="grid gap-5 md:grid-cols-2">
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-[#A1A1AA] mb-2">
-                      Materials
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs text-[#A1A1AA]">
-                        <thead className="border-b border-white/[0.08] text-[#A1A1AA]">
-                          <tr>
-                            <th className="py-1.5 pr-2">Item</th>
-                            <th className="py-1.5 pr-2">Unit</th>
-                            <th className="py-1.5 text-right">Avg (KSh)</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.08]">
-                          {FORM_LIVE_RATES[activeTradeRateId]
-                            .filter((item) => item.category === 'material')
-                            .map((m) => (
-                              <tr key={m.id}>
-                                <td className="py-1.5 pr-2 font-medium text-[#F4F4F5]">{m.name}</td>
-                                <td className="py-1.5 pr-2 text-[#A1A1AA]">{m.unit}</td>
-                                <td className="py-1.5 text-right font-mono-nums tabular-nums font-semibold text-[#F4F4F5]">
-                                  {fmtKsh(m.average * estimate.county.multiplier)}
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-[#F59E0B] mb-2">
-                      Fundi Labour Rates
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs text-[#A1A1AA]">
-                        <thead className="border-b border-white/[0.08] text-[#A1A1AA]">
-                          <tr>
-                            <th className="py-1.5 pr-2">Role / Activity</th>
-                            <th className="py-1.5 pr-2">Unit</th>
-                            <th className="py-1.5 text-right">Avg (KSh)</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.08]">
-                          {FORM_LIVE_RATES[activeTradeRateId]
-                            .filter((item) => item.category === 'labour')
-                            .map((l) => (
-                              <tr key={l.id}>
-                                <td className="py-1.5 pr-2 font-medium text-[#F4F4F5]">{l.name}</td>
-                                <td className="py-1.5 pr-2 text-[#A1A1AA]">{l.unit}</td>
-                                <td className="py-1.5 text-right font-mono-nums tabular-nums font-semibold text-[#F4F4F5]">
-                                  {fmtKsh(l.average * estimate.county.multiplier)}
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Bottom Fundi Site Tools */}
-          <div className="space-y-4 pt-4 border-t border-white/[0.08]">
-            <div className="rounded-2xl border border-white/[0.08] bg-[#16181D] p-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-              <div className="space-y-1">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#F59E0B]">
-                  Fundi Site Tools · Instant M-Pesa Release
-                </div>
-                <div className="text-sm font-bold text-[#F4F4F5]">
-                  Need offline material quantities on site or unlimited client PDFs?
-                </div>
-                <p className="text-xs text-[#A1A1AA]">
-                  Enter your email, approve M-Pesa/Card, and the system confirms payment and
-                  releases your file immediately.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="email"
-                  value={fundiEmail}
-                  onChange={(e) => setFundiEmail(e.target.value)}
-                  placeholder="Receipt email"
-                  className="rounded-xl border border-white/[0.12] bg-[#0B0C0F] px-3 py-2 text-xs text-[#F4F4F5] placeholder-[#71717A] w-48 focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B] focus:outline-none"
-                />
-                {hasCalculatorAccess ? (
-                  <button
-                    type="button"
-                    disabled={excelDownloading === 'trade-material-calc'}
-                    onClick={() => handleDownloadXlsx('trade-material-calc')}
-                    className="rounded-xl bg-[#10B981] px-3.5 py-2 text-xs font-bold text-[#0E0F12] transition hover:bg-[#059669]"
-                  >
-                    Download 6-in-1 .xlsx ↓
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => openCheckout('trade-material-calc', fundiEmail)}
-                    className="rounded-xl bg-[#F59E0B] px-3.5 py-2 text-xs font-bold text-[#0E0F12] transition hover:bg-[#D97706]"
-                  >
-                    6-in-1 Excel (KSh 950)
-                  </button>
-                )}
+              {TRADES.filter((t) => t.group === 'interior').map((t) => (
                 <button
+                  key={t.id}
                   type="button"
-                  onClick={() =>
-                    bundleActive
-                      ? navigate('toolkits')
-                      : openCheckout('builder-pass-30d', fundiEmail)
-                  }
-                  className="rounded-xl border border-white/[0.12] bg-[#1F222A] px-3.5 py-2 text-xs font-bold text-[#F4F4F5] transition hover:bg-[#272B35]"
+                  onClick={() => handleOpenTradeInStudio(t.id)}
+                  className="group w-full rounded-2xl border border-white/[0.08] bg-[#16181D]/90 p-5 text-left shadow-sm transition hover:bg-[#1C1F26] hover:border-white/[0.16] focus:outline-none focus:border-[#F59E0B]"
                 >
-                  {bundleActive ? 'Bundle Active ✓' : '1-Time Bundle (KSh 1,950)'}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="text-sm font-bold text-[#F4F4F5] group-hover:text-[#F59E0B] transition">
+                      {t.name}
+                    </div>
+                    <span className="text-xs font-semibold text-[#F59E0B] opacity-75 group-hover:opacity-100 group-hover:translate-x-0.5 transition shrink-0">
+                      →
+                    </span>
+                  </div>
+                  <div className="mt-2 text-xs text-[#A1A1AA] font-mono-nums tabular-nums">
+                    County Rate:{' '}
+                    {fmtKsh(
+                      getLiveTradeBaseRate(t.id, t.baseRate, liveRates) *
+                        estimate.county.multiplier
+                    )}{' '}
+                    / {t.unit}
+                  </div>
                 </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => navigate('partners')}
-                className="rounded-xl border border-white/[0.12] bg-[#1F222A] px-4 py-2 text-xs font-semibold text-[#F4F4F5] transition hover:bg-[#272B35]"
-              >
-                Get Partner Referral Link →
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('quote')}
-                className="rounded-xl bg-[#F59E0B] px-4 py-2 text-xs font-bold text-[#0E0F12] transition hover:bg-[#D97706]"
-              >
-                Open Quote Studio →
-              </button>
+              ))}
             </div>
           </div>
         </section>
@@ -3214,10 +3140,10 @@ export default function App() {
         />
       )}
 
-      {/* 4-COLUMN DARK FOOTER + PARTNER LINK GENERATOR */}
+      {/* 3-COLUMN DARK FOOTER */}
       <footer className="mt-10 border-t border-white/[0.08] bg-[#0B0C0F] text-[#A1A1AA]">
         <div className="mx-auto max-w-6xl px-4 py-8 space-y-6">
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 text-xs">
             <div className="space-y-2.5">
               <div className="flex items-center gap-2">
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[#F59E0B] text-[11px] font-extrabold text-[#0E0F12]">
@@ -3321,80 +3247,6 @@ export default function App() {
                   className="text-left hover:text-[#F4F4F5]"
                 >
                   Privacy &amp; Terms (DPA 2019)
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="font-bold uppercase tracking-wider text-[#F4F4F5]">
-                Hardware &amp; Fundi Partner Link
-              </div>
-              <p className="text-[11px] text-[#A1A1AA] leading-snug">
-                Generate a co-branded 2026 estimator link for your walk-in or WhatsApp clients.
-              </p>
-              <input
-                type="text"
-                value={partnerSlugInput}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setPartnerSlugInput(raw);
-                  setPartnerRef(
-                    raw
-                      .trim()
-                      .toLowerCase()
-                      .replace(/[^a-z0-9-]+/g, '-')
-                      .replace(/^-|-$/g, '')
-                  );
-                }}
-                placeholder="e.g. Kiambu Hardware"
-                aria-label="Hardware or fundi partner name"
-                className="w-full rounded-lg border border-white/[0.12] bg-[#0B0C0F] px-2.5 py-1.5 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:border-[#F59E0B] focus:ring-1 focus:ring-[#F59E0B] focus:outline-none"
-              />
-              <div className="rounded-lg border border-white/[0.08] bg-[#16181D] px-2.5 py-1.5 font-mono text-[11px] text-[#F59E0B] truncate">
-                {partnerShareUrl}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyText(partnerShareUrl, 'Partner referral link copied!', 'link')
-                  }
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#F59E0B] px-2.5 py-1 text-[11px] font-bold text-[#0E0F12] transition hover:bg-[#D97706]"
-                >
-                  {copiedPartnerBtn === 'link' ? (
-                    <>
-                      <Check className="h-3 w-3" />
-                      <span>Copied ✓</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3 w-3" />
-                      <span>Copy Link</span>
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyText(
-                      `Price your 2026 Kenyan build across all 47 counties in 60 seconds (1 free quote trial): ${partnerShareUrl}`,
-                      'WhatsApp message copied!',
-                      'whatsapp'
-                    )
-                  }
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-[#1F222A] px-2.5 py-1 text-[11px] font-semibold text-[#F4F4F5] transition hover:bg-[#272B35]"
-                >
-                  {copiedPartnerBtn === 'whatsapp' ? (
-                    <>
-                      <Check className="h-3 w-3 text-[#10B981]" />
-                      <span>Copied ✓</span>
-                    </>
-                  ) : (
-                    <>
-                      <ExternalLink className="h-3 w-3" />
-                      <span>Copy WhatsApp</span>
-                    </>
-                  )}
                 </button>
               </div>
             </div>

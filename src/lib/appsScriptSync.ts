@@ -196,3 +196,70 @@ export function getLiveBenchmarkBase(
   }
   return defaultBase;
 }
+
+export function getLiveFinishTierRate(
+  tierId: 'economy' | 'standard' | 'premium',
+  defaultRate: number,
+  liveRates: LiveRatesMap | null
+): number {
+  if (!liveRates) return defaultRate;
+  const fromBucket =
+    liveRates.tiers?.[tierId] ??
+    liveRates.spaceBuilder?.[tierId] ??
+    liveRates.space_builder?.[tierId];
+  if (typeof fromBucket === 'number' && Number.isFinite(fromBucket) && fromBucket > 0) {
+    return Math.round(fromBucket);
+  }
+  const flat = liveRates._flat;
+  if (flat) {
+    const aliasKey =
+      tierId === 'economy'
+        ? flat.economy ?? flat.economyRatePerSqm ?? flat.tierEconomy
+        : tierId === 'standard'
+        ? flat.standard ?? flat.standardRatePerSqm ?? flat.tierStandard
+        : flat.premium ?? flat.premiumRatePerSqm ?? flat.tierPremium;
+    if (typeof aliasKey === 'number' && Number.isFinite(aliasKey) && aliasKey > 0) {
+      return Math.round(aliasKey);
+    }
+  }
+  return defaultRate;
+}
+
+export function getLiveTradeBaseRate(
+  tradeId: string,
+  defaultBaseRate: number,
+  liveRates: LiveRatesMap | null
+): number {
+  if (!liveRates) return defaultBaseRate;
+  const fromTrades = liveRates.trades?.[tradeId] ?? liveRates[tradeId]?.baseRate;
+  if (typeof fromTrades === 'number' && Number.isFinite(fromTrades) && fromTrades > 0) {
+    return Math.round(fromTrades);
+  }
+  const fromFlat = liveRates._flat?.[tradeId];
+  if (typeof fromFlat === 'number' && Number.isFinite(fromFlat) && fromFlat > 0) {
+    return Math.round(fromFlat);
+  }
+  return defaultBaseRate;
+}
+
+export function getLiveCatalogItemAverage(
+  tradeId: string,
+  itemId: string,
+  defaultAvg: number,
+  liveRates: LiveRatesMap | null
+): number {
+  if (!liveRates) return defaultAvg;
+  const fromTradeBucket = liveRates[tradeId]?.[itemId];
+  if (
+    typeof fromTradeBucket === 'number' &&
+    Number.isFinite(fromTradeBucket) &&
+    fromTradeBucket > 0
+  ) {
+    return Math.round(fromTradeBucket);
+  }
+  const fromFlat = liveRates._flat?.[itemId];
+  if (typeof fromFlat === 'number' && Number.isFinite(fromFlat) && fromFlat > 0) {
+    return Math.round(fromFlat);
+  }
+  return defaultAvg;
+}
