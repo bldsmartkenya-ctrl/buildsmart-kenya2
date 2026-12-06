@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { doc, getDoc, setDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db, auth } from './firebase';
 import { BRAND_CONFIG } from '../config/brand';
+import { STRUCTURAL_LIVE_RATES } from '../data/liveRatesCatalog';
 
 export interface AppsScriptLeadPayload {
   quoteNumber: string;
@@ -14,7 +17,40 @@ export interface AppsScriptLeadPayload {
   status?: string;
 }
 
+function buildDefaultSeedRates(): Record<string, number> {
+  const seed: Record<string, number> = {
+    economy: 35000,
+    standard: 50000,
+    premium: 75000,
+    cementBag: 850,
+    rebarD12: 1350,
+    sandTonne: 2200,
+    ballastTonne: 2500,
+    mabatiM: 450,
+  };
+
+  for (const items of Object.values(STRUCTURAL_LIVE_RATES)) {
+    if (Array.isArray(items)) {
+      for (const item of items) {
+        if (item?.id && typeof item.price === 'number' && item.price > 0) {
+          seed[item.id] = item.price;
+        }
+      }
+    }
+  }
+  return seed;
+}
+
 export async function postAppsScriptLead(payload: AppsScriptLeadPayload): Promise<void> {
+  try {
+    await addDoc(collection(db, 'leads'), {
+      ...payload,
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Fallback if unauthenticated or offline
+  }
+
   if (!BRAND_CONFIG.appsScriptWebhookUrl) return;
   try {
     await fetch(BRAND_CONFIG.appsScriptWebhookUrl, {
@@ -101,28 +137,27 @@ function loadCachedLiveRates(): { rates: LiveRatesMap | null; fromCache: boolean
 }
 
 export async function fetchLiveRatesFromAppsScript(
-  timeoutMs = 5000
+  _timeoutMs = 5000
 ): Promise<LiveRatesMap | null> {
-  if (
-    typeof window === 'undefined' ||
-    typeof fetch === 'undefined' ||
-    !BRAND_CONFIG.appsScriptWebhookUrl
-  ) {
-    return null;
-  }
-
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  if (typeof window === 'undefined') return null;
 
   try {
-    const sep = BRAND_CONFIG.appsScriptWebhookUrl.includes('?') ? '&' : '?';
-    const res = await fetch(`${BRAND_CONFIG.appsScriptWebhookUrl}${sep}action=rates`, {
-      method: 'GET',
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as unknown;
-    const valid = normalizeRatesPayload(json);
+    const rateRef = doc(db, 'rates', 'current');
+    const snap = await getDoc(rateRef);
+
+    let rawData: Record<string, unknown> | null = snap.exists()
+      ? (snap.data() as Record<string, unknown>)
+      : null;
+
+    if (!rawData || Object.keys(rawData).length === 0) {
+      const seed = buildDefaultSeedRates();
+      if (auth.currentUser?.email === 'bldsmartkenya@gmail.com') {
+        await setDoc(rateRef, seed, { merge: true }).catch(() => {});
+      }
+      rawData = seed;
+    }
+
+    const valid = normalizeRatesPayload(rawData);
     if (!valid) return null;
 
     try {
@@ -138,8 +173,6 @@ export async function fetchLiveRatesFromAppsScript(
     return valid;
   } catch {
     return null;
-  } finally {
-    window.clearTimeout(timer);
   }
 }
 
