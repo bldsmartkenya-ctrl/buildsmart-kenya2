@@ -289,7 +289,15 @@ export default function App() {
   // Modals for AI Floor Plan, QS Review, Owner Portal & M-Pesa/Card Checkout
   const [aiUploaderOpen, setAiUploaderOpen] = useState(false);
   const [qsModalOpen, setQsModalOpen] = useState(false);
-  const [ownerPortalOpen, setOwnerPortalOpen] = useState(false);
+  const [ownerPortalOpen, setOwnerPortalOpen] = useState<boolean>(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const cleanPath = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+      return sp.get('owner') === '1' || cleanPath === '/owner';
+    } catch {
+      return false;
+    }
+  });
   const [pendingExportMode, setPendingExportMode] = useState<'quote' | 'audit'>('quote');
   const [checkoutState, setCheckoutState] = useState<{
     open: boolean;
@@ -513,6 +521,13 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       setView(pathToViewId(window.location.pathname));
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const cleanPath = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+        setOwnerPortalOpen(sp.get('owner') === '1' || cleanPath === '/owner');
+      } catch {
+        // ignore URL errors
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -3489,16 +3504,7 @@ export default function App() {
           </div>
 
           <div className="border-t border-[#D6CEC0] pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78716C]">
-            <div className="flex flex-wrap items-center gap-3">
-              <span>© 2026 BuildSmart Kenya · Cap 525 / BORAQS Preliminary Estimate</span>
-              <button
-                type="button"
-                onClick={() => setOwnerPortalOpen(true)}
-                className="text-[#78716C] hover:text-[#1C1917] underline underline-offset-2 transition"
-              >
-                Owner Login
-              </button>
-            </div>
+            <span>© 2026 BuildSmart Kenya · Cap 525 / BORAQS Preliminary Estimate</span>
             <span>{BENCHMARK_RATE_LABEL}</span>
           </div>
         </div>
@@ -3571,10 +3577,24 @@ export default function App() {
         }}
       />
 
-      {/* Owner Portal & Admin Orders/Quotes Dashboard */}
+      {/* Owner Portal & Admin Orders/Quotes Dashboard (private /owner or ?owner=1 only) */}
       <OwnerPortalModal
         isOpen={ownerPortalOpen}
-        onClose={() => setOwnerPortalOpen(false)}
+        onClose={() => {
+          setOwnerPortalOpen(false);
+          try {
+            const sp = new URLSearchParams(window.location.search);
+            const cleanPath = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+            if (sp.has('owner') || cleanPath === '/owner') {
+              sp.delete('owner');
+              const qs = sp.toString();
+              const nextPath = cleanPath === '/owner' ? '/' : window.location.pathname;
+              window.history.replaceState({}, '', qs ? `${nextPath}?${qs}` : nextPath);
+            }
+          } catch {
+            // ignore URL cleanup errors
+          }
+        }}
       />
 
       {/* Shared Modals: Explainers, Sample PDF, Toolkit Tabs, Sheets Confirm, Walkthrough, FAQ, Privacy */}
