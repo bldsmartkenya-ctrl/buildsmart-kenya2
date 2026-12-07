@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { PDF_BOQ_DISCLAIMER } from '../config/disclaimers';
 import { SITE_CONFIG } from '../config/site';
-import { calculate4PhaseCashflow } from '../data/buildUpgrades';
+import { calculate4PhaseCashflow, type PhaseCashflowItem } from '../data/buildUpgrades';
 import {
   FINISH_TIER_MAP,
   fmtKsh,
@@ -20,8 +20,11 @@ export function downloadPreliminaryPdf(params: {
   estimate: EstimateOutput;
   receiptRef?: string;
   isFreeTrial?: boolean;
+  customPhases?: PhaseCashflowItem[];
+  appliedSwapsSummary?: string[];
+  rebalancedGrandTotalKsh?: number;
 }): void {
-  const { input, estimate, receiptRef, isFreeTrial } = params;
+  const { input, estimate, receiptRef, isFreeTrial, customPhases, appliedSwapsSummary, rebalancedGrandTotalKsh } = params;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -94,6 +97,9 @@ export function downloadPreliminaryPdf(params: {
           `Roof Specification: ${roofLabel}`,
           `Finish Tier: ${finishLabel}`,
           `MEP Allowance: ${input.includeMep ? 'Included (13% Plumbing & Electrical)' : 'Excluded'}`,
+          ...(appliedSwapsSummary && appliedSwapsSummary.length > 0
+            ? [`Applied VE Swaps: ${appliedSwapsSummary.join(' · ')}`]
+            : []),
         ]
       : estimate.appliedSpecLabels.length > 0
       ? [`Refined Specs: ${estimate.appliedSpecLabels.join(' · ')}`]
@@ -124,6 +130,8 @@ export function downloadPreliminaryPdf(params: {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
 
+  const finalGrandTotal = rebalancedGrandTotalKsh ?? estimate.grandTotalKsh;
+
   if (estimate.isSpaceBuilder) {
     doc.text('Substructure (Soil & County Adjusted)', 56, y + 46);
     doc.text(fmtKsh(estimate.substructureKsh), pageWidth - 56, y + 46, { align: 'right' });
@@ -141,7 +149,7 @@ export function downloadPreliminaryPdf(params: {
     doc.setFontSize(12.5);
     doc.setTextColor(180, 83, 9);
     doc.text('ESTIMATED GRAND TOTAL', 56, y + 118);
-    doc.text(fmtKsh(estimate.grandTotalKsh), pageWidth - 56, y + 118, { align: 'right' });
+    doc.text(fmtKsh(finalGrandTotal), pageWidth - 56, y + 118, { align: 'right' });
   } else {
     doc.text('Estimated Materials (County & Spec Adjusted)', 56, y + 46);
     doc.text(fmtKsh(estimate.materialsKsh), pageWidth - 56, y + 46, { align: 'right' });
@@ -156,14 +164,14 @@ export function downloadPreliminaryPdf(params: {
     doc.setFontSize(12.5);
     doc.setTextColor(180, 83, 9);
     doc.text('ESTIMATED GRAND TOTAL', 56, y + 98);
-    doc.text(fmtKsh(estimate.grandTotalKsh), pageWidth - 56, y + 98, { align: 'right' });
+    doc.text(fmtKsh(finalGrandTotal), pageWidth - 56, y + 98, { align: 'right' });
   }
 
   y += boxHeight + 18;
 
   // 4-Phase Kenyan Build Cashflow Split
   if (estimate.isSpaceBuilder) {
-    const phases = calculate4PhaseCashflow(input, estimate);
+    const phases = customPhases ?? calculate4PhaseCashflow(input, estimate);
     const phaseBoxHeight = 148;
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);

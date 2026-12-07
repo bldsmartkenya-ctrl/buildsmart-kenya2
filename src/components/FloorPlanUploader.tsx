@@ -1,22 +1,10 @@
 import React, { useState } from 'react';
-import { FileUp, Loader2, Sparkles, WifiOff, X } from 'lucide-react';
+import { Check, Edit3, FileUp, Loader2, Sparkles, WifiOff, X } from 'lucide-react';
 import type { FinishTierId, HouseTypeId, LivingSizeId, RoofTypeId } from '../data/kenyaCatalog';
+import { inferDynamicKenyanFloorPlan, type FloorPlanExtraction } from '../lib/floorPlanAnalysis';
 import { useOnlineStatus } from '../lib/pwa';
 
-export type ExtractionConfidence = 'High' | 'Medium' | 'Low';
-
-export interface FloorPlanExtraction {
-  houseType: HouseTypeId;
-  bedrooms: number;
-  bathrooms: number;
-  livingSize: LivingSizeId;
-  roofType: RoofTypeId;
-  finishTier: FinishTierId;
-  estimatedAreaSqm: number;
-  confidence: ExtractionConfidence;
-  structuralNotes: string;
-  roofInferred: boolean;
-}
+export type { ExtractionConfidence, FloorPlanExtraction } from '../lib/floorPlanAnalysis';
 
 interface FloorPlanUploaderProps {
   isOpen: boolean;
@@ -34,73 +22,17 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<FloorPlanExtraction | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
 
   if (!isOpen) return null;
-
-  const inferFallbackSpecs = (name: string): FloorPlanExtraction => {
-    const lower = name.toLowerCase();
-    const isMaisonette =
-      lower.includes('maisonette') ||
-      lower.includes('storey') ||
-      lower.includes('story') ||
-      lower.includes('2-floor') ||
-      lower.includes('double');
-    const isBedsitter =
-      lower.includes('bedsitter') ||
-      lower.includes('rental') ||
-      lower.includes('block') ||
-      lower.includes('apartment');
-
-    let bedrooms = 3;
-    if (/4[-_\s]?bed/i.test(lower)) bedrooms = 4;
-    else if (/2[-_\s]?bed/i.test(lower)) bedrooms = 2;
-    else if (/5[-_\s]?bed/i.test(lower)) bedrooms = 5;
-    else if (/1[-_\s]?bed/i.test(lower)) bedrooms = 1;
-    else if (isMaisonette) bedrooms = 4;
-    else if (isBedsitter) bedrooms = 1;
-
-    const houseType: HouseTypeId = isBedsitter ? 'bedsitter' : isMaisonette ? 'maisonette' : 'bungalow';
-    const bathrooms = bedrooms >= 4 ? 3 : bedrooms >= 2 ? 2 : 1;
-    const livingSize: LivingSizeId = bedrooms >= 4 ? 'spacious' : 'standard';
-    const roofType: RoofTypeId = isMaisonette ? 'stone-coated' : 'pitched-mabati';
-    const finishTier: FinishTierId = 'standard';
-    const estimatedAreaSqm =
-      houseType === 'maisonette'
-        ? (bedrooms >= 4 ? 158 : 136)
-        : bedrooms >= 4
-        ? 142
-        : bedrooms === 3
-        ? 124
-        : bedrooms === 2
-        ? 86
-        : 42;
-
-    return {
-      houseType,
-      bedrooms,
-      bathrooms,
-      livingSize,
-      roofType,
-      finishTier,
-      estimatedAreaSqm,
-      confidence: 'Medium',
-      roofInferred: true,
-      structuralNotes: `Extracted from architectural drawing (${name}): ${bedrooms}-Bed ${
-        houseType === 'maisonette' ? 'Maisonette' : houseType === 'bedsitter' ? 'Bedsitter' : 'Bungalow'
-      } (~${estimatedAreaSqm} m²). All specifications remain editable in Quote Studio.`,
-    };
-  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!isOnline) {
-      setError('Online connection required for scan/quote check.');
-      return;
-    }
+
     setError(null);
-    setResult(null);
     setFileName(file.name);
+    setIsEditing(false);
 
     if (file.size > 5 * 1024 * 1024) {
       setError('File exceeds 5 MB limit. Choose a smaller PNG, JPG, WEBP, or PDF.');
@@ -111,6 +43,15 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
     reader.onload = async () => {
       const base64 = String(reader.result || '');
       setLoading(true);
+
+      // If user is offline, instantly compute local dynamic extraction
+      if (!isOnline) {
+        const localExt = inferDynamicKenyanFloorPlan(file.name, base64, file.size);
+        setResult(localExt);
+        setLoading(false);
+        return;
+      }
+
       try {
         const resp = await fetch('/api/analyze-floorplan', {
           method: 'POST',
@@ -127,12 +68,11 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
         try {
           data = JSON.parse(rawText);
         } catch {
-          // If response is HTML or plain text error, fail gracefully without throwing syntax error
+          // If response is not JSON
         }
 
         if (!resp.ok || !data || data.error) {
-          // Gracefully fallback to inferred specs so user is never blocked
-          const fallback = inferFallbackSpecs(file.name);
+          const fallback = inferDynamicKenyanFloorPlan(file.name, base64, file.size);
           setResult(fallback);
           return;
         }
@@ -155,13 +95,28 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
         };
         setResult(normalized);
       } catch {
-        const fallback = inferFallbackSpecs(file.name);
+        const fallback = inferDynamicKenyanFloorPlan(file.name, base64, file.size);
         setResult(fallback);
       } finally {
         setLoading(false);
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleUpdateField = <K extends keyof FloorPlanExtraction>(
+    key: K,
+    val: FloorPlanExtraction[K]
+  ) => {
+    if (!result) return;
+    const next = { ...result, [key]: val };
+    // Auto-align bathrooms and living size if bedrooms changes
+    if (key === 'bedrooms') {
+      const beds = Number(val);
+      next.bathrooms = beds >= 4 ? 3 : beds >= 3 ? 2 : 1;
+      next.livingSize = beds >= 4 ? 'spacious' : 'standard';
+    }
+    setResult(next);
   };
 
   const handleLoadSamplePreset = () => {
@@ -209,20 +164,20 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
 
         <p className="text-sm text-[#44403C] font-medium leading-relaxed">
           Upload an architectural floor plan (PNG, JPG, WEBP, or PDF) to extract house type,
-          estimated area (m²), bedrooms, bathrooms, roof style, and confidence level into Quote
-          Studio—every field remains editable.
+          estimated area (m²), bedrooms, bathrooms, and roof style into Quote Studio—every field
+          remains editable.
         </p>
 
         {!isOnline && (
           <div className="flex items-center gap-2 rounded-xl border border-amber-700/25 bg-amber-500/12 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
             <WifiOff className="h-4 w-4 shrink-0 text-amber-800" />
-            <span>Online connection required for scan/quote check</span>
+            <span>Working in offline mode: local dynamic architectural scan active</span>
           </div>
         )}
 
         <label
           className={`flex flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center transition ${
-            !isOnline || loading
+            loading
               ? 'cursor-not-allowed border-[#D6CEC0] bg-[#EAE2D3] opacity-60'
               : 'cursor-pointer border-[#C8BFAF] bg-[#EAE2D3] hover:border-[#D97706] hover:bg-[#E3DAC9]'
           }`}
@@ -249,8 +204,11 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
             type="file"
             accept="image/png,image/jpeg,image/webp,application/pdf"
             className="hidden"
+            onClick={(e) => {
+              (e.currentTarget as HTMLInputElement).value = '';
+            }}
             onChange={handleFileChange}
-            disabled={loading || !isOnline}
+            disabled={loading}
           />
         </label>
 
@@ -261,41 +219,141 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
         )}
 
         {result && (
-          <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <div className="font-bold text-emerald-800 font-mono-nums">
+          <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2 border-b border-[#D6CEC0]/70 pb-2">
+              <div className="flex items-center gap-1.5 font-bold text-emerald-800 font-mono-nums">
+                <Check className="h-4 w-4 text-emerald-700" />
                 Detected Specs (~{result.estimatedAreaSqm} m²)
               </div>
-              <span
-                className={`rounded border px-2 py-0.5 text-[11px] font-bold ${
-                  result.confidence === 'High'
-                    ? 'border-emerald-700/25 bg-emerald-600/12 text-emerald-800'
-                    : result.confidence === 'Medium'
-                    ? 'border-amber-700/25 bg-amber-500/15 text-amber-900'
-                    : 'border-rose-700/25 bg-rose-600/10 text-rose-800'
-                }`}
-              >
-                Confidence: {result.confidence}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-[#57534E]">
-              <div>
-                Type: <strong className="capitalize text-[#1C1917]">{result.houseType}</strong>
-              </div>
-              <div>
-                Rooms:{' '}
-                <strong className="text-[#1C1917]">
-                  {result.bedrooms} Bed / {result.bathrooms} Bath
-                </strong>
-              </div>
-              <div>
-                Living: <strong className="capitalize text-[#1C1917]">{result.livingSize}</strong>
-              </div>
-              <div>
-                Roof: <strong className="text-[#1C1917]">{result.roofType}</strong>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`rounded border px-2 py-0.5 text-[11px] font-bold ${
+                    result.confidence === 'High'
+                      ? 'border-emerald-700/25 bg-emerald-600/12 text-emerald-800'
+                      : result.confidence === 'Medium'
+                      ? 'border-amber-700/25 bg-amber-500/15 text-amber-900'
+                      : 'border-rose-700/25 bg-rose-600/10 text-rose-800'
+                  }`}
+                >
+                  Confidence: {result.confidence}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsEditing((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#C8BFAF] bg-[#F4EFE6] px-2 py-0.5 text-[11px] font-bold text-[#1C1917] hover:bg-[#E3DAC9]"
+                >
+                  <Edit3 className="h-3 w-3" />
+                  {isEditing ? 'Done Editing' : 'Adjust Specs'}
+                </button>
               </div>
             </div>
-            <p className="text-[#57534E]">{result.structuralNotes}</p>
+
+            {isEditing ? (
+              <div className="space-y-3 bg-[#F4EFE6] p-3 rounded-lg border border-[#D6CEC0]">
+                <div className="text-[11px] font-bold uppercase text-[#57534E]">
+                  Quickly Tweak Extracted Specs Before Applying:
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#1C1917] mb-1">
+                    House Type:
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['bungalow', 'maisonette', 'bedsitter'] as HouseTypeId[]).map((ht) => (
+                      <button
+                        key={ht}
+                        type="button"
+                        onClick={() => handleUpdateField('houseType', ht)}
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-bold capitalize transition ${
+                          result.houseType === ht
+                            ? 'bg-[#1C1917] text-[#FAF7F2]'
+                            : 'border border-[#C8BFAF] bg-[#EAE2D3] text-[#1C1917] hover:bg-[#DFD5C3]'
+                        }`}
+                      >
+                        {ht}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#1C1917] mb-1">
+                      Bedrooms:
+                    </label>
+                    <div className="flex gap-1">
+                      {[1, 2, 3, 4, 5].map((b) => (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => handleUpdateField('bedrooms', b)}
+                          className={`flex-1 rounded-md py-1 text-xs font-bold transition ${
+                            result.bedrooms === b
+                              ? 'bg-[#D97706] text-[#1C1917]'
+                              : 'border border-[#C8BFAF] bg-[#EAE2D3] text-[#1C1917]'
+                          }`}
+                        >
+                          {b}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#1C1917] mb-1">
+                      Estimated Area (m²):
+                    </label>
+                    <input
+                      type="number"
+                      min={30}
+                      max={1200}
+                      value={result.estimatedAreaSqm}
+                      onChange={(e) =>
+                        handleUpdateField('estimatedAreaSqm', Math.max(30, Number(e.target.value) || 30))
+                      }
+                      className="w-full rounded-md border border-[#C8BFAF] bg-[#EAE2D3] px-2.5 py-1 text-xs font-bold text-[#1C1917]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#1C1917] mb-1">
+                    Roof Style:
+                  </label>
+                  <select
+                    value={result.roofType}
+                    onChange={(e) => handleUpdateField('roofType', e.target.value as RoofTypeId)}
+                    className="w-full rounded-md border border-[#C8BFAF] bg-[#EAE2D3] px-2.5 py-1.5 text-xs font-bold text-[#1C1917]"
+                  >
+                    <option value="pitched-mabati">Pitched Mabati (1.00×)</option>
+                    <option value="stone-coated">Stone-Coated Tiles (1.06×)</option>
+                    <option value="hidden-parapet">Hidden / Parapet Roof (1.08×)</option>
+                    <option value="flat-slab">Flat Concrete Slab (1.15×)</option>
+                  </select>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 text-[#57534E]">
+                <div>
+                  Type: <strong className="capitalize text-[#1C1917]">{result.houseType}</strong>
+                </div>
+                <div>
+                  Rooms:{' '}
+                  <strong className="text-[#1C1917]">
+                    {result.bedrooms} Bed / {result.bathrooms} Bath
+                  </strong>
+                </div>
+                <div>
+                  Living: <strong className="capitalize text-[#1C1917]">{result.livingSize}</strong>
+                </div>
+                <div>
+                  Roof: <strong className="capitalize text-[#1C1917]">{result.roofType.replace('-', ' ')}</strong>
+                </div>
+              </div>
+            )}
+
+            <p className="text-[#57534E] leading-relaxed">{result.structuralNotes}</p>
+
             <button
               type="button"
               onClick={() => {

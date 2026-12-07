@@ -10,6 +10,7 @@ export interface QuoteWhatsAppSummary {
   labourTotalKsh: number;
   grandTotalKsh: number;
   paymentStatus: 'Paid' | 'Estimate' | string;
+  appliedSwapsNotes?: string[];
 }
 
 export function formatKenyanPhone254(raw?: string | null): string {
@@ -37,10 +38,14 @@ export function buildQuoteWhatsAppText(summary: QuoteWhatsAppSummary): string {
     `Materials Total: ${fmtKsh(summary.materialsTotalKsh)}`,
     `Labour Total: ${fmtKsh(summary.labourTotalKsh)}`,
     `Grand Total: ${fmtKsh(summary.grandTotalKsh)}`,
-    `Payment Status: ${summary.paymentStatus}`,
-    '',
-    SITE_CONFIG.siteUrl
+    `Payment Status: ${summary.paymentStatus}`
   );
+
+  if (summary.appliedSwapsNotes && summary.appliedSwapsNotes.length > 0) {
+    lines.push(`Value Engineering: ${summary.appliedSwapsNotes.join(', ')}`);
+  }
+
+  lines.push('', SITE_CONFIG.siteUrl);
 
   return lines.join('\n');
 }

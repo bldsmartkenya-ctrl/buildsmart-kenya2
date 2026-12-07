@@ -11,7 +11,7 @@ export interface LeadSnapshotPayload {
   bedrooms: number;
   bathrooms: number;
   livingSize: 'compact' | 'standard' | 'spacious';
-  soilCode: 'red-firm' | 'black-cotton' | 'sloped-rocky';
+  soilCode: string;
   roofType: 'pitched-mabati' | 'stone-coated' | 'hidden-parapet' | 'flat-slab';
   finishTier: 'economy' | 'standard' | 'premium';
   includeMep: boolean;

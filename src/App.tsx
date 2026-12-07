@@ -52,8 +52,8 @@ import {
 import { SITE_CONFIG, applyRouteSeoMeta } from './config/site';
 import {
   calculate4PhaseCashflow,
+  calculateRebalancedCashflow,
   getSmartValueEngineeringSwaps,
-  type SmartSwapSuggestion,
 } from './data/buildUpgrades';
 import {
   compareFundiQuoteToBenchmarks,
@@ -263,7 +263,6 @@ export default function App() {
   const [aiExtracted, setAiExtracted] = useState<FloorPlanExtraction | null>(null);
   const [siteDetailsConfirmed, setSiteDetailsConfirmed] = useState(false);
   const [showCashflowPlan, setShowCashflowPlan] = useState(false);
-  const [preSwapInput, setPreSwapInput] = useState<EstimateInput | null>(null);
   const [showStudioRates, setShowStudioRates] = useState(false);
   const [rateInputDrafts, setRateInputDrafts] = useState<Record<string, string>>({});
   const [partnerSegment, setPartnerSegment] = useState<'land' | 'sacco' | 'chama' | 'studio'>(
@@ -339,14 +338,26 @@ export default function App() {
   const bundleActive = Boolean(userProfile?.bundleActive || localBundleActive);
   const { liveRates } = useLiveSheetRates();
 
+  const [appliedSwaps, setAppliedSwaps] = useState<string[]>([]);
+
   const estimate = useMemo(() => calculateEstimate(quoteInput, liveRates), [quoteInput, liveRates]);
   const phaseCashflow = useMemo(
     () => calculate4PhaseCashflow(quoteInput, estimate),
     [quoteInput, estimate]
   );
+  const rebalancedCashflow = useMemo(
+    () =>
+      calculateRebalancedCashflow({
+        input: quoteInput,
+        estimate,
+        appliedSwaps,
+        liveRates,
+      }),
+    [quoteInput, estimate, appliedSwaps, liveRates]
+  );
   const smartSwaps = useMemo(
-    () => getSmartValueEngineeringSwaps(quoteInput, estimate),
-    [quoteInput, estimate]
+    () => getSmartValueEngineeringSwaps(quoteInput, estimate, phaseCashflow, liveRates),
+    [quoteInput, estimate, phaseCashflow, liveRates]
   );
   const auditSummary = useMemo(() => {
     if (aiQuoteAudit) {
@@ -435,6 +446,11 @@ export default function App() {
         } (${estimate.areaLabel})`
       : `${estimate.tradeName} (${estimate.areaLabel})`;
 
+    const grandTotal =
+      estimate.isSpaceBuilder && appliedSwaps.length > 0
+        ? rebalancedCashflow.rebalancedGrandTotalKsh
+        : estimate.grandTotalKsh;
+
     return {
       quoteReference: isPaid && activeReceiptRef ? activeReceiptRef : currentQuoteRef,
       projectOrTrade: projectLabel,
@@ -444,8 +460,9 @@ export default function App() {
         : undefined,
       materialsTotalKsh: estimate.materialsKsh,
       labourTotalKsh: estimate.labourKsh,
-      grandTotalKsh: estimate.grandTotalKsh,
+      grandTotalKsh: grandTotal,
       paymentStatus: isPaid ? 'Paid' : 'Estimate',
+      appliedSwapsNotes: rebalancedCashflow.appliedSwapNotes,
     };
   }, [
     bundleActive,
@@ -456,6 +473,8 @@ export default function App() {
     quoteInput.bedrooms,
     quoteInput.houseType,
     quoteInput.finishTier,
+    appliedSwaps.length,
+    rebalancedCashflow,
   ]);
 
   const showToast = (msg: string) => {
@@ -647,6 +666,12 @@ export default function App() {
       estimate,
       receiptRef: currentQuoteRef,
       isFreeTrial: true,
+      customPhases: estimate.isSpaceBuilder ? rebalancedCashflow.phases : undefined,
+      appliedSwapsSummary: rebalancedCashflow.appliedSwapNotes,
+      rebalancedGrandTotalKsh:
+        estimate.isSpaceBuilder && appliedSwaps.length > 0
+          ? rebalancedCashflow.rebalancedGrandTotalKsh
+          : undefined,
     });
     void postAppsScriptLead({
       quoteNumber: currentQuoteRef,
@@ -660,7 +685,10 @@ export default function App() {
       partner: partnerRef || undefined,
       materialsTotal: estimate.materialsKsh,
       labourTotal: estimate.labourKsh,
-      grandTotal: estimate.grandTotalKsh,
+      grandTotal:
+        estimate.isSpaceBuilder && appliedSwaps.length > 0
+          ? rebalancedCashflow.rebalancedGrandTotalKsh
+          : estimate.grandTotalKsh,
       paymentMethod: 'none',
       status: 'Estimate (Free PDF)',
       snapshot: {
@@ -697,6 +725,12 @@ export default function App() {
       input: quoteInput,
       estimate,
       receiptRef: receiptRef || userProfile?.bundleReceiptRef || 'BSK-BUNDLE',
+      customPhases: estimate.isSpaceBuilder ? rebalancedCashflow.phases : undefined,
+      appliedSwapsSummary: rebalancedCashflow.appliedSwapNotes,
+      rebalancedGrandTotalKsh:
+        estimate.isSpaceBuilder && appliedSwaps.length > 0
+          ? rebalancedCashflow.rebalancedGrandTotalKsh
+          : undefined,
     });
     showToast('Preliminary Estimate PDF downloaded.');
   };
@@ -985,22 +1019,23 @@ export default function App() {
     }
   };
 
-  const handleApplySmartSwap = (swap: SmartSwapSuggestion) => {
-    if (!swap.applyPatch) return;
-    setPreSwapInput(quoteInput);
-    setQuoteInput((prev) => ({
-      ...prev,
-      ...swap.applyPatch,
-      overrideSqm: swap.applyPatch?.livingSize ? undefined : prev.overrideSqm,
-    }));
-    showToast(`${swap.title} applied (${swap.impactLabel}).`);
+  const handleToggleSwap = (swapId: string) => {
+    setAppliedSwaps((prev) => {
+      const exists = prev.includes(swapId);
+      const next = exists ? prev.filter((id) => id !== swapId) : [...prev, swapId];
+      const swap = smartSwaps.find((s) => s.id === swapId);
+      if (exists) {
+        showToast(`Removed swap: ${swap?.title || swapId}`);
+      } else {
+        showToast(`Applied swap: ${swap?.title || swapId} (${swap?.impactLabel || ''})`);
+      }
+      return next;
+    });
   };
 
-  const handleUndoSmartSwap = () => {
-    if (!preSwapInput) return;
-    setQuoteInput(preSwapInput);
-    setPreSwapInput(null);
-    showToast('Reverted previous estimate specification.');
+  const handleResetAllSwaps = () => {
+    setAppliedSwaps([]);
+    showToast('Reset all value-engineering swaps to baseline.');
   };
 
   const handleSaveProject = async () => {
@@ -1041,7 +1076,10 @@ export default function App() {
         substructureKsh: estimate.substructureKsh,
         superstructureKsh: estimate.superstructureKsh,
         mepKsh: estimate.mepKsh,
-        grandTotalKsh: estimate.grandTotalKsh,
+        grandTotalKsh:
+          estimate.isSpaceBuilder && appliedSwaps.length > 0
+            ? rebalancedCashflow.rebalancedGrandTotalKsh
+            : estimate.grandTotalKsh,
         tradeSpecs:
           quoteInput.mode !== 'space-builder' ? quoteInput.tradeSpecs?.[quoteInput.mode] : undefined,
         appliedSpecLabels:
@@ -1520,7 +1558,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setStudioTab('estimate');
+                  setActiveTool('estimator');
                   navigate('quote');
                 }}
                 className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
@@ -1597,7 +1635,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setStudioTab('estimate');
+                  setActiveTool('estimator');
                   navigate('quote');
                 }}
                 className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
@@ -1620,7 +1658,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setStudioTab('estimate');
+                  setActiveTool('estimator');
                   navigate('quote');
                   setAiUploaderOpen(true);
                 }}
@@ -1644,7 +1682,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setStudioTab('check-quote');
+                  setActiveTool('quote_audit');
                   navigate('quote');
                 }}
                 className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
@@ -1778,6 +1816,60 @@ export default function App() {
           </div>
 
           <div className="space-y-6">
+            {activeTool === 'quote_audit' ? (
+              <FundiQuoteChecker
+                county={estimate.county}
+                onCountyChange={(code) => setQuoteInput((prev) => ({ ...prev, countyCode: code }))}
+                auditSummary={auditSummary}
+                onAuditComplete={(raw) => {
+                  setRawAuditResponse(raw);
+                  setAiQuoteAudit(null);
+                }}
+                rawAuditResponse={rawAuditResponse}
+                onExportAuditPdf={() => {
+                  if (!auditSummary) return;
+                  setPendingExportMode('audit');
+                  if (!hasSingleQuoteAccess && freeUsed) {
+                    openCheckout('single-quote', checkoutEmail, true);
+                    return;
+                  }
+                  downloadFundiAuditPdf({
+                    audit: auditSummary,
+                    receiptRef: userProfile?.bundleReceiptRef || 'BSK-AUDIT',
+                    isFreeTrial: !hasSingleQuoteAccess && !freeUsed,
+                  });
+                  if (!hasSingleQuoteAccess && !freeUsed) {
+                    setFreeUsed(true);
+                  }
+                  showToast('Quote Audit PDF downloaded.');
+                }}
+                onExportAuditSheets={async () => {
+                  if (!auditSummary) return;
+                  setSheetExporting(true);
+                  try {
+                    const accessToken = await ensureGoogleSheetsAccessToken();
+                    const exported = await exportFundiAuditToGoogleSheet({
+                      accessToken,
+                      audit: auditSummary,
+                    });
+                    setLastGoogleSheet(exported);
+                    showToast(`Exported Quote Audit to Google Sheets: "${exported.title}"`);
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : 'Google Sheets export failed.');
+                  } finally {
+                    setSheetExporting(false);
+                  }
+                }}
+                sheetExporting={sheetExporting}
+                isPaidExport={hasSingleQuoteAccess}
+                clientPhone={clientPhone}
+                onRequirePayment={() => {
+                  setPendingExportMode('audit');
+                  openCheckout('single-quote', checkoutEmail, true);
+                }}
+              />
+            ) : (
+              <div className="space-y-6">
 
               {/* Full-Width Input Controls */}
               <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-6 shadow-xl space-y-5">
@@ -2659,27 +2751,59 @@ export default function App() {
                       Estimated Total ({estimate.areaLabel})
                     </div>
                     <div className="text-2xl sm:text-3xl font-black text-amber-900 mt-0.5 font-mono-nums tabular-nums">
-                      {fmtKsh(estimate.grandTotalKsh)}
+                      {fmtKsh(
+                        estimate.isSpaceBuilder && appliedSwaps.length > 0
+                          ? rebalancedCashflow.rebalancedGrandTotalKsh
+                          : estimate.grandTotalKsh
+                      )}
                     </div>
+                    {estimate.isSpaceBuilder && rebalancedCashflow.totalSavingsKsh !== 0 && (
+                      <div
+                        className={`mt-1 text-xs font-bold font-mono-nums ${
+                          rebalancedCashflow.totalSavingsKsh > 0
+                            ? 'text-emerald-800'
+                            : 'text-amber-900'
+                        }`}
+                      >
+                        Baseline: {fmtKsh(estimate.grandTotalKsh)} ·{' '}
+                        {rebalancedCashflow.totalSavingsKsh > 0
+                          ? `Saved ${fmtKsh(rebalancedCashflow.totalSavingsKsh)}`
+                          : `+${fmtKsh(Math.abs(rebalancedCashflow.totalSavingsKsh))} Risk Protection`}
+                      </div>
+                    )}
                     <div className="mt-3 space-y-1.5 text-sm text-[#44403C] border-t border-[#D6CEC0] pt-2.5 font-mono-nums tabular-nums">
                       {estimate.isSpaceBuilder ? (
                         <>
                           <div className="flex justify-between">
                             <span className="font-sans font-medium">Substructure (Soil-adjusted)</span>
                             <span className="font-bold text-[#1C1917]">
-                              {fmtKsh(estimate.substructureKsh)}
+                              {fmtKsh(
+                                appliedSwaps.length > 0
+                                  ? rebalancedCashflow.phases[0].amountKsh
+                                  : estimate.substructureKsh
+                              )}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span className="font-sans font-medium">Superstructure &amp; Finishes</span>
                             <span className="font-bold text-[#1C1917]">
-                              {fmtKsh(estimate.superstructureKsh)}
+                              {fmtKsh(
+                                appliedSwaps.length > 0
+                                  ? rebalancedCashflow.phases[1].amountKsh +
+                                      rebalancedCashflow.phases[2].amountKsh +
+                                      Math.round(rebalancedCashflow.phases[3].amountKsh * 0.72)
+                                  : estimate.superstructureKsh
+                              )}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span className="font-sans font-medium">Plumbing &amp; Electrical (13% MEP)</span>
                             <span className="font-bold text-[#1C1917]">
-                              {fmtKsh(estimate.mepKsh)}
+                              {fmtKsh(
+                                appliedSwaps.length > 0
+                                  ? Math.round(rebalancedCashflow.phases[3].amountKsh * 0.28)
+                                  : estimate.mepKsh
+                              )}
                             </span>
                           </div>
                         </>
@@ -2710,7 +2834,10 @@ export default function App() {
                           aria-expanded={showCashflowPlan}
                           className="flex w-full items-center justify-between text-sm font-bold text-amber-900 hover:text-amber-950"
                         >
-                          <span>4-Phase Build Cashflow Plan</span>
+                          <span>
+                            4-Phase Build Cashflow Plan
+                            {appliedSwaps.length > 0 ? ' (Rebalanced)' : ''}
+                          </span>
                           <ChevronDown
                             className={`h-4 w-4 transition-transform ${
                               showCashflowPlan ? 'rotate-180' : ''
@@ -2719,7 +2846,7 @@ export default function App() {
                         </button>
                         {showCashflowPlan && (
                           <div className="mt-2.5 space-y-2 text-xs">
-                            {phaseCashflow.map((p) => (
+                            {rebalancedCashflow.phases.map((p) => (
                               <div
                                 key={p.phaseNumber}
                                 className="rounded-lg border border-[#D6CEC0] bg-[#F4EFE6] px-3 py-2"
@@ -2855,62 +2982,94 @@ export default function App() {
                 {/* Smart "Save Money" Swap Suggestions */}
                 {smartSwaps.length > 0 && (
                   <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-5 shadow-lg space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-bold uppercase tracking-wider text-amber-900">
                         Smart Save-Money &amp; Risk Swaps
                       </span>
-                      {preSwapInput && (
+                      {appliedSwaps.length > 0 && (
                         <button
                           type="button"
-                          onClick={handleUndoSmartSwap}
+                          onClick={handleResetAllSwaps}
                           className="inline-flex items-center gap-1 rounded-lg border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-1.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#DFD5C3]"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
-                          Undo Swap
+                          Reset All Swaps
                         </button>
                       )}
                     </div>
                     <div className="grid gap-3 md:grid-cols-2">
-                      {smartSwaps.map((swap) => (
-                        <div
-                          key={swap.id}
-                          className={`rounded-xl border p-3.5 space-y-2 ${
-                            swap.kind === 'risk'
-                              ? 'border-amber-700/25 bg-amber-500/10'
-                              : 'border-emerald-700/25 bg-emerald-600/10'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="text-sm font-bold text-[#1C1917]">{swap.title}</div>
-                            <span
-                              className={`font-mono-nums text-xs font-bold whitespace-nowrap ${
-                                swap.kind === 'risk' ? 'text-amber-950' : 'text-emerald-900'
-                              }`}
-                            >
-                              {swap.impactLabel}
-                            </span>
-                          </div>
-                          <p className="text-xs sm:text-sm text-[#44403C] font-medium leading-relaxed">
-                            {swap.description}
-                          </p>
-                          {swap.applyPatch && (
+                      {smartSwaps.map((swap) => {
+                        const isApplied = appliedSwaps.includes(swap.id);
+                        const isRisk = swap.kind === 'risk';
+                        return (
+                          <div
+                            key={swap.id}
+                            className={`rounded-xl p-3.5 space-y-2.5 transition ${
+                              isApplied
+                                ? isRisk
+                                  ? 'border-2 border-amber-700 bg-amber-500/20 shadow-sm'
+                                  : 'border-2 border-emerald-700 bg-emerald-600/15 shadow-sm'
+                                : isRisk
+                                ? 'border border-amber-700/25 bg-amber-500/10'
+                                : 'border border-emerald-700/25 bg-emerald-600/10'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="text-sm font-bold text-[#1C1917]">{swap.title}</div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {isApplied && (
+                                  <span
+                                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold text-[#FAF7F2] ${
+                                      isRisk ? 'bg-amber-800' : 'bg-emerald-700'
+                                    }`}
+                                  >
+                                    Applied ✓
+                                  </span>
+                                )}
+                                <span
+                                  className={`font-mono-nums text-xs font-bold whitespace-nowrap ${
+                                    isRisk ? 'text-amber-950' : 'text-emerald-900'
+                                  }`}
+                                >
+                                  {swap.impactLabel}
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-xs sm:text-sm text-[#44403C] font-medium leading-relaxed">
+                              {swap.description}
+                            </p>
                             <button
                               type="button"
-                              onClick={() => handleApplySmartSwap(swap)}
-                              className="rounded-lg border border-amber-700/30 bg-[#F4EFE6] px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-[#EAE2D3]"
+                              onClick={() => handleToggleSwap(swap.id)}
+                              className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                                isApplied
+                                  ? 'border border-[#C8BFAF] bg-[#EAE2D3] text-[#1C1917] hover:bg-[#DFD5C3]'
+                                  : isRisk
+                                  ? 'border border-amber-700/35 bg-[#F4EFE6] text-amber-950 hover:bg-amber-500/15'
+                                  : 'border border-emerald-700/35 bg-[#F4EFE6] text-emerald-950 hover:bg-emerald-600/15'
+                              }`}
                             >
-                              Apply Swap →
+                              {isApplied ? (
+                                <>
+                                  <RotateCcw className="h-3 w-3" />
+                                  Undo Swap
+                                </>
+                              ) : (
+                                'Apply Swap →'
+                              )}
                             </button>
-                          )}
-                        </div>
-                      ))}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
               </div>
             </div>
-        </section>
-      )}
+          )}
+        </div>
+      </section>
+    )}
 
       {/* VIEW: ALL 12 TRADES */}
       {view === 'trades' && (
@@ -3579,7 +3738,11 @@ export default function App() {
             Est. Total ({estimate.county.name})
           </div>
           <div className="text-sm font-extrabold text-amber-800 font-mono-nums">
-            {fmtKsh(estimate.grandTotalKsh)}
+            {fmtKsh(
+              estimate.isSpaceBuilder && appliedSwaps.length > 0
+                ? rebalancedCashflow.rebalancedGrandTotalKsh
+                : estimate.grandTotalKsh
+            )}
           </div>
         </div>
         <button
