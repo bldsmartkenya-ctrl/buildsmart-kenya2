@@ -55,7 +55,7 @@ export const TradeSixWsGuide: React.FC<TradeSixWsGuideProps> = ({
           </div>
         </div>
         <span className="text-xs font-bold text-amber-950 bg-amber-800/10 px-2.5 py-1 rounded-lg border border-amber-800/25 shrink-0 whitespace-nowrap">
-          {countyName} ({countyMultiplier.toFixed(2)}×)
+          {countyName}
         </span>
       </div>
 

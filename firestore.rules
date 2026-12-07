@@ -91,7 +91,7 @@ service cloud.firestore {
           'soilCode', 'roofType', 'finishTier', 'houseType', 'bedrooms',
           'bathrooms', 'livingSize', 'includeMep', 'singleTradeQty',
           'areaLabel', 'substructureKsh', 'superstructureKsh', 'mepKsh',
-          'grandTotalKsh', 'tradeSpecs', 'appliedSpecLabels', 'partnerRef',
+          'grandTotalKsh', 'tradeSpecs', 'appliedSpecLabels', 'appliedSwaps', 'partnerRef',
           'quoteNumber', 'customerName', 'customerEmail', 'customerPhone',
           'materialsKsh', 'labourKsh', 'status', 'receiptRef',
           'createdAt', 'updatedAt'
@@ -103,8 +103,8 @@ service cloud.firestore {
         && data.mode is string && data.mode.size() >= 2 && data.mode.size() <= 32
         && data.countyCode is string && data.countyCode.size() >= 2 && data.countyCode.size() <= 12
         && data.countyName is string && data.countyName.size() >= 2 && data.countyName.size() <= 60
-        && data.soilCode in ['red-firm', 'black-cotton', 'sloped-rocky']
-        && data.roofType in ['pitched-mabati', 'stone-coated', 'flat-slab']
+        && data.soilCode in ['red-firm', 'black-cotton', 'shallow-black-cotton', 'deep-black-cotton', 'sloped-rocky', 'rocky-ground', 'sandy-coastal']
+        && data.roofType in ['pitched-mabati', 'stone-coated', 'flat-slab', 'hidden-parapet']
         && data.finishTier in ['economy', 'standard', 'premium']
         && data.houseType in ['bungalow', 'maisonette', 'bedsitter']
         && data.bedrooms is number && data.bedrooms >= 1 && data.bedrooms <= 20
@@ -122,6 +122,11 @@ service cloud.firestore {
           data.appliedSpecLabels is list &&
           data.appliedSpecLabels.size() <= 16 &&
           (data.appliedSpecLabels.size() == 0 || data.appliedSpecLabels[0] is string)
+        ))
+        && (!('appliedSwaps' in data) || (
+          data.appliedSwaps is list &&
+          data.appliedSwaps.size() <= 12 &&
+          (data.appliedSwaps.size() == 0 || (data.appliedSwaps[0] is string && data.appliedSwaps[0].size() <= 80))
         ))
         && (!('partnerRef' in data) || (data.partnerRef is string && data.partnerRef.size() <= 64))
         && (!('quoteNumber' in data) || (data.quoteNumber is string && data.quoteNumber.size() <= 64))
@@ -473,7 +478,7 @@ service cloud.firestore {
               'finishTier', 'houseType', 'bedrooms', 'bathrooms', 'livingSize',
               'includeMep', 'singleTradeQty', 'areaLabel', 'substructureKsh',
               'superstructureKsh', 'mepKsh', 'grandTotalKsh', 'tradeSpecs',
-              'appliedSpecLabels', 'partnerRef', 'quoteNumber', 'customerName',
+              'appliedSpecLabels', 'appliedSwaps', 'partnerRef', 'quoteNumber', 'customerName',
               'customerEmail', 'customerPhone', 'materialsKsh', 'labourKsh',
               'status', 'receiptRef', 'updatedAt'
             ])

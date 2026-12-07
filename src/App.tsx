@@ -54,6 +54,7 @@ import {
   calculate4PhaseCashflow,
   calculateRebalancedCashflow,
   getSmartValueEngineeringSwaps,
+  isFullBuildMode,
 } from './data/buildUpgrades';
 import {
   compareFundiQuoteToBenchmarks,
@@ -338,9 +339,18 @@ export default function App() {
   const bundleActive = Boolean(userProfile?.bundleActive || localBundleActive);
   const { liveRates } = useLiveSheetRates();
 
-  const [appliedSwaps, setAppliedSwaps] = useState<string[]>([]);
+  const [appliedSwapsByTrade, setAppliedSwapsByTrade] = useState<Record<string, string[]>>({});
+  const activeSwapScopeKey =
+    quoteInput.mode === 'ai-floorplan-scan' || quoteInput.mode === 'space-builder'
+      ? 'space-builder'
+      : quoteInput.mode;
+  const appliedSwaps = useMemo(
+    () => appliedSwapsByTrade[activeSwapScopeKey] || [],
+    [appliedSwapsByTrade, activeSwapScopeKey]
+  );
 
   const estimate = useMemo(() => calculateEstimate(quoteInput, liveRates), [quoteInput, liveRates]);
+  const fullBuildMode = isFullBuildMode(quoteInput.mode);
   const phaseCashflow = useMemo(
     () => calculate4PhaseCashflow(quoteInput, estimate),
     [quoteInput, estimate]
@@ -359,6 +369,17 @@ export default function App() {
     () => getSmartValueEngineeringSwaps(quoteInput, estimate, phaseCashflow, liveRates),
     [quoteInput, estimate, phaseCashflow, liveRates]
   );
+  const hasActiveSwaps = rebalancedCashflow.appliedSwapNotes.length > 0;
+  const displayGrandTotalKsh = hasActiveSwaps
+    ? rebalancedCashflow.rebalancedGrandTotalKsh
+    : estimate.grandTotalKsh;
+  const displayMaterialsKsh = hasActiveSwaps
+    ? rebalancedCashflow.rebalancedMaterialsKsh
+    : estimate.materialsKsh;
+  const displayLabourKsh = hasActiveSwaps
+    ? rebalancedCashflow.rebalancedLabourKsh
+    : estimate.labourKsh;
+
   const auditSummary = useMemo(() => {
     if (aiQuoteAudit) {
       return normalizeAiAuditToSummary(aiQuoteAudit, estimate.county);
@@ -383,6 +404,21 @@ export default function App() {
       ? 'sheet-synced'
       : 'calibrated-default';
 
+    const subDisplay =
+      estimate.isSpaceBuilder && hasActiveSwaps
+        ? rebalancedCashflow.phases[0].amountKsh
+        : estimate.substructureKsh;
+    const superDisplay =
+      estimate.isSpaceBuilder && hasActiveSwaps
+        ? rebalancedCashflow.phases[1].amountKsh +
+          rebalancedCashflow.phases[2].amountKsh +
+          Math.round(rebalancedCashflow.phases[3].amountKsh * 0.72)
+        : estimate.superstructureKsh;
+    const mepDisplay =
+      estimate.isSpaceBuilder && hasActiveSwaps
+        ? Math.round(rebalancedCashflow.phases[3].amountKsh * 0.28)
+        : estimate.mepKsh;
+
     return {
       activeView: view,
       countyName: estimate.county.name,
@@ -400,16 +436,26 @@ export default function App() {
       roofType: quoteInput.roofType,
       soilCode: quoteInput.soilCode,
       includeMep: quoteInput.includeMep,
-      materialsKsh: estimate.materialsKsh,
-      labourKsh: estimate.labourKsh,
-      substructureKsh: estimate.substructureKsh,
-      superstructureKsh: estimate.superstructureKsh,
-      mepKsh: estimate.mepKsh,
-      grandTotalKsh: estimate.grandTotalKsh,
+      materialsKsh: displayMaterialsKsh,
+      labourKsh: displayLabourKsh,
+      substructureKsh: subDisplay,
+      superstructureKsh: superDisplay,
+      mepKsh: mepDisplay,
+      grandTotalKsh: displayGrandTotalKsh,
       appliedSpecLabels: estimate.appliedSpecLabels,
       rateSource,
     };
-  }, [view, quoteInput, estimate, liveRates]);
+  }, [
+    view,
+    quoteInput,
+    estimate,
+    liveRates,
+    hasActiveSwaps,
+    rebalancedCashflow,
+    displayMaterialsKsh,
+    displayLabourKsh,
+    displayGrandTotalKsh,
+  ]);
 
   const allReceipts = useMemo(() => {
     const merged = new Map<string, PurchaseReceiptDoc>();
@@ -428,9 +474,9 @@ export default function App() {
     const scopeTag = estimate.isSpaceBuilder
       ? `BLD${quoteInput.bedrooms}`
       : quoteInput.mode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-    const totalTail = String(Math.abs(Math.round(estimate.grandTotalKsh)) % 10000).padStart(4, '0');
+    const totalTail = String(Math.abs(Math.round(displayGrandTotalKsh)) % 10000).padStart(4, '0');
     return `BSK-${estimate.county.code}-${scopeTag}-${totalTail}`;
-  }, [estimate.isSpaceBuilder, estimate.county.code, estimate.grandTotalKsh, quoteInput.bedrooms, quoteInput.mode]);
+  }, [estimate.isSpaceBuilder, estimate.county.code, displayGrandTotalKsh, quoteInput.bedrooms, quoteInput.mode]);
 
   const quoteWhatsAppSummary = useMemo<QuoteWhatsAppSummary>(() => {
     const isPaid = Boolean(
@@ -446,11 +492,6 @@ export default function App() {
         } (${estimate.areaLabel})`
       : `${estimate.tradeName} (${estimate.areaLabel})`;
 
-    const grandTotal =
-      estimate.isSpaceBuilder && appliedSwaps.length > 0
-        ? rebalancedCashflow.rebalancedGrandTotalKsh
-        : estimate.grandTotalKsh;
-
     return {
       quoteReference: isPaid && activeReceiptRef ? activeReceiptRef : currentQuoteRef,
       projectOrTrade: projectLabel,
@@ -458,9 +499,9 @@ export default function App() {
       finishTierLabel: estimate.isSpaceBuilder
         ? FINISH_TIER_MAP[quoteInput.finishTier].label
         : undefined,
-      materialsTotalKsh: estimate.materialsKsh,
-      labourTotalKsh: estimate.labourKsh,
-      grandTotalKsh: grandTotal,
+      materialsTotalKsh: displayMaterialsKsh,
+      labourTotalKsh: displayLabourKsh,
+      grandTotalKsh: displayGrandTotalKsh,
       paymentStatus: isPaid ? 'Paid' : 'Estimate',
       appliedSwapsNotes: rebalancedCashflow.appliedSwapNotes,
     };
@@ -473,8 +514,10 @@ export default function App() {
     quoteInput.bedrooms,
     quoteInput.houseType,
     quoteInput.finishTier,
-    appliedSwaps.length,
-    rebalancedCashflow,
+    displayMaterialsKsh,
+    displayLabourKsh,
+    displayGrandTotalKsh,
+    rebalancedCashflow.appliedSwapNotes,
   ]);
 
   const showToast = (msg: string) => {
@@ -510,8 +553,12 @@ export default function App() {
 
       if (!user) {
         setUserProfile(null);
-        setSavedProjects([]);
         setFirestoreReceipts([]);
+        unsubProjects = subscribeSavedProjects(
+          'guest',
+          (projects) => setSavedProjects(projects),
+          (err) => console.error('Guest workspace subscription error:', err)
+        );
         return;
       }
 
@@ -666,12 +713,11 @@ export default function App() {
       estimate,
       receiptRef: currentQuoteRef,
       isFreeTrial: true,
-      customPhases: estimate.isSpaceBuilder ? rebalancedCashflow.phases : undefined,
+      customPhases: fullBuildMode ? rebalancedCashflow.phases : undefined,
       appliedSwapsSummary: rebalancedCashflow.appliedSwapNotes,
-      rebalancedGrandTotalKsh:
-        estimate.isSpaceBuilder && appliedSwaps.length > 0
-          ? rebalancedCashflow.rebalancedGrandTotalKsh
-          : undefined,
+      rebalancedGrandTotalKsh: hasActiveSwaps ? displayGrandTotalKsh : undefined,
+      rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
+      rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
     });
     void postAppsScriptLead({
       quoteNumber: currentQuoteRef,
@@ -683,12 +729,9 @@ export default function App() {
       finishTier: quoteWhatsAppSummary.finishTierLabel,
       areaLabel: estimate.areaLabel,
       partner: partnerRef || undefined,
-      materialsTotal: estimate.materialsKsh,
-      labourTotal: estimate.labourKsh,
-      grandTotal:
-        estimate.isSpaceBuilder && appliedSwaps.length > 0
-          ? rebalancedCashflow.rebalancedGrandTotalKsh
-          : estimate.grandTotalKsh,
+      materialsTotal: displayMaterialsKsh,
+      labourTotal: displayLabourKsh,
+      grandTotal: displayGrandTotalKsh,
       paymentMethod: 'none',
       status: 'Estimate (Free PDF)',
       snapshot: {
@@ -725,12 +768,11 @@ export default function App() {
       input: quoteInput,
       estimate,
       receiptRef: receiptRef || userProfile?.bundleReceiptRef || 'BSK-BUNDLE',
-      customPhases: estimate.isSpaceBuilder ? rebalancedCashflow.phases : undefined,
+      customPhases: fullBuildMode ? rebalancedCashflow.phases : undefined,
       appliedSwapsSummary: rebalancedCashflow.appliedSwapNotes,
-      rebalancedGrandTotalKsh:
-        estimate.isSpaceBuilder && appliedSwaps.length > 0
-          ? rebalancedCashflow.rebalancedGrandTotalKsh
-          : undefined,
+      rebalancedGrandTotalKsh: hasActiveSwaps ? displayGrandTotalKsh : undefined,
+      rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
+      rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
     });
     showToast('Preliminary Estimate PDF downloaded.');
   };
@@ -742,7 +784,7 @@ export default function App() {
         await downloadTradeMaterialCalculatorXlsx();
         showToast('6-in-1 Trade Calculator (.xlsx) downloaded.');
       } else {
-        await downloadHomeBuilderTrackerXlsx(estimate.grandTotalKsh);
+        await downloadHomeBuilderTrackerXlsx(displayGrandTotalKsh);
         showToast('2026 Home Builder & M-Pesa Tracker (.xlsx) downloaded.');
       }
     } catch (err) {
@@ -896,9 +938,9 @@ export default function App() {
       finishTier: quoteWhatsAppSummary.finishTierLabel,
       areaLabel: estimate.areaLabel,
       partner: partnerRef || undefined,
-      materialsTotal: estimate.materialsKsh,
-      labourTotal: estimate.labourKsh,
-      grandTotal: estimate.grandTotalKsh > 0 ? estimate.grandTotalKsh : receipt.amountKsh,
+      materialsTotal: displayMaterialsKsh,
+      labourTotal: displayLabourKsh,
+      grandTotal: displayGrandTotalKsh > 0 ? displayGrandTotalKsh : receipt.amountKsh,
       paidAmountKsh: receipt.amountKsh,
       paymentMethod: receipt.paymentMethod,
       productId: receipt.productId,
@@ -1020,45 +1062,70 @@ export default function App() {
   };
 
   const handleToggleSwap = (swapId: string) => {
-    setAppliedSwaps((prev) => {
-      const exists = prev.includes(swapId);
-      const next = exists ? prev.filter((id) => id !== swapId) : [...prev, swapId];
-      const swap = smartSwaps.find((s) => s.id === swapId);
-      if (exists) {
-        showToast(`Removed swap: ${swap?.title || swapId}`);
-      } else {
-        showToast(`Applied swap: ${swap?.title || swapId} (${swap?.impactLabel || ''})`);
-      }
-      return next;
+    const scopeKey = activeSwapScopeKey;
+    const currentList = appliedSwapsByTrade[scopeKey] || [];
+    const exists = currentList.includes(swapId);
+    const swap = smartSwaps.find((s) => s.id === swapId);
+    setAppliedSwapsByTrade((prev) => {
+      const list = prev[scopeKey] || [];
+      const nextList = list.includes(swapId)
+        ? list.filter((id) => id !== swapId)
+        : [...list, swapId];
+      return {
+        ...prev,
+        [scopeKey]: nextList,
+      };
     });
+    if (exists) {
+      showToast(`Removed swap: ${swap?.title || swapId}`);
+    } else {
+      showToast(`Applied swap: ${swap?.title || swapId} (${swap?.impactLabel || ''})`);
+    }
   };
 
   const handleResetAllSwaps = () => {
-    setAppliedSwaps([]);
+    const scopeKey = activeSwapScopeKey;
+    setAppliedSwapsByTrade((prev) => {
+      if (!(scopeKey in prev) || prev[scopeKey].length === 0) return prev;
+      return {
+        ...prev,
+        [scopeKey]: [],
+      };
+    });
     showToast('Reset all value-engineering swaps to baseline.');
   };
 
   const handleSaveProject = async () => {
-    if (!currentUser) {
-      showToast('Sign in with Google in Workspace to save projects to Cloud sync.');
-      navigate('workspace');
-      return;
-    }
+    const effectiveUid = currentUser?.uid || 'guest';
     setSavingProject(true);
     try {
       const soilLabel = SOIL_MAP[quoteInput.soilCode].label;
-      const title =
-        quoteInput.mode === 'space-builder'
-          ? `${estimate.county.name} ${quoteInput.bedrooms}-Bed ${
-              quoteInput.houseType === 'maisonette'
-                ? 'Maisonette'
-                : quoteInput.houseType === 'bedsitter'
-                ? 'Rental Block'
-                : 'Bungalow'
-            } (${soilLabel})`
-          : `${estimate.county.name} · ${estimate.tradeName}`;
+      const title = estimate.isSpaceBuilder
+        ? `${estimate.county.name} ${quoteInput.bedrooms}-Bed ${
+            quoteInput.houseType === 'maisonette'
+              ? 'Maisonette'
+              : quoteInput.houseType === 'bedsitter'
+              ? 'Rental Block'
+              : 'Bungalow'
+          } (${soilLabel})`
+        : `${estimate.county.name} · ${estimate.tradeName}`;
 
-      await saveWorkspaceProject(currentUser.uid, {
+      const subAdjusted =
+        estimate.isSpaceBuilder && hasActiveSwaps
+          ? rebalancedCashflow.phases[0].amountKsh
+          : estimate.substructureKsh;
+      const superAdjusted =
+        estimate.isSpaceBuilder && hasActiveSwaps
+          ? rebalancedCashflow.phases[1].amountKsh +
+            rebalancedCashflow.phases[2].amountKsh +
+            Math.round(rebalancedCashflow.phases[3].amountKsh * 0.72)
+          : estimate.superstructureKsh;
+      const mepAdjusted =
+        estimate.isSpaceBuilder && hasActiveSwaps
+          ? Math.round(rebalancedCashflow.phases[3].amountKsh * 0.28)
+          : estimate.mepKsh;
+
+      const result = await saveWorkspaceProject(effectiveUid, {
         title,
         mode: quoteInput.mode,
         countyCode: estimate.county.code,
@@ -1073,23 +1140,21 @@ export default function App() {
         includeMep: quoteInput.includeMep,
         singleTradeQty: quoteInput.singleTradeQty,
         areaLabel: estimate.areaLabel,
-        substructureKsh: estimate.substructureKsh,
-        superstructureKsh: estimate.superstructureKsh,
-        mepKsh: estimate.mepKsh,
-        grandTotalKsh:
-          estimate.isSpaceBuilder && appliedSwaps.length > 0
-            ? rebalancedCashflow.rebalancedGrandTotalKsh
-            : estimate.grandTotalKsh,
+        substructureKsh: subAdjusted,
+        superstructureKsh: superAdjusted,
+        mepKsh: mepAdjusted,
+        grandTotalKsh: displayGrandTotalKsh,
         tradeSpecs:
-          quoteInput.mode !== 'space-builder' ? quoteInput.tradeSpecs?.[quoteInput.mode] : undefined,
+          !estimate.isSpaceBuilder ? quoteInput.tradeSpecs?.[quoteInput.mode] : undefined,
         appliedSpecLabels:
           estimate.appliedSpecLabels.length > 0 ? estimate.appliedSpecLabels : undefined,
+        appliedSwaps: appliedSwaps.length > 0 ? appliedSwaps : undefined,
         partnerRef: partnerRef || undefined,
         quoteNumber: currentQuoteRef,
-        customerName: currentUser.displayName || undefined,
-        customerEmail: currentUser.email || checkoutEmail || undefined,
-        materialsKsh: estimate.materialsKsh,
-        labourKsh: estimate.labourKsh,
+        customerName: currentUser?.displayName || undefined,
+        customerEmail: currentUser?.email || checkoutEmail || undefined,
+        materialsKsh: displayMaterialsKsh,
+        labourKsh: displayLabourKsh,
         status: bundleActive
           ? 'Paid (Bundle)'
           : unlockedLocalProducts.has('single-quote')
@@ -1097,7 +1162,14 @@ export default function App() {
           : 'Estimate',
         receiptRef: activeReceiptRef,
       });
-      showToast('Saved to Workspace in Cloud Firestore.');
+
+      if (result.syncedToCloud) {
+        showToast('Saved to Cloud Workspace.');
+      } else if (currentUser) {
+        showToast('Saved locally in Workspace (cloud rules/connection unavailable).');
+      } else {
+        showToast('Saved locally in Workspace. Sign in with Google anytime to sync to cloud.');
+      }
     } catch (err) {
       showToast(
         getFriendlyFirestoreErrorMessage(
@@ -1112,7 +1184,7 @@ export default function App() {
 
   const handleDeleteProject = async (projectId: string) => {
     try {
-      await deleteWorkspaceProject(projectId);
+      await deleteWorkspaceProject(projectId, currentUser?.uid || 'guest');
       showToast('Project removed from Workspace.');
     } catch (err) {
       showToast(
@@ -1125,8 +1197,14 @@ export default function App() {
   };
 
   const handleLoadProject = (proj: SavedProjectDoc) => {
+    const targetMode = proj.mode || 'space-builder';
+    const targetScopeKey =
+      targetMode === 'ai-floorplan-scan' || targetMode === 'space-builder'
+        ? 'space-builder'
+        : targetMode;
+
     setQuoteInput((prev) => ({
-      mode: proj.mode || 'space-builder',
+      mode: targetMode,
       countyCode: proj.countyCode,
       houseType: proj.houseType || 'bungalow',
       bedrooms: proj.bedrooms || 3,
@@ -1138,9 +1216,13 @@ export default function App() {
       includeMep: proj.includeMep ?? true,
       singleTradeQty: proj.singleTradeQty || 120,
       tradeSpecs:
-        proj.mode && proj.mode !== 'space-builder' && proj.tradeSpecs
+        proj.mode && proj.mode !== 'space-builder' && proj.mode !== 'ai-floorplan-scan' && proj.tradeSpecs
           ? { ...(prev.tradeSpecs || {}), [proj.mode]: proj.tradeSpecs }
           : prev.tradeSpecs,
+    }));
+    setAppliedSwapsByTrade((prev) => ({
+      ...prev,
+      [targetScopeKey]: Array.isArray(proj.appliedSwaps) ? proj.appliedSwaps : [],
     }));
     navigate('quote');
     showToast(`Loaded "${proj.title}" in Quote Studio.`);
@@ -1503,10 +1585,10 @@ export default function App() {
           <section className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-6 sm:p-8 shadow-xl">
             <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-7 space-y-4">
-                <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#1C1917] headline-balance">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C1917] leading-tight headline-balance">
                   Price Your Kenyan Build in 60 Seconds—By Rooms, County &amp; Soil Type.
                 </h1>
-                <p className="text-sm sm:text-base text-[#57534E] leading-relaxed">
+                <p className="text-sm text-[#57534E] leading-relaxed">
                   Scan any architectural floor plan, check a fundi quote against 2026 county rates,
                   or launch Quote Studio across all 12 Kenyan trades—your first quote PDF is free.
                 </p>
@@ -1514,7 +1596,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setModal({ type: 'sample-pdf' })}
-                    className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-3 text-sm font-semibold text-[#1C1917] transition hover:bg-[#DFD5C3]"
+                    className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#DFD5C3]"
                   >
                     View 120 m² Sample PDF
                   </button>
@@ -1548,108 +1630,128 @@ export default function App() {
           </section>
 
           {/* 3-Card Role Path Selector */}
-          <section className="space-y-3">
-            <div className="rounded-2xl border-2 border-[#D6CEC0] bg-[#F4EFE6] px-6 py-4 shadow-md">
-              <h2 className="text-lg sm:text-xl font-black text-[#1C1917] tracking-tight">
+          <section className="space-y-4">
+            <div className="rounded-xl bg-gradient-to-r from-stone-950/75 via-stone-950/50 to-transparent px-4 py-2.5">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#FAF7F2] tracking-tight [text-shadow:0_1px_6px_rgba(12,10,9,0.75)]">
                 Who Are You? Choose Your Path
               </h2>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-3 items-stretch">
               <button
                 type="button"
                 onClick={() => {
                   setActiveTool('estimator');
                   navigate('quote');
                 }}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group flex flex-col h-full w-full text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
               >
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="rounded-lg bg-emerald-600/15 border border-emerald-700/30 px-3 py-1.5 text-sm sm:text-base font-black text-emerald-950">
+                <div className="mb-2.5 flex w-full items-center justify-between rounded-xl bg-emerald-800 border border-emerald-950/30 px-4 py-3 shadow-md transition group-hover:bg-emerald-900">
+                  <span className="text-base md:text-[15px] lg:text-lg font-extrabold tracking-tight text-[#FAF7F2] leading-snug">
                     Homeowner &amp; Diaspora
                   </span>
-                  <span className="text-xs sm:text-sm font-extrabold text-amber-950 group-hover:translate-x-0.5 transition">
-                    Start Free →
-                  </span>
                 </div>
-                <div className="text-lg sm:text-xl font-black text-[#1C1917]">Plan &amp; Track Your Build</div>
-                <p className="mt-1.5 text-xs sm:text-sm text-[#44403C] font-semibold leading-relaxed">
-                  Estimate rooms, county &amp; soil cost in 60 seconds, check fundi quotes, and
-                  track M-Pesa site spend offline.
-                </p>
+                <div className="flex flex-1 flex-col justify-between w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 shadow-md transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
+                  <div>
+                    <div className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                      Plan &amp; Track Your Build
+                    </div>
+                    <p className="mt-2 text-[13px] sm:text-sm text-[#57534E] font-normal leading-relaxed">
+                      Estimate rooms, county &amp; soil cost in 60 seconds, check fundi quotes, and
+                      track M-Pesa site spend offline.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-[#D6CEC0]/70 flex items-center justify-end">
+                    <span className="text-xs sm:text-sm font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
+                      Start Free →
+                    </span>
+                  </div>
+                </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => navigate('trades')}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group flex flex-col h-full w-full text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
               >
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="rounded-lg bg-amber-500/20 border border-amber-700/30 px-3 py-1.5 text-sm sm:text-base font-black text-amber-950">
+                <div className="mb-2.5 flex w-full items-center justify-between rounded-xl bg-[#F59E0B] border border-amber-700/40 px-4 py-3 shadow-md transition group-hover:bg-[#D97706]">
+                  <span className="text-base md:text-[15px] lg:text-lg font-extrabold tracking-tight text-[#1C1917] leading-snug">
                     Fundi &amp; Contractor
                   </span>
-                  <span className="text-xs sm:text-sm font-extrabold text-amber-950 group-hover:translate-x-0.5 transition">
-                    Open Tools →
-                  </span>
                 </div>
-                <div className="text-lg sm:text-xl font-black text-[#1C1917]">
-                  Quote Clients &amp; Count Materials
+                <div className="flex flex-1 flex-col justify-between w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 shadow-md transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
+                  <div>
+                    <div className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                      Quote Clients &amp; Count Materials
+                    </div>
+                    <p className="mt-2 text-[13px] sm:text-sm text-[#57534E] font-normal leading-relaxed">
+                      Use all 12 trade calculators, the offline 6-in-1 Excel sheet, and your partner
+                      referral link.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-[#D6CEC0]/70 flex items-center justify-end">
+                    <span className="text-xs sm:text-sm font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
+                      Open Tools →
+                    </span>
+                  </div>
                 </div>
-                <p className="mt-1.5 text-xs sm:text-sm text-[#44403C] font-semibold leading-relaxed">
-                  Use all 12 trade calculators, the offline 6-in-1 Excel sheet, and your partner
-                  referral link.
-                </p>
               </button>
 
               <button
                 type="button"
                 onClick={() => navigate('partners')}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group flex flex-col h-full w-full text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
               >
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-1.5 text-sm sm:text-base font-black text-[#1C1917]">
+                <div className="mb-2.5 flex w-full items-center justify-between rounded-xl bg-[#1C1917] border border-stone-950 px-4 py-3 shadow-md transition group-hover:bg-stone-800">
+                  <span className="text-base md:text-[15px] lg:text-lg font-extrabold tracking-tight text-[#F4EFE6] leading-snug">
                     Hardware Vendor &amp; Supplier
                   </span>
-                  <span className="text-xs sm:text-sm font-extrabold text-amber-950 group-hover:translate-x-0.5 transition">
-                    Partner Link →
-                  </span>
                 </div>
-                <div className="text-lg sm:text-xl font-black text-[#1C1917]">
-                  Turn Walk-In Quotes Into Sales
+                <div className="flex flex-1 flex-col justify-between w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 shadow-md transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
+                  <div>
+                    <div className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                      Turn Walk-In Quotes Into Sales
+                    </div>
+                    <p className="mt-2 text-[13px] sm:text-sm text-[#57534E] font-normal leading-relaxed">
+                      Give builders a free 2026 cost &amp; material estimate link at your counter or on
+                      WhatsApp.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-[#D6CEC0]/70 flex items-center justify-end">
+                    <span className="text-xs sm:text-sm font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
+                      Partner Link →
+                    </span>
+                  </div>
                 </div>
-                <p className="mt-1.5 text-xs sm:text-sm text-[#44403C] font-semibold leading-relaxed">
-                  Give builders a free 2026 cost &amp; material estimate link at your counter or on
-                  WhatsApp.
-                </p>
               </button>
             </div>
           </section>
 
           {/* 4-Step Interactive How-To Guide */}
           <section className="space-y-3">
-            <div className="rounded-2xl border-2 border-[#D6CEC0] bg-[#F4EFE6] px-6 py-4 shadow-md">
-              <h2 className="text-lg sm:text-xl font-black text-[#1C1917] tracking-tight">
+            <div className="rounded-xl bg-gradient-to-r from-stone-950/75 via-stone-950/50 to-transparent px-4 py-2.5">
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#FAF7F2] tracking-tight [text-shadow:0_1px_6px_rgba(12,10,9,0.75)]">
                 How BuildSmart Kenya Works (Click Any Step to Start)
               </h2>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-stretch">
               <button
                 type="button"
                 onClick={() => {
                   setActiveTool('estimator');
                   navigate('quote');
                 }}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group flex flex-col justify-start h-full w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-xs font-black text-amber-950">
+                <div className="flex w-full items-center justify-between gap-2 mb-2.5">
+                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-[11px] font-bold text-amber-950 whitespace-nowrap">
                     Step 01
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-amber-900 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs font-semibold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
                     Open →
                   </span>
                 </div>
-                <div className="text-base font-bold text-[#1C1917]">Pick Rooms or Trade</div>
-                <p className="mt-1.5 text-sm text-[#44403C] font-semibold leading-relaxed">
+                <div className="text-[15px] font-bold text-[#1C1917]">Pick Rooms or Trade</div>
+                <p className="mt-1.5 text-[13px] text-[#57534E] font-normal leading-relaxed">
                   Use Space Builder (or pick 1 of 12 trades), select your County, and set Soil
                   Condition.
                 </p>
@@ -1662,18 +1764,18 @@ export default function App() {
                   navigate('quote');
                   setAiUploaderOpen(true);
                 }}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group flex flex-col justify-start h-full w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-xs font-black text-amber-950">
+                <div className="flex w-full items-center justify-between gap-2 mb-2.5">
+                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-[11px] font-bold text-amber-950 whitespace-nowrap">
                     Step 02
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-amber-900 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs font-semibold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
                     Scan Drawing →
                   </span>
                 </div>
-                <div className="text-base font-bold text-[#1C1917]">Floor-Plan Scan</div>
-                <p className="mt-1.5 text-sm text-[#44403C] font-semibold leading-relaxed">
+                <div className="text-[15px] font-bold text-[#1C1917]">Floor-Plan Scan</div>
+                <p className="mt-1.5 text-[13px] text-[#57534E] font-normal leading-relaxed">
                   Have a drawing? Upload a PDF or WhatsApp photo to auto-fill bedrooms, area,
                   and roof specs.
                 </p>
@@ -1685,18 +1787,18 @@ export default function App() {
                   setActiveTool('quote_audit');
                   navigate('quote');
                 }}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group flex flex-col justify-start h-full w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-xs font-black text-amber-950">
+                <div className="flex w-full items-center justify-between gap-2 mb-2.5">
+                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-[11px] font-bold text-amber-950 whitespace-nowrap">
                     Step 03
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-amber-900 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs font-semibold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
                     Audit Free →
                   </span>
                 </div>
-                <div className="text-base font-bold text-[#1C1917]">Check Fundi Quotes</div>
-                <p className="mt-1.5 text-sm text-[#44403C] font-semibold leading-relaxed">
+                <div className="text-[15px] font-bold text-[#1C1917]">Check Fundi Quotes</div>
+                <p className="mt-1.5 text-[13px] text-[#57534E] font-normal leading-relaxed">
                   Paste WhatsApp quotes or upload receipts to spot overpricing and missing site
                   essentials.
                 </p>
@@ -1705,18 +1807,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate('workspace')}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group flex flex-col justify-start h-full w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-xs font-black text-amber-950">
+                <div className="flex w-full items-center justify-between gap-2 mb-2.5">
+                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-[11px] font-bold text-amber-950 whitespace-nowrap">
                     Step 04
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-amber-900 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs font-semibold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
                     Workspace →
                   </span>
                 </div>
-                <div className="text-base font-bold text-[#1C1917]">Save &amp; Request QS Review</div>
-                <p className="mt-1.5 text-sm text-[#44403C] font-semibold leading-relaxed">
+                <div className="text-[15px] font-bold text-[#1C1917]">Save &amp; Request QS Review</div>
+                <p className="mt-1.5 text-[13px] text-[#57534E] font-normal leading-relaxed">
                   Save your build in Workspace, recover purchases anytime, or request a BORAQS QS
                   review.
                 </p>
@@ -1734,7 +1836,7 @@ export default function App() {
               <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
                 Homeowner, Diaspora &amp; Fundi Studio
               </div>
-              <h1 className="text-2xl font-bold text-[#1C1917]">Quote Studio</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-[#1C1917]">Quote Studio</h1>
               <p className="text-xs sm:text-sm text-[#57534E]">
                 Scan a floor plan, estimate by rooms or any of the 12 trades, or audit a fundi
                 quote against 2026 county rates.
@@ -1772,7 +1874,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTool('estimator')}
-                className={`rounded-xl px-4 py-2.5 text-sm sm:text-base font-bold transition ${
+                className={`rounded-xl px-4 py-2 text-sm font-bold transition ${
                   activeTool === 'estimator'
                     ? 'bg-[#F59E0B] text-[#1C1917] shadow-sm hover:bg-[#D97706]'
                     : 'border border-[#D6CEC0] bg-[#EAE2D3] text-[#57534E] hover:bg-[#DFD5C3] hover:text-[#1C1917]'
@@ -1783,7 +1885,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTool('quote_audit')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm sm:text-base font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition ${
                   activeTool === 'quote_audit'
                     ? 'bg-emerald-700 text-[#FAF7F2] shadow-sm hover:bg-emerald-800'
                     : 'bg-emerald-600/12 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-600/20'
@@ -2747,17 +2849,13 @@ export default function App() {
 
                   <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
                     <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 text-[#1C1917]">
-                    <div className="text-sm font-bold text-[#57534E]">
+                    <div className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
                       Estimated Total ({estimate.areaLabel})
                     </div>
-                    <div className="text-2xl sm:text-3xl font-black text-amber-900 mt-0.5 font-mono-nums tabular-nums">
-                      {fmtKsh(
-                        estimate.isSpaceBuilder && appliedSwaps.length > 0
-                          ? rebalancedCashflow.rebalancedGrandTotalKsh
-                          : estimate.grandTotalKsh
-                      )}
+                    <div className="text-2xl sm:text-3xl font-extrabold text-amber-900 mt-0.5 font-mono-nums tabular-nums">
+                      {fmtKsh(displayGrandTotalKsh)}
                     </div>
-                    {estimate.isSpaceBuilder && rebalancedCashflow.totalSavingsKsh !== 0 && (
+                    {rebalancedCashflow.totalSavingsKsh !== 0 && (
                       <div
                         className={`mt-1 text-xs font-bold font-mono-nums ${
                           rebalancedCashflow.totalSavingsKsh > 0
@@ -2778,7 +2876,7 @@ export default function App() {
                             <span className="font-sans font-medium">Substructure (Soil-adjusted)</span>
                             <span className="font-bold text-[#1C1917]">
                               {fmtKsh(
-                                appliedSwaps.length > 0
+                                hasActiveSwaps
                                   ? rebalancedCashflow.phases[0].amountKsh
                                   : estimate.substructureKsh
                               )}
@@ -2788,7 +2886,7 @@ export default function App() {
                             <span className="font-sans font-medium">Superstructure &amp; Finishes</span>
                             <span className="font-bold text-[#1C1917]">
                               {fmtKsh(
-                                appliedSwaps.length > 0
+                                hasActiveSwaps
                                   ? rebalancedCashflow.phases[1].amountKsh +
                                       rebalancedCashflow.phases[2].amountKsh +
                                       Math.round(rebalancedCashflow.phases[3].amountKsh * 0.72)
@@ -2800,7 +2898,7 @@ export default function App() {
                             <span className="font-sans font-medium">Plumbing &amp; Electrical (13% MEP)</span>
                             <span className="font-bold text-[#1C1917]">
                               {fmtKsh(
-                                appliedSwaps.length > 0
+                                hasActiveSwaps
                                   ? Math.round(rebalancedCashflow.phases[3].amountKsh * 0.28)
                                   : estimate.mepKsh
                               )}
@@ -2812,21 +2910,21 @@ export default function App() {
                           <div className="flex justify-between">
                             <span className="font-sans font-medium">Estimated Materials</span>
                             <span className="font-bold text-[#1C1917]">
-                              {fmtKsh(estimate.materialsKsh)}
+                              {fmtKsh(displayMaterialsKsh)}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span className="font-sans font-medium">Estimated Fundi Labour</span>
                             <span className="font-bold text-[#1C1917]">
-                              {fmtKsh(estimate.labourKsh)}
+                              {fmtKsh(displayLabourKsh)}
                             </span>
                           </div>
                         </>
                       )}
                     </div>
 
-                    {/* Collapsed 4-Phase Build Cashflow Plan Toggle */}
-                    {estimate.isSpaceBuilder && (
+                    {/* Collapsed 4-Phase Build Cashflow Plan Toggle (Space Builder + 07. Full House Construction) */}
+                    {fullBuildMode && (
                       <div className="mt-3 border-t border-[#D6CEC0] pt-2.5">
                         <button
                           type="button"
@@ -2836,7 +2934,7 @@ export default function App() {
                         >
                           <span>
                             4-Phase Build Cashflow Plan
-                            {appliedSwaps.length > 0 ? ' (Rebalanced)' : ''}
+                            {hasActiveSwaps ? ' (Rebalanced)' : ''}
                           </span>
                           <ChevronDown
                             className={`h-4 w-4 transition-transform ${
@@ -2983,7 +3081,7 @@ export default function App() {
                 {smartSwaps.length > 0 && (
                   <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-5 shadow-lg space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-bold uppercase tracking-wider text-amber-900">
+                      <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-900">
                         Smart Save-Money &amp; Risk Swaps
                       </span>
                       {appliedSwaps.length > 0 && (
@@ -2993,7 +3091,7 @@ export default function App() {
                           className="inline-flex items-center gap-1 rounded-lg border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-1.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#DFD5C3]"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
-                          Reset All Swaps
+                          Undo All Swaps
                         </button>
                       )}
                     </div>
@@ -3015,11 +3113,13 @@ export default function App() {
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <div className="text-sm font-bold text-[#1C1917]">{swap.title}</div>
+                              <div className="text-sm font-bold text-[#1C1917] leading-snug">
+                                {swap.title}
+                              </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 {isApplied && (
                                   <span
-                                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold text-[#FAF7F2] ${
+                                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold text-[#FAF7F2] whitespace-nowrap ${
                                       isRisk ? 'bg-amber-800' : 'bg-emerald-700'
                                     }`}
                                   >
@@ -3027,7 +3127,7 @@ export default function App() {
                                   </span>
                                 )}
                                 <span
-                                  className={`font-mono-nums text-xs font-bold whitespace-nowrap ${
+                                  className={`font-mono-nums tabular-nums text-xs font-bold whitespace-nowrap ${
                                     isRisk ? 'text-amber-950' : 'text-emerald-900'
                                   }`}
                                 >
@@ -3035,7 +3135,7 @@ export default function App() {
                                 </span>
                               </div>
                             </div>
-                            <p className="text-xs sm:text-sm text-[#44403C] font-medium leading-relaxed">
+                            <p className="text-[13px] text-[#44403C] font-normal leading-relaxed">
                               {swap.description}
                             </p>
                             <button
@@ -3384,12 +3484,12 @@ export default function App() {
         <section className="mx-auto max-w-5xl px-4 py-8 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md">
             <div>
-              <h1 className="text-2xl font-bold text-[#1C1917]">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#1C1917]">
                 Workspace · Saved Projects &amp; Receipt Recovery
               </h1>
               <p className="text-sm text-[#57534E]">
-                Manage saved builds in Cloud Firestore or recover M-Pesa &amp; Card purchases
-                anytime.
+                Manage saved builds across Cloud Firestore &amp; local browser Workspace, or recover
+                M-Pesa &amp; Card purchases anytime.
               </p>
             </div>
             <span
@@ -3403,7 +3503,7 @@ export default function App() {
                 ? 'Checking Account...'
                 : currentUser
                 ? `${currentUser.email || 'Signed In'} · Cloud Sync`
-                : 'Guest Session'}
+                : 'Guest Session · Local Workspace'}
             </span>
           </div>
 
@@ -3529,25 +3629,47 @@ export default function App() {
               </button>
             </div>
 
-            {!currentUser ? (
-              <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 text-xs text-[#57534E]">
-                Sign in with Google above to view and save projects across devices.
+            {!currentUser && savedProjects.length > 0 && (
+              <div className="rounded-xl border border-amber-700/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-950">
+                Showing builds saved locally in this browser. Sign in with Google above to sync
+                across devices.
               </div>
-            ) : savedProjects.length === 0 ? (
+            )}
+
+            {savedProjects.length === 0 ? (
               <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 text-xs text-[#57534E]">
                 No saved builds yet. Open Quote Studio and click &ldquo;Save to Workspace&rdquo;.
+                {!currentUser &&
+                  ' Projects save locally in this browser automatically, or sign in with Google for cloud sync.'}
               </div>
             ) : (
               <div className="space-y-2">
                 {savedProjects.map((p) => {
                   const soilLabel = SOIL_MAP[p.soilCode]?.label || p.soilCode;
+                  const swapCount = Array.isArray(p.appliedSwaps) ? p.appliedSwaps.length : 0;
                   return (
                     <div
                       key={p.id}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3.5"
                     >
                       <div>
-                        <div className="text-sm font-bold text-[#1C1917]">{p.title}</div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-[#1C1917]">{p.title}</span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                              p.storageSource === 'cloud'
+                                ? 'bg-emerald-600/15 text-emerald-800'
+                                : 'bg-stone-500/15 text-[#57534E]'
+                            }`}
+                          >
+                            {p.storageSource === 'cloud' ? 'Cloud' : 'Local'}
+                          </span>
+                          {swapCount > 0 && (
+                            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                              {swapCount} Swap{swapCount === 1 ? '' : 's'}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-[#57534E]">
                           {p.countyName} · {soilLabel} · {p.areaLabel}
                         </div>
@@ -3737,12 +3859,8 @@ export default function App() {
           <div className="text-[11px] font-medium text-[#57534E]">
             Est. Total ({estimate.county.name})
           </div>
-          <div className="text-sm font-extrabold text-amber-800 font-mono-nums">
-            {fmtKsh(
-              estimate.isSpaceBuilder && appliedSwaps.length > 0
-                ? rebalancedCashflow.rebalancedGrandTotalKsh
-                : estimate.grandTotalKsh
-            )}
+          <div className="text-sm font-extrabold text-amber-800 font-mono-nums tabular-nums">
+            {fmtKsh(displayGrandTotalKsh)}
           </div>
         </div>
         <button
@@ -4041,7 +4159,7 @@ export default function App() {
                   This will overwrite cells in the Quote Summary, 4-Phase Cashflow, and Material
                   Benchmarks tabs with your current Quote Studio estimate (
                   <strong className="font-mono-nums text-amber-800">
-                    {fmtKsh(estimate.grandTotalKsh)}
+                    {fmtKsh(displayGrandTotalKsh)}
                   </strong>
                   ).
                 </p>

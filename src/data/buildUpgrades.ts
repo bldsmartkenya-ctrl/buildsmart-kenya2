@@ -7,6 +7,8 @@ import {
   SOIL_CONFIGS,
   type EstimateInput,
   type EstimateOutput,
+  type RoofTypeId,
+  type SoilCodeId,
 } from './kenyaCatalog';
 
 export interface PhaseCashflowItem {
@@ -27,13 +29,400 @@ export interface SmartSwapSuggestion {
   applyPatch?: Partial<EstimateInput>;
 }
 
+export interface RebalancedEstimateResult {
+  phases: PhaseCashflowItem[];
+  rebalancedGrandTotalKsh: number;
+  rebalancedMaterialsKsh: number;
+  rebalancedLabourKsh: number;
+  totalSavingsKsh: number;
+  appliedSwapNotes: string[];
+}
+
+interface SingleTradeSwapSpec {
+  id: string;
+  title: string;
+  description: string;
+  kind: 'savings' | 'risk';
+  pct: number; // positive proportion of trade total (e.g. 0.24 = 24%)
+  riskVerb?: string;
+}
+
+export function isFullBuildMode(mode: string): boolean {
+  return mode === 'space-builder' || mode === 'ai-floorplan-scan' || mode === 'form07';
+}
+
+function getEffectiveFullBuildParams(input: EstimateInput): {
+  roofType: RoofTypeId;
+  soilCode: SoilCodeId;
+  isEconomyFinish: boolean;
+  isMaisonette: boolean;
+  includeMep: boolean;
+} {
+  if (input.mode !== 'form07') {
+    return {
+      roofType: input.roofType,
+      soilCode: input.soilCode,
+      isEconomyFinish: input.finishTier === 'economy',
+      isMaisonette: input.houseType === 'maisonette',
+      includeMep: input.includeMep,
+    };
+  }
+
+  const specs = input.tradeSpecs?.form07 || {};
+  const roofChoice = String(specs.roofChoice || 'mabati-g28');
+  const soilTerrain = String(specs.soilTerrain || 'red-flat');
+  const finishTier = String(specs.finishTier || 'standard-homeowner');
+  const structureType = String(specs.structureType || 'bungalow');
+  const includeMep = Boolean(specs.includeMep13 ?? true);
+
+  const roofType: RoofTypeId =
+    roofChoice === 'flat-waterproof'
+      ? 'flat-slab'
+      : roofChoice === 'stone-coated'
+      ? 'stone-coated'
+      : 'pitched-mabati';
+
+  const soilCode: SoilCodeId =
+    soilTerrain === 'black-cotton'
+      ? 'black-cotton'
+      : soilTerrain === 'coastal-saline'
+      ? 'sandy-coastal'
+      : soilTerrain === 'rocky-murram' || soilTerrain === 'sloped-retaining'
+      ? 'rocky-ground'
+      : 'red-firm';
+
+  return {
+    roofType,
+    soilCode,
+    isEconomyFinish: finishTier === 'economy-rental',
+    isMaisonette: structureType === 'maisonette' || structureType === 'townhouse-villa',
+    includeMep,
+  };
+}
+
+function isBlackCottonSoil(soilCode: SoilCodeId): boolean {
+  return (
+    soilCode === 'black-cotton' ||
+    soilCode === 'shallow-black-cotton' ||
+    soilCode === 'deep-black-cotton'
+  );
+}
+
+/**
+ * Computes a phase/trade-scoped adjustment rounded to the nearest KSh 500
+ * and strictly capped at <= 40% of the affected phase/trade cost.
+ */
+function computeBoundedDelta(affectedScopeCostKsh: number, pct: number): number {
+  const safeCost = Math.max(0, affectedScopeCostKsh);
+  if (safeCost <= 0) return 0;
+  const maxAllowedRounded = Math.floor((safeCost * 0.4) / 500) * 500;
+  const rawRounded = Math.round((safeCost * pct) / 500) * 500;
+  if (maxAllowedRounded >= 500) {
+    return Math.min(maxAllowedRounded, Math.max(500, rawRounded));
+  }
+  return Math.min(Math.round(safeCost * 0.4), Math.max(0, Math.round(safeCost * pct)));
+}
+
+const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
+  form01: [
+    {
+      id: 'form01-save-28g-box',
+      title: 'Switch to 28-Gauge Box Profile Mabati (vs. Stone-Coated Tiles)',
+      description:
+        'Use KEBS-certified 28G colored box-profile sheets on treated cypress trusses to cut material & labor outlay while keeping a 25+ year lifespan.',
+      kind: 'savings',
+      pct: 0.24,
+    },
+    {
+      id: 'form01-save-roof-pitch',
+      title: 'Optimize Roof Pitch & Overhang Geometry',
+      description:
+        'Reduce truss timber wastage by adopting a clean gable/simple hip design with 600mm eaves.',
+      kind: 'savings',
+      pct: 0.11,
+    },
+    {
+      id: 'form01-risk-tanalith-flashing',
+      title: 'Add Full Tanalith Timber Treatment & Heavy Gauge Flashing',
+      description:
+        'Prevents borers/termites in cypress trusses and eliminates valley/ridge leakage during heavy rains.',
+      kind: 'risk',
+      pct: 0.08,
+      riskVerb: 'Protect Roof',
+    },
+  ],
+  form02: [
+    {
+      id: 'form02-save-machine-cut',
+      title: 'Use Quarry-Dressed Machine-Cut Stones (6×9) with Reinforced Ring Beam',
+      description:
+        'Standardize stone dimensions to reduce mortar thickness and plaster leveling costs later.',
+      kind: 'savings',
+      pct: 0.14,
+    },
+    {
+      id: 'form02-risk-black-cotton',
+      title: 'Upgrade Substructure for Black Cotton / Expansive Soil',
+      description:
+        'Deepen strip excavation to firm murram with Y12 reinforcement and hardcore fill to stop differential settlement.',
+      kind: 'risk',
+      pct: 0.25,
+      riskVerb: 'Prevent Cracks',
+    },
+    {
+      id: 'form02-risk-dpm-dpc',
+      title: 'Include Heavy-Duty 1000-Gauge DPM & Bituminous DPC',
+      description:
+        'Blocks rising damp from damaging lower wall plaster and paint.',
+      kind: 'risk',
+      pct: 0.05,
+      riskVerb: 'Moisture Shield',
+    },
+  ],
+  form03: [
+    {
+      id: 'form03-save-60mm-blocks',
+      title: 'Use 60mm Heavy-Duty Interlocking Blocks (vs. 80mm Commercial)',
+      description:
+        '60mm blocks on compacted quarry dust and hardcore handle standard residential cars and SUVs at lower cost.',
+      kind: 'savings',
+      pct: 0.16,
+    },
+    {
+      id: 'form03-save-phase-backyard',
+      title: 'Phase Backyard & Side-Path Paving to Post-Move-In',
+      description:
+        'Pave the main driveway and parking apron first; defer perimeter walkways until after occupation.',
+      kind: 'savings',
+      pct: 0.28,
+    },
+    {
+      id: 'form03-risk-kerbs-drainage',
+      title: 'Add Concrete Edge Kerbs & Storm-Water Drainage Channels',
+      description:
+        'Locks outer cabro blocks in place so edges do not spread or sink during rainy seasons.',
+      kind: 'risk',
+      pct: 0.1,
+      riskVerb: 'Prevent Shifting',
+    },
+  ],
+  form04: [
+    {
+      id: 'form04-save-precast-biodigester',
+      title: 'Install Precast Anaerobic Biodigester (vs. Full Masonry Septic + Soakpit)',
+      description:
+        'Requires a smaller footprint, faster 2-day installation, and eliminates recurring exhauster costs.',
+      kind: 'savings',
+      pct: 0.22,
+    },
+    {
+      id: 'form04-save-baffle-walls',
+      title: 'Use Concrete Block Baffle Walls with Waterproof Plaster',
+      description:
+        'Cuts formwork and curing time while maintaining structural watertight integrity.',
+      kind: 'savings',
+      pct: 0.12,
+    },
+    {
+      id: 'form04-risk-vehicle-slab',
+      title: 'Add Heavy-Duty Reinforced Top Slab (Vehicle-Load Rated)',
+      description:
+        'Essential if the tank sits near a parking area or driveway to prevent slab collapse.',
+      kind: 'risk',
+      pct: 0.14,
+      riskVerb: 'Driveway Safe',
+    },
+  ],
+  form05: [
+    {
+      id: 'form05-save-vinyl-matt',
+      title: 'Use Washable Vinyl Matt Interior + Weatherguard Exterior (2-Coat System)',
+      description:
+        'Skip expensive textured/decorative finishes on secondary rooms while keeping durable weather protection outside.',
+      kind: 'savings',
+      pct: 0.15,
+    },
+    {
+      id: 'form05-save-feature-gypsum-skim',
+      title: 'Apply Gypsum Skimming Only on Feature & Living Room Walls',
+      description:
+        'Use smooth sand-cement plaster finish with quality undercoat in bedrooms and corridors.',
+      kind: 'savings',
+      pct: 0.18,
+    },
+    {
+      id: 'form05-risk-alkali-primer',
+      title: 'Add Alkali-Resistant Primer & Anti-Fungal Exterior Undercoat',
+      description:
+        'Prevents fresh cement plaster lime-burn and coastal/highland damp blistering.',
+      kind: 'risk',
+      pct: 0.09,
+      riskVerb: 'Stop Peeling',
+    },
+  ],
+  form06: [
+    {
+      id: 'form06-save-alu-flush',
+      title: 'Use Standard Powder-Coated Aluminium Casements + Flush Interior Doors',
+      description:
+        'Keep solid mahogany/steel security doors for main entrances while using durable flush doors internally.',
+      kind: 'savings',
+      pct: 0.24,
+    },
+    {
+      id: 'form06-save-standard-sizes',
+      title: 'Standardize Window Sizes (1500×1200mm & 1200×1200mm)',
+      description:
+        'Eliminates custom fabrication surcharges and cuts glass off-cut waste.',
+      kind: 'savings',
+      pct: 0.12,
+    },
+    {
+      id: 'form06-risk-security-glazing',
+      title: 'Upgrade to 6mm Laminated Security Glass & Heavy-Duty Burglar Grilles',
+      description:
+        'Strengthens ground-floor security and reduces acoustic street noise.',
+      kind: 'risk',
+      pct: 0.15,
+      riskVerb: 'Security Upgrade',
+    },
+  ],
+  form08: [
+    {
+      id: 'form08-save-local-ceramic',
+      title: 'Use Local Ceramic Floor & Wall Tiles (vs. Imported Porcelain)',
+      description:
+        'Use quality Kenyan/East African ceramic tiles in bedrooms and living areas while reserving porcelain for heavy-traffic foyers.',
+      kind: 'savings',
+      pct: 0.26,
+    },
+    {
+      id: 'form08-save-screed-utility',
+      title: 'Use Cement Screed / Terrazzo Finish in Utility, Store & DSQ Areas',
+      description:
+        'Reduces tile square meterage, adhesive bags, and tiling labor in back-of-house zones.',
+      kind: 'savings',
+      pct: 0.14,
+    },
+    {
+      id: 'form08-risk-waterproof-tanking',
+      title: 'Add Waterproof Tanking Membrane in All Wet Areas',
+      description:
+        'Prevents shower and balcony moisture from seeping into adjacent bedroom walls and downstairs ceilings.',
+      kind: 'risk',
+      pct: 0.08,
+      riskVerb: 'Stop Leaks',
+    },
+  ],
+  form09: [
+    {
+      id: 'form09-save-flat-gypsum',
+      title: 'Flat Gypsum Board Ceiling with Simple Cornice (vs. Multi-Level Bulkheads)',
+      description:
+        'Clean flat ceilings dramatically cut steel stud framing, LED cove wastage, and artisan skimming days.',
+      kind: 'savings',
+      pct: 0.28,
+    },
+    {
+      id: 'form09-save-pvc-wet-zones',
+      title: 'Use Treated T&G / PVC Ceiling in Verandahs, Bathrooms & Store',
+      description:
+        'Faster installation and zero gypsum moisture damage in humid areas.',
+      kind: 'savings',
+      pct: 0.12,
+    },
+    {
+      id: 'form09-risk-green-gypsum',
+      title: 'Upgrade to Moisture-Resistant (Green) Gypsum & Heavy Gauge Furring',
+      description:
+        'Prevents ceiling bowing and mold spots near roofs and damp bathrooms.',
+      kind: 'risk',
+      pct: 0.1,
+      riskVerb: 'Prevent Sagging',
+    },
+  ],
+  form10: [
+    {
+      id: 'form10-save-melamine-granite',
+      title: 'Use High-Density Melamine MDF Carcass + Granite Worktop (vs. Solid Hardwood)',
+      description:
+        'Delivers a sleek modern finish with durable local granite tops at a fraction of mahogany joinery cost.',
+      kind: 'savings',
+      pct: 0.27,
+    },
+    {
+      id: 'form10-save-base-first',
+      title: 'Install Base Cabinets & Worktop First; Defer Overhead Wall Units',
+      description:
+        'Get a fully functional kitchen on move-in day and add upper cabinets later from monthly cashflow.',
+      kind: 'savings',
+      pct: 0.22,
+    },
+    {
+      id: 'form10-risk-marine-sink-hinges',
+      title: 'Add Marine-Board Sink Base & Soft-Close Heavy-Duty Hinges',
+      description:
+        'Prevents particle-board swelling from plumbing drips and stops cabinet door alignment sag.',
+      kind: 'risk',
+      pct: 0.09,
+      riskVerb: 'Waterproof Sink',
+    },
+  ],
+  form11: [
+    {
+      id: 'form11-save-kebs-ppr',
+      title: 'Use KEBS-Certified PPR Piping + Standard Local Sanitary Ware',
+      description:
+        'Skip imported designer cisterns while keeping leak-free heat-welded PPR hot/cold supply lines.',
+      kind: 'savings',
+      pct: 0.24,
+    },
+    {
+      id: 'form11-save-back-to-back-wet',
+      title: 'Group Wet Areas (Back-to-Back Kitchen & Bathrooms)',
+      description:
+        'Shortens drainage runs, soil stacks, and hot-water waiting time while cutting pipework wastage.',
+      kind: 'savings',
+      pct: 0.13,
+    },
+    {
+      id: 'form11-risk-elevated-tank-pump',
+      title: 'Add 1,000L–2,000L Elevated Water Tank, Pressure Pump & Non-Return Valves',
+      description:
+        'Protects household supply during municipal rationing and prevents backflow contamination.',
+      kind: 'risk',
+      pct: 0.16,
+      riskVerb: 'Water Security',
+    },
+  ],
+  // Trade 12 (Electrical & Lighting) strictly uses only the 2 Save Swaps specified
+  form12: [
+    {
+      id: 'form12-save-led-battens',
+      title: 'Standardize Conduit Points + LED Battens/Downlights (Defer Chandeliers)',
+      description:
+        'Complete all concealed first-fix wiring and MCB boards properly now; fit designer pendants later.',
+      kind: 'savings',
+      pct: 0.21,
+    },
+    {
+      id: 'form12-save-optimize-sockets',
+      title: 'Optimize Socket & Two-Way Switch Count per Room',
+      description:
+        'Avoid redundant switch drops and excess twin sockets while keeping dedicated cooker & shower isolator circuits.',
+      kind: 'savings',
+      pct: 0.11,
+    },
+  ],
+};
+
 export function calculate4PhaseCashflow(
   input: EstimateInput,
   estimate: EstimateOutput
 ): PhaseCashflowItem[] {
   const grandTotal = Math.max(1, estimate.grandTotalKsh);
 
-  if (!estimate.isSpaceBuilder) {
+  if (!isFullBuildMode(input.mode)) {
     return [
       {
         phaseNumber: 1,
@@ -72,22 +461,37 @@ export function calculate4PhaseCashflow(
     ];
   }
 
-  const roofConfig = ROOF_STYLE_CONFIGS[input.roofType] || ROOF_STYLE_CONFIGS['pitched-mabati'];
-  const soilConfig = SOIL_CONFIGS[input.soilCode] || SOIL_CONFIGS['red-firm'];
+  const effective = getEffectiveFullBuildParams(input);
+  const roofConfig =
+    ROOF_STYLE_CONFIGS[effective.roofType] || ROOF_STYLE_CONFIGS['pitched-mabati'];
+  const soilConfig = SOIL_CONFIGS[effective.soilCode] || SOIL_CONFIGS['red-firm'];
 
-  // Baseline from estimate.sqm, regional rate, and roof style weights
-  const regionalRate = FINISH_TIER_MAP[input.finishTier].ratePerSqm * estimate.county.multiplier;
-  const baselineTotal = Math.round(estimate.sqm * regionalRate * roofConfig.totalMultiplier);
+  let phase1Ksh: number;
+  let phase2Ksh: number;
+  let phase3Ksh: number;
+  let phase4Ksh: number;
 
-  const phase1Ksh = Math.max(0, estimate.substructureKsh);
-  const phase2Ksh = Math.round(baselineTotal * roofConfig.weights.phase2);
-  const phase3Ksh = Math.round(baselineTotal * roofConfig.weights.phase3);
-  // Ensure Phase 4 absorbs any minor rounding remainder so Phases 1-4 sum identically to grandTotal
-  const phase4Ksh = Math.max(0, grandTotal - phase1Ksh - phase2Ksh - phase3Ksh);
+  if (estimate.isSpaceBuilder) {
+    const regionalRate =
+      FINISH_TIER_MAP[input.finishTier].ratePerSqm * estimate.county.multiplier;
+    const baselineTotal = Math.round(
+      estimate.sqm * regionalRate * roofConfig.totalMultiplier
+    );
+    phase1Ksh = Math.max(0, estimate.substructureKsh);
+    phase2Ksh = Math.round(baselineTotal * roofConfig.weights.phase2);
+    phase3Ksh = Math.round(baselineTotal * roofConfig.weights.phase3);
+    phase4Ksh = Math.max(0, grandTotal - phase1Ksh - phase2Ksh - phase3Ksh);
+  } else {
+    // 07. Full House Construction uses the unified 4-phase roof & soil weighting
+    phase1Ksh = Math.round(grandTotal * roofConfig.weights.phase1);
+    phase2Ksh = Math.round(grandTotal * roofConfig.weights.phase2);
+    phase3Ksh = Math.round(grandTotal * roofConfig.weights.phase3);
+    phase4Ksh = Math.max(0, grandTotal - phase1Ksh - phase2Ksh - phase3Ksh);
+  }
 
   const phase2Scope =
     roofConfig.phase2Subtitle ||
-    (input.houseType === 'maisonette'
+    (effective.isMaisonette
       ? 'Ground & upper walling, columns, suspended slab & lintels'
       : 'Machine-cut stone walling, hoop iron & ring beam');
 
@@ -117,14 +521,13 @@ export function calculate4PhaseCashflow(
     {
       phaseNumber: 4 as const,
       label: 'Phase 4: Finishes & MEP',
-      scopeHint: input.includeMep
+      scopeHint: effective.includeMep
         ? 'Plaster, tiling, paint, cabinetry & 13% plumbing/electrical'
         : 'Plaster, screeding, tiling, painting & cabinetry',
       amountKsh: phase4Ksh,
     },
   ];
 
-  // Dynamic percentage badges: Math.round((phaseCost / grandTotal) * 100), adjust Phase 4 by remainder
   const p1Pct = Math.round((phase1Ksh / grandTotal) * 100);
   const p2Pct = Math.round((phase2Ksh / grandTotal) * 100);
   const p3Pct = Math.round((phase3Ksh / grandTotal) * 100);
@@ -137,51 +540,98 @@ export function calculate4PhaseCashflow(
   }));
 }
 
+function getMabatiBaselineInput(input: EstimateInput): EstimateInput {
+  if (input.mode === 'form07') {
+    return {
+      ...input,
+      tradeSpecs: {
+        ...(input.tradeSpecs || {}),
+        form07: {
+          ...(input.tradeSpecs?.form07 || {}),
+          roofChoice: 'mabati-g28',
+        },
+      },
+    };
+  }
+  return {
+    ...input,
+    roofType: 'pitched-mabati',
+  };
+}
+
 export function getSmartValueEngineeringSwaps(
   input: EstimateInput,
   estimate: EstimateOutput,
   basePhases?: PhaseCashflowItem[],
   liveRates?: LiveRatesMap | null
 ): SmartSwapSuggestion[] {
-  if (!estimate.isSpaceBuilder) {
-    return [];
+  // Trades 01-06 and 08-12: Trade-scoped savings & risk swaps strictly capped at <= 40% of trade cost
+  if (!isFullBuildMode(input.mode)) {
+    const specs = SINGLE_TRADE_SWAP_CATALOG[input.mode];
+    if (!specs || specs.length === 0) return [];
+    const tradeTotal = Math.max(0, estimate.grandTotalKsh);
+    return specs.map((spec) => {
+      const amount = computeBoundedDelta(tradeTotal, spec.pct);
+      const isRisk = spec.kind === 'risk';
+      return {
+        id: spec.id,
+        title: spec.title,
+        description: spec.description,
+        deltaKsh: isRisk ? amount : -amount,
+        impactLabel: isRisk
+          ? `${spec.riskVerb || 'Protect Build'} (+${fmtKsh(amount)})`
+          : `Save ${fmtKsh(amount)}`,
+        kind: spec.kind,
+      };
+    });
   }
 
+  // Unified 07. Full House Construction & Space Builder / AI Floor Plan swaps
+  const effective = getEffectiveFullBuildParams(input);
   const phases = basePhases || calculate4PhaseCashflow(input, estimate);
   const phase1Cost = phases[0]?.amountKsh || estimate.substructureKsh;
+  const phase1To3Cost =
+    (phases[0]?.amountKsh || 0) +
+    (phases[1]?.amountKsh || 0) +
+    (phases[2]?.amountKsh || 0);
   const phase4Cost = phases[3]?.amountKsh || estimate.mepKsh;
 
   const suggestions: SmartSwapSuggestion[] = [];
 
-  // Swap A — "Value-Engineer Finishes to Economy Spec (Same Shell)" (Show when Standard or Premium)
-  if (input.finishTier === 'standard' || input.finishTier === 'premium') {
-    const rawSavings = Math.round((phase4Cost * 0.35) / 500) * 500;
-    const savings = Math.max(10000, Math.min(Math.round(phase4Cost * 0.45), rawSavings));
-    suggestions.push({
-      id: 'swap-a-economy-finishes',
-      title: 'Value-Engineer Finishes to Economy Spec (Same Shell)',
-      description:
-        'Swap imported tiles, luxury sanitaryware & custom wardrobes for durable Kenyan ceramic tiles, flush doors & standard MEP without shrinking built area.',
-      deltaKsh: -savings,
-      impactLabel: `Save ${fmtKsh(savings)}`,
-      kind: 'savings',
-    });
+  // Save Swap 1 — Economy Spec: 32% of Phase 4 ONLY (when non-economy tier)
+  if (!effective.isEconomyFinish) {
+    const savings = computeBoundedDelta(phase4Cost, 0.32);
+    if (savings > 0) {
+      suggestions.push({
+        id: 'swap-a-economy-finishes',
+        title: 'Value-Engineer Finishes to Economy Spec (Same Shell)',
+        description:
+          'Swap imported tiles, luxury sanitaryware & custom wardrobes for durable Kenyan ceramic tiles, flush doors & standard MEP without shrinking built area.',
+        deltaKsh: -savings,
+        impactLabel: `Save ${fmtKsh(savings)}`,
+        kind: 'savings',
+      });
+    }
   }
 
-  // Swap B — "Switch Roof to Pitched 28G Mabati (1.00×)" (Show when non-pitched roof)
-  if (input.roofType !== 'pitched-mabati') {
-    const mabatiEst = calculateEstimate({ ...input, roofType: 'pitched-mabati' }, liveRates);
-    const savings = Math.max(0, estimate.grandTotalKsh - mabatiEst.grandTotalKsh);
+  // Save Swap 2 — Switch Roof to 28G Pitched Mabati (when Flat Slab or Stone-Coated Tiles/non-pitched selected)
+  if (effective.roofType !== 'pitched-mabati') {
+    const mabatiInput = getMabatiBaselineInput(input);
+    const mabatiEst = calculateEstimate(mabatiInput, liveRates);
+    const mabatiPhases = calculate4PhaseCashflow(mabatiInput, mabatiEst);
+    const mabatiP13 =
+      (mabatiPhases[0]?.amountKsh || 0) +
+      (mabatiPhases[1]?.amountKsh || 0) +
+      (mabatiPhases[2]?.amountKsh || 0);
+    const rawP13Diff = Math.max(0, phase1To3Cost - mabatiP13);
+    const maxCapP13 = Math.floor((phase1To3Cost * 0.4) / 500) * 500;
+    const roundedDiff = Math.round(rawP13Diff / 500) * 500;
+    const savings = Math.min(maxCapP13, roundedDiff);
+
     if (savings > 0) {
-      const fromRoof =
-        input.roofType === 'flat-slab'
-          ? 'Flat Concrete Slab'
-          : input.roofType === 'stone-coated'
-          ? 'Stone-Coated Tiles'
-          : 'Hidden / Parapet Roof';
       suggestions.push({
         id: 'swap-b-roof-mabati',
-        title: `Switch Roof from ${fromRoof} to Pitched 28G Mabati (1.00×)`,
+        title: 'Switch Roof to 28G Pitched Mabati (1.00×)',
         description:
           'Pitched Gauge 28 Box Profile mabati eliminates heavy concrete slab dead-loads and specialized tile battens, drastically reducing timber and structural steel costs.',
         deltaKsh: -savings,
@@ -191,37 +641,23 @@ export function getSmartValueEngineeringSwaps(
     }
   }
 
-  // Swap C — "Defer Non-Essential External & Joinery Works" (Always available cashflow option)
-  const deferSavings = Math.max(10000, Math.round((phase4Cost * 0.20) / 500) * 500);
-  suggestions.push({
-    id: 'swap-c-defer-joinery',
-    title: 'Defer Non-Essential External & Joinery Works',
-    description:
-      'Move in sooner by postponing bedroom wardrobes, decorative pergolas, paving blocks, and perimeter gate until after practical handover.',
-    deltaKsh: -deferSavings,
-    impactLabel: `Save ${fmtKsh(deferSavings)}`,
-    kind: 'savings',
-  });
-
-  // Risk Swap D — "Reinforced Raft / Pad Foundation Upgrade" (Show on black cotton soil)
-  const isBlackCotton =
-    input.soilCode === 'black-cotton' ||
-    input.soilCode === 'shallow-black-cotton' ||
-    input.soilCode === 'deep-black-cotton';
-  if (isBlackCotton) {
-    const addedCost = Math.max(15000, Math.round((phase1Cost * 0.18) / 500) * 500);
-    suggestions.push({
-      id: 'risk-d-raft-foundation',
-      title: 'Reinforced Raft / Pad Foundation Upgrade',
-      description:
-        'Expansive black cotton soils heave during rains. Adding high-tensile Y12/Y16 rebar reinforcement and a rigid ground beam raft eliminates foundation settlement cracks.',
-      deltaKsh: addedCost,
-      impactLabel: `Protect Shell (+${fmtKsh(addedCost)})`,
-      kind: 'risk',
-    });
+  // Risk Swap 3 — Reinforced Strip/Pad Foundation Upgrade (+18% of Phase 1 when Black Cotton soil)
+  if (isBlackCottonSoil(effective.soilCode)) {
+    const addedCost = computeBoundedDelta(phase1Cost, 0.18);
+    if (addedCost > 0) {
+      suggestions.push({
+        id: 'risk-d-raft-foundation',
+        title: 'Add Reinforced Strip/Pad Foundation Upgrade',
+        description:
+          'Expansive black cotton soils heave during rains. Adding high-tensile Y12/Y16 rebar reinforcement and a rigid strip/pad ground beam stops foundation settlement cracks.',
+        deltaKsh: addedCost,
+        impactLabel: `Protect Shell (+${fmtKsh(addedCost)})`,
+        kind: 'risk',
+      });
+    }
   }
 
-  return suggestions.slice(0, 4);
+  return suggestions;
 }
 
 export function calculateRebalancedCashflow(params: {
@@ -229,22 +665,69 @@ export function calculateRebalancedCashflow(params: {
   estimate: EstimateOutput;
   appliedSwaps: string[];
   liveRates?: LiveRatesMap | null;
-}): {
-  phases: PhaseCashflowItem[];
-  rebalancedGrandTotalKsh: number;
-  totalSavingsKsh: number;
-  appliedSwapNotes: string[];
-} {
-  const basePhases = calculate4PhaseCashflow(params.input, params.estimate);
-  if (!params.estimate.isSpaceBuilder || params.appliedSwaps.length === 0) {
+}): RebalancedEstimateResult {
+  const { input, estimate, appliedSwaps, liveRates } = params;
+  const basePhases = calculate4PhaseCashflow(input, estimate);
+
+  if (appliedSwaps.length === 0) {
     return {
       phases: basePhases,
-      rebalancedGrandTotalKsh: params.estimate.grandTotalKsh,
+      rebalancedGrandTotalKsh: estimate.grandTotalKsh,
+      rebalancedMaterialsKsh: estimate.materialsKsh,
+      rebalancedLabourKsh: estimate.labourKsh,
       totalSavingsKsh: 0,
       appliedSwapNotes: [],
     };
   }
 
+  // Single-trade modes (01-06, 08-12)
+  if (!isFullBuildMode(input.mode)) {
+    const tradeSwaps = getSmartValueEngineeringSwaps(input, estimate, basePhases, liveRates);
+    const activeSwaps = tradeSwaps.filter((s) => appliedSwaps.includes(s.id));
+    if (activeSwaps.length === 0) {
+      return {
+        phases: basePhases,
+        rebalancedGrandTotalKsh: estimate.grandTotalKsh,
+        rebalancedMaterialsKsh: estimate.materialsKsh,
+        rebalancedLabourKsh: estimate.labourKsh,
+        totalSavingsKsh: 0,
+        appliedSwapNotes: [],
+      };
+    }
+
+    const totalDelta = activeSwaps.reduce((sum, s) => sum + s.deltaKsh, 0);
+    const rebalancedGrandTotalKsh = Math.max(
+      0,
+      Math.round((estimate.grandTotalKsh + totalDelta) / 500) * 500
+    );
+    const baseTotalSafe = Math.max(1, estimate.grandTotalKsh);
+    const matRatio = estimate.materialsKsh / baseTotalSafe;
+    const rebalancedMaterialsKsh = Math.round(rebalancedGrandTotalKsh * matRatio);
+    const rebalancedLabourKsh = Math.max(0, rebalancedGrandTotalKsh - rebalancedMaterialsKsh);
+    const totalSavingsKsh = estimate.grandTotalKsh - rebalancedGrandTotalKsh;
+    const appliedSwapNotes = activeSwaps.map(
+      (s) => `${s.title} (${s.deltaKsh < 0 ? `-${fmtKsh(Math.abs(s.deltaKsh))}` : `+${fmtKsh(s.deltaKsh)}`})`
+    );
+
+    const singleAdjustedEst: EstimateOutput = {
+      ...estimate,
+      materialsKsh: rebalancedMaterialsKsh,
+      labourKsh: rebalancedLabourKsh,
+      grandTotalKsh: rebalancedGrandTotalKsh,
+    };
+
+    return {
+      phases: calculate4PhaseCashflow(input, singleAdjustedEst),
+      rebalancedGrandTotalKsh,
+      rebalancedMaterialsKsh,
+      rebalancedLabourKsh,
+      totalSavingsKsh,
+      appliedSwapNotes,
+    };
+  }
+
+  // Full build modes (Space Builder, AI Floor Plan Scan, and 07. Full House Construction)
+  const effective = getEffectiveFullBuildParams(input);
   let p1 = basePhases[0].amountKsh;
   let p2 = basePhases[1].amountKsh;
   let p3 = basePhases[2].amountKsh;
@@ -257,65 +740,59 @@ export function calculateRebalancedCashflow(params: {
 
   const appliedSwapNotes: string[] = [];
 
-  // 1. Swap B: Roof to Pitched 28G Mabati (rebalances shell & roofing baseline)
-  if (params.appliedSwaps.includes('swap-b-roof-mabati') && params.input.roofType !== 'pitched-mabati') {
-    const mabatiEst = calculateEstimate({ ...params.input, roofType: 'pitched-mabati' }, params.liveRates);
-    const mabatiPhases = calculate4PhaseCashflow({ ...params.input, roofType: 'pitched-mabati' }, mabatiEst);
-    const savingsB = Math.max(0, params.estimate.grandTotalKsh - mabatiEst.grandTotalKsh);
+  // 1. Save Swap 2: Switch Roof to 28G Pitched Mabati (Phases 1-3 cash diff)
+  if (appliedSwaps.includes('swap-b-roof-mabati') && effective.roofType !== 'pitched-mabati') {
+    const mabatiInput = getMabatiBaselineInput(input);
+    const mabatiEst = calculateEstimate(mabatiInput, liveRates);
+    const mabatiPhases = calculate4PhaseCashflow(mabatiInput, mabatiEst);
+    const baseP13 =
+      basePhases[0].amountKsh + basePhases[1].amountKsh + basePhases[2].amountKsh;
+    const mabatiP13 =
+      mabatiPhases[0].amountKsh + mabatiPhases[1].amountKsh + mabatiPhases[2].amountKsh;
+    const rawP13Diff = Math.max(0, baseP13 - mabatiP13);
+    const maxCapP13 = Math.floor((baseP13 * 0.4) / 500) * 500;
+    const savingsB = Math.min(maxCapP13, Math.round(rawP13Diff / 500) * 500);
+
     if (savingsB > 0) {
+      const targetP13 = Math.max(0, baseP13 - savingsB);
       p1 = mabatiPhases[0].amountKsh;
       p2 = mabatiPhases[1].amountKsh;
-      p3 = mabatiPhases[2].amountKsh;
-      p4 = mabatiPhases[3].amountKsh;
+      p3 = Math.max(0, targetP13 - p1 - p2);
       p2Scope = mabatiPhases[1].scopeHint;
       p3Scope = 'Roof trusses, G28 box-profile sheets, windows, external doors & grilles';
-      p4Scope = mabatiPhases[3].scopeHint;
       appliedSwapNotes.push(`Pitched 28G Mabati (-${fmtKsh(savingsB)})`);
     }
   }
 
-  // 2. Swap A: Value-Engineer Finishes to Economy Spec (-35% Phase 4)
-  if (
-    params.appliedSwaps.includes('swap-a-economy-finishes') &&
-    (params.input.finishTier === 'standard' || params.input.finishTier === 'premium')
-  ) {
-    const rawSavingsA = Math.round((basePhases[3].amountKsh * 0.35) / 500) * 500;
-    const savingsA = Math.max(10000, Math.min(Math.round(basePhases[3].amountKsh * 0.45), rawSavingsA));
-    p4 = Math.max(0, p4 - savingsA);
-    p4Scope = 'Economy ceramic tiles, flush doors, standard MEP & deferred wardrobes';
-    appliedSwapNotes.push(`Economy Finishes Spec (-${fmtKsh(savingsA)})`);
-  }
-
-  // 3. Swap C: Defer Non-Essential External & Joinery Works (-20% Phase 4)
-  if (params.appliedSwaps.includes('swap-c-defer-joinery')) {
-    const savingsC = Math.max(10000, Math.round((basePhases[3].amountKsh * 0.20) / 500) * 500);
-    p4 = Math.max(0, p4 - savingsC);
-    if (!params.appliedSwaps.includes('swap-a-economy-finishes')) {
-      p4Scope = `${p4Scope} (deferred built-in wardrobes & exterior joinery)`;
+  // 2. Save Swap 1: Value-Engineer Finishes to Economy Spec (-32% Phase 4 ONLY)
+  if (appliedSwaps.includes('swap-a-economy-finishes') && !effective.isEconomyFinish) {
+    const savingsA = computeBoundedDelta(basePhases[3].amountKsh, 0.32);
+    if (savingsA > 0) {
+      p4 = Math.max(0, p4 - savingsA);
+      p4Scope = 'Economy Kenyan ceramic tiles, flush doors & standard MEP (same built area)';
+      appliedSwapNotes.push(`Economy Finishes Spec (-${fmtKsh(savingsA)})`);
     }
-    appliedSwapNotes.push(`Deferred Joinery (-${fmtKsh(savingsC)})`);
   }
 
-  // 4. Risk Swap D: Reinforced Raft / Pad Foundation Upgrade (+18% Phase 1)
-  const isBlackCotton =
-    params.input.soilCode === 'black-cotton' ||
-    params.input.soilCode === 'shallow-black-cotton' ||
-    params.input.soilCode === 'deep-black-cotton';
-  if (params.appliedSwaps.includes('risk-d-raft-foundation') && isBlackCotton) {
-    const addedD = Math.max(15000, Math.round((basePhases[0].amountKsh * 0.18) / 500) * 500);
-    p1 = p1 + addedD;
-    p1Scope = 'Reinforced raft / pad foundation upgrade (anti-crack settlement barrier)';
-    appliedSwapNotes.push(`Raft Foundation Upgrade (+${fmtKsh(addedD)})`);
+  // 3. Risk Swap 3: Add Reinforced Strip/Pad Foundation Upgrade (+18% Phase 1 ONLY)
+  if (
+    appliedSwaps.includes('risk-d-raft-foundation') &&
+    isBlackCottonSoil(effective.soilCode)
+  ) {
+    const addedD = computeBoundedDelta(basePhases[0].amountKsh, 0.18);
+    if (addedD > 0) {
+      p1 = p1 + addedD;
+      p1Scope = 'Reinforced strip/pad foundation upgrade (anti-crack settlement barrier)';
+      appliedSwapNotes.push(`Strip/Pad Foundation Upgrade (+${fmtKsh(addedD)})`);
+    }
   }
 
-  // Round and cleanly rebalance totals so Phases 1-4 sum 100% cleanly
   p1 = Math.round(p1 / 500) * 500;
   p2 = Math.round(p2 / 500) * 500;
   p3 = Math.round(p3 / 500) * 500;
   p4 = Math.round(p4 / 500) * 500;
 
   const rebalancedGrandTotalKsh = Math.max(1, Math.round((p1 + p2 + p3 + p4) / 500) * 500);
-  // Ensure Phase 4 absorbs any minor rounding difference
   p4 = Math.max(0, rebalancedGrandTotalKsh - p1 - p2 - p3);
 
   const p1Pct = Math.round((p1 / rebalancedGrandTotalKsh) * 100);
@@ -354,11 +831,17 @@ export function calculateRebalancedCashflow(params: {
     },
   ];
 
-  const totalSavingsKsh = params.estimate.grandTotalKsh - rebalancedGrandTotalKsh;
+  const baseMatRatio =
+    estimate.grandTotalKsh > 0 ? estimate.materialsKsh / estimate.grandTotalKsh : 0.66;
+  const rebalancedMaterialsKsh = Math.round(rebalancedGrandTotalKsh * baseMatRatio);
+  const rebalancedLabourKsh = Math.max(0, rebalancedGrandTotalKsh - rebalancedMaterialsKsh);
+  const totalSavingsKsh = estimate.grandTotalKsh - rebalancedGrandTotalKsh;
 
   return {
     phases: rebalancedPhases,
     rebalancedGrandTotalKsh,
+    rebalancedMaterialsKsh,
+    rebalancedLabourKsh,
     totalSavingsKsh,
     appliedSwapNotes,
   };

@@ -223,6 +223,8 @@ export interface SavedProjectDoc {
   grandTotalKsh: number;
   tradeSpecs?: TradeSpecsMap;
   appliedSpecLabels?: string[];
+  appliedSwaps?: string[];
+  storageSource?: 'cloud' | 'local';
   partnerRef?: string;
   quoteNumber?: string;
   customerName?: string;
@@ -234,6 +236,7 @@ export interface SavedProjectDoc {
   receiptRef?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+  updatedAtMs?: number;
 }
 
 export interface LeadOrderSnapshot {
@@ -471,6 +474,83 @@ export function subscribeUserProfile(
   );
 }
 
+const LOCAL_WORKSPACE_EVENT = 'bsk:workspace-local-updated';
+
+function getLocalWorkspaceKey(ownerUid: string): string {
+  const safeUid = (ownerUid || 'guest').replace(/[^a-zA-Z0-9_-]/g, '_');
+  return `bsk_workspace_projects_${safeUid}`;
+}
+
+export function readLocalWorkspaceProjects(ownerUid: string): SavedProjectDoc[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(getLocalWorkspaceKey(ownerUid));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is SavedProjectDoc => Boolean(item && typeof item === 'object' && typeof item.id === 'string'))
+      .map((item) => ({
+        ...item,
+        storageSource: item.storageSource || 'local',
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalWorkspaceProjects(ownerUid: string, list: SavedProjectDoc[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(getLocalWorkspaceKey(ownerUid), JSON.stringify(list.slice(0, 50)));
+    window.dispatchEvent(new CustomEvent(LOCAL_WORKSPACE_EVENT, { detail: { ownerUid } }));
+  } catch {
+    // ignore storage quota / privacy errors
+  }
+}
+
+function upsertLocalWorkspaceProject(ownerUid: string, item: SavedProjectDoc): void {
+  const existing = readLocalWorkspaceProjects(ownerUid).filter((p) => p.id !== item.id);
+  writeLocalWorkspaceProjects(ownerUid, [item, ...existing]);
+}
+
+function removeLocalWorkspaceProject(projectId: string, ownerUid?: string): void {
+  if (typeof window === 'undefined') return;
+  if (ownerUid) {
+    const filtered = readLocalWorkspaceProjects(ownerUid).filter((p) => p.id !== projectId);
+    writeLocalWorkspaceProjects(ownerUid, filtered);
+    return;
+  }
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith('bsk_workspace_projects_')) {
+        keys.push(k);
+      }
+    }
+    for (const k of keys) {
+      const raw = window.localStorage.getItem(k);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const next = parsed.filter((item) => item?.id !== projectId);
+        window.localStorage.setItem(k, JSON.stringify(next));
+      }
+    }
+    window.dispatchEvent(new CustomEvent(LOCAL_WORKSPACE_EVENT, { detail: { ownerUid: 'all' } }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function projectTimestampSec(p: SavedProjectDoc): number {
+  if (typeof p.updatedAtMs === 'number' && Number.isFinite(p.updatedAtMs)) {
+    return Math.round(p.updatedAtMs / 1000);
+  }
+  return p.updatedAt?.seconds ?? p.createdAt?.seconds ?? 0;
+}
+
 export function subscribeSavedProjects(
   ownerUid: string,
   onData: (projects: SavedProjectDoc[]) => void,
@@ -480,16 +560,44 @@ export function subscribeSavedProjects(
   let active = true;
   let userIdDocs: SavedProjectDoc[] = [];
   let legacyOwnerDocs: SavedProjectDoc[] = [];
+  let localDocs: SavedProjectDoc[] = readLocalWorkspaceProjects(ownerUid);
 
   const emitMerged = () => {
     if (!active) return;
     const merged = new Map<string, SavedProjectDoc>();
-    for (const item of legacyOwnerDocs) merged.set(item.id, item);
-    for (const item of userIdDocs) merged.set(item.id, item);
+    for (const item of localDocs) {
+      merged.set(item.id, { ...item, storageSource: 'local' });
+    }
+    for (const item of legacyOwnerDocs) {
+      merged.set(item.id, { ...item, storageSource: 'cloud' });
+    }
+    for (const item of userIdDocs) {
+      merged.set(item.id, { ...item, storageSource: 'cloud' });
+    }
     const list = Array.from(merged.values());
-    list.sort((a, b) => (b.updatedAt?.seconds ?? 0) - (a.updatedAt?.seconds ?? 0));
+    list.sort((a, b) => projectTimestampSec(b) - projectTimestampSec(a));
     onData(list);
   };
+
+  // Immediately hydrate local fallback projects so Workspace is never empty on load
+  emitMerged();
+
+  const onLocalUpdate = () => {
+    localDocs = readLocalWorkspaceProjects(ownerUid);
+    emitMerged();
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener(LOCAL_WORKSPACE_EVENT, onLocalUpdate);
+  }
+
+  if (!ownerUid || ownerUid === 'guest') {
+    return () => {
+      active = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(LOCAL_WORKSPACE_EVENT, onLocalUpdate);
+      }
+    };
+  }
 
   // Query by userId (compatible with both Console rules & hardened rules)
   const qByUserId = query(collection(db, path), where('userId', '==', ownerUid), limit(50));
@@ -527,6 +635,9 @@ export function subscribeSavedProjects(
   return () => {
     active = false;
     unsubUserId();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener(LOCAL_WORKSPACE_EVENT, onLocalUpdate);
+    }
   };
 }
 
@@ -554,17 +665,45 @@ export function subscribePurchaseReceipts(
   );
 }
 
+export interface SaveWorkspaceResult {
+  id: string;
+  syncedToCloud: boolean;
+}
+
 export async function saveWorkspaceProject(
   ownerUid: string,
-  payload: Omit<SavedProjectDoc, 'id' | 'ownerUid' | 'userId' | 'createdAt' | 'updatedAt'>
-): Promise<string> {
+  payload: Omit<SavedProjectDoc, 'id' | 'ownerUid' | 'userId' | 'createdAt' | 'updatedAt' | 'storageSource' | 'updatedAtMs'>
+): Promise<SaveWorkspaceResult> {
+  const effectiveUid = (ownerUid || 'guest').trim() || 'guest';
   const projectId = `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const ref = doc(db, 'quotes', projectId);
+  const nowMs = Date.now();
 
-  const docData: Record<string, unknown> = {
+  const sanitizedAppliedSwaps = payload.appliedSwaps?.length
+    ? payload.appliedSwaps.slice(0, 12).map((s) => String(s).slice(0, 80))
+    : undefined;
+
+  const sanitizedSpecLabels = payload.appliedSpecLabels?.length
+    ? payload.appliedSpecLabels.slice(0, 16).map((s) => String(s).slice(0, 120))
+    : undefined;
+
+  let sanitizedSpecs: Record<string, string | boolean | number> | undefined;
+  if (payload.tradeSpecs && Object.keys(payload.tradeSpecs).length > 0) {
+    sanitizedSpecs = {};
+    for (const [k, v] of Object.entries(payload.tradeSpecs).slice(0, 16)) {
+      if (typeof v === 'boolean') {
+        sanitizedSpecs[k.slice(0, 40)] = v;
+      } else if (typeof v === 'string') {
+        sanitizedSpecs[k.slice(0, 40)] = v.slice(0, 60);
+      } else if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        sanitizedSpecs[k.slice(0, 40)] = Math.round(v);
+      }
+    }
+  }
+
+  const localRecord: SavedProjectDoc = {
     id: projectId,
-    ownerUid,
-    userId: ownerUid,
+    ownerUid: effectiveUid,
+    userId: effectiveUid,
     title: payload.title.slice(0, 140),
     mode: payload.mode.slice(0, 32),
     countyCode: payload.countyCode.slice(0, 12),
@@ -583,74 +722,114 @@ export async function saveWorkspaceProject(
     superstructureKsh: Math.max(0, Math.round(payload.superstructureKsh)),
     mepKsh: Math.max(0, Math.round(payload.mepKsh)),
     grandTotalKsh: Math.max(0, Math.round(payload.grandTotalKsh)),
+    tradeSpecs: sanitizedSpecs,
+    appliedSpecLabels: sanitizedSpecLabels,
+    appliedSwaps: sanitizedAppliedSwaps,
+    partnerRef: payload.partnerRef?.trim()?.slice(0, 64) || undefined,
+    quoteNumber: payload.quoteNumber?.trim()?.slice(0, 64) || undefined,
+    customerName: payload.customerName?.trim()?.slice(0, 120) || undefined,
+    customerEmail: payload.customerEmail?.trim()?.slice(0, 160) || undefined,
+    customerPhone: payload.customerPhone?.trim()?.slice(0, 24) || undefined,
+    materialsKsh:
+      typeof payload.materialsKsh === 'number' && Number.isFinite(payload.materialsKsh)
+        ? Math.max(0, Math.round(payload.materialsKsh))
+        : undefined,
+    labourKsh:
+      typeof payload.labourKsh === 'number' && Number.isFinite(payload.labourKsh)
+        ? Math.max(0, Math.round(payload.labourKsh))
+        : undefined,
+    status: payload.status?.trim()?.slice(0, 48) || undefined,
+    receiptRef: payload.receiptRef?.trim()?.slice(0, 64) || undefined,
+    storageSource: 'local',
+    updatedAtMs: nowMs,
+  };
+
+  if (effectiveUid === 'guest' || !auth.currentUser) {
+    upsertLocalWorkspaceProject(effectiveUid, localRecord);
+    return { id: projectId, syncedToCloud: false };
+  }
+
+  const ref = doc(db, 'quotes', projectId);
+  const docData: Record<string, unknown> = {
+    id: projectId,
+    ownerUid: effectiveUid,
+    userId: effectiveUid,
+    title: localRecord.title,
+    mode: localRecord.mode,
+    countyCode: localRecord.countyCode,
+    countyName: localRecord.countyName,
+    soilCode: localRecord.soilCode,
+    roofType: localRecord.roofType,
+    finishTier: localRecord.finishTier,
+    houseType: localRecord.houseType,
+    bedrooms: localRecord.bedrooms,
+    bathrooms: localRecord.bathrooms,
+    livingSize: localRecord.livingSize,
+    includeMep: localRecord.includeMep,
+    singleTradeQty: localRecord.singleTradeQty,
+    areaLabel: localRecord.areaLabel,
+    substructureKsh: localRecord.substructureKsh,
+    superstructureKsh: localRecord.superstructureKsh,
+    mepKsh: localRecord.mepKsh,
+    grandTotalKsh: localRecord.grandTotalKsh,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
-  if (payload.partnerRef?.trim()) {
-    docData.partnerRef = payload.partnerRef.trim().slice(0, 64);
-  }
-  if (payload.quoteNumber?.trim()) {
-    docData.quoteNumber = payload.quoteNumber.trim().slice(0, 64);
-  }
-  if (payload.customerName?.trim()) {
-    docData.customerName = payload.customerName.trim().slice(0, 120);
-  }
-  if (payload.customerEmail?.trim()) {
-    docData.customerEmail = payload.customerEmail.trim().slice(0, 160);
-  }
-  if (payload.customerPhone?.trim()) {
-    docData.customerPhone = payload.customerPhone.trim().slice(0, 24);
-  }
-  if (typeof payload.materialsKsh === 'number' && Number.isFinite(payload.materialsKsh)) {
-    docData.materialsKsh = Math.max(0, Math.round(payload.materialsKsh));
-  }
-  if (typeof payload.labourKsh === 'number' && Number.isFinite(payload.labourKsh)) {
-    docData.labourKsh = Math.max(0, Math.round(payload.labourKsh));
-  }
-  if (payload.status?.trim()) {
-    docData.status = payload.status.trim().slice(0, 48);
-  }
-  if (payload.receiptRef?.trim()) {
-    docData.receiptRef = payload.receiptRef.trim().slice(0, 64);
-  }
-
-  if (payload.tradeSpecs && Object.keys(payload.tradeSpecs).length > 0) {
-    const sanitizedSpecs: Record<string, string | boolean | number> = {};
-    for (const [k, v] of Object.entries(payload.tradeSpecs).slice(0, 16)) {
-      if (typeof v === 'boolean') {
-        sanitizedSpecs[k.slice(0, 40)] = v;
-      } else if (typeof v === 'string') {
-        sanitizedSpecs[k.slice(0, 40)] = v.slice(0, 60);
-      } else if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
-        sanitizedSpecs[k.slice(0, 40)] = Math.round(v);
-      }
-    }
-    docData.tradeSpecs = sanitizedSpecs;
-  }
-
-  if (payload.appliedSpecLabels && payload.appliedSpecLabels.length > 0) {
-    docData.appliedSpecLabels = payload.appliedSpecLabels
-      .slice(0, 16)
-      .map((s) => String(s).slice(0, 120));
-  }
+  if (localRecord.partnerRef) docData.partnerRef = localRecord.partnerRef;
+  if (localRecord.quoteNumber) docData.quoteNumber = localRecord.quoteNumber;
+  if (localRecord.customerName) docData.customerName = localRecord.customerName;
+  if (localRecord.customerEmail) docData.customerEmail = localRecord.customerEmail;
+  if (localRecord.customerPhone) docData.customerPhone = localRecord.customerPhone;
+  if (typeof localRecord.materialsKsh === 'number') docData.materialsKsh = localRecord.materialsKsh;
+  if (typeof localRecord.labourKsh === 'number') docData.labourKsh = localRecord.labourKsh;
+  if (localRecord.status) docData.status = localRecord.status;
+  if (localRecord.receiptRef) docData.receiptRef = localRecord.receiptRef;
+  if (sanitizedSpecs) docData.tradeSpecs = sanitizedSpecs;
+  if (sanitizedSpecLabels) docData.appliedSpecLabels = sanitizedSpecLabels;
+  if (sanitizedAppliedSwaps) docData.appliedSwaps = sanitizedAppliedSwaps;
 
   try {
     const batch = writeBatch(db);
     batch.set(ref, docData);
     await batch.commit();
-    return projectId;
+    upsertLocalWorkspaceProject(effectiveUid, { ...localRecord, storageSource: 'cloud' });
+    return { id: projectId, syncedToCloud: true };
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `quotes/${projectId}`);
+    try {
+      handleFirestoreError(error, OperationType.CREATE, `quotes/${projectId}`);
+    } catch {
+      // Fall back cleanly to local browser Workspace when Firestore rejects or is offline
+    }
+    upsertLocalWorkspaceProject(effectiveUid, localRecord);
+    return { id: projectId, syncedToCloud: false };
   }
 }
 
-export async function deleteWorkspaceProject(projectId: string): Promise<void> {
+export async function deleteWorkspaceProject(
+  projectId: string,
+  ownerUid?: string
+): Promise<void> {
+  removeLocalWorkspaceProject(projectId, ownerUid);
+  if (!auth.currentUser || ownerUid === 'guest') {
+    return;
+  }
   const ref = doc(db, 'quotes', projectId);
   try {
     await deleteDoc(ref);
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `quotes/${projectId}`);
+    // Only surface Firestore delete failure if the project wasn't purely local
+    const wasLocalOnly = ownerUid
+      ? readLocalWorkspaceProjects(ownerUid).every((p) => p.id !== projectId)
+      : false;
+    if (wasLocalOnly) {
+      return;
+    }
+    try {
+      handleFirestoreError(error, OperationType.DELETE, `quotes/${projectId}`);
+    } catch {
+      // Local copy already removed; avoid blocking UI deletion of local fallback entries
+    }
   }
 }
 

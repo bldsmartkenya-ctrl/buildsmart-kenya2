@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { PDF_BOQ_DISCLAIMER } from '../config/disclaimers';
 import { SITE_CONFIG } from '../config/site';
-import { calculate4PhaseCashflow, type PhaseCashflowItem } from '../data/buildUpgrades';
+import { calculate4PhaseCashflow, isFullBuildMode, type PhaseCashflowItem } from '../data/buildUpgrades';
 import {
   FINISH_TIER_MAP,
   fmtKsh,
@@ -23,8 +23,21 @@ export function downloadPreliminaryPdf(params: {
   customPhases?: PhaseCashflowItem[];
   appliedSwapsSummary?: string[];
   rebalancedGrandTotalKsh?: number;
+  rebalancedMaterialsKsh?: number;
+  rebalancedLabourKsh?: number;
 }): void {
-  const { input, estimate, receiptRef, isFreeTrial, customPhases, appliedSwapsSummary, rebalancedGrandTotalKsh } = params;
+  const {
+    input,
+    estimate,
+    receiptRef,
+    isFreeTrial,
+    customPhases,
+    appliedSwapsSummary,
+    rebalancedGrandTotalKsh,
+    rebalancedMaterialsKsh,
+    rebalancedLabourKsh,
+  } = params;
+  const fullBuild = isFullBuildMode(input.mode);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -86,6 +99,11 @@ export function downloadPreliminaryPdf(params: {
   const roofLabel = ROOF_MAP[input.roofType].label;
   const finishLabel = FINISH_TIER_MAP[input.finishTier].label;
 
+  const swapParamLines =
+    appliedSwapsSummary && appliedSwapsSummary.length > 0
+      ? [`Applied Save/Risk Swaps: ${appliedSwapsSummary.join(' · ')}`]
+      : [];
+
   const lines: string[] = [
     `Mode / Scope: ${estimate.tradeName}`,
     `County & Multiplier: ${estimate.county.name} (${estimate.county.multiplier.toFixed(2)}x) — ${estimate.county.note}`,
@@ -97,13 +115,14 @@ export function downloadPreliminaryPdf(params: {
           `Roof Specification: ${roofLabel}`,
           `Finish Tier: ${finishLabel}`,
           `MEP Allowance: ${input.includeMep ? 'Included (13% Plumbing & Electrical)' : 'Excluded'}`,
-          ...(appliedSwapsSummary && appliedSwapsSummary.length > 0
-            ? [`Applied VE Swaps: ${appliedSwapsSummary.join(' · ')}`]
-            : []),
+          ...swapParamLines,
         ]
-      : estimate.appliedSpecLabels.length > 0
-      ? [`Refined Specs: ${estimate.appliedSpecLabels.join(' · ')}`]
-      : ['Refined Specs: Standard 2026 Kenya Trade Benchmarks']),
+      : [
+          ...(estimate.appliedSpecLabels.length > 0
+            ? [`Refined Specs: ${estimate.appliedSpecLabels.join(' · ')}`]
+            : ['Refined Specs: Standard 2026 Kenya Trade Benchmarks']),
+          ...swapParamLines,
+        ]),
   ];
 
   lines.forEach((line) => {
@@ -131,16 +150,30 @@ export function downloadPreliminaryPdf(params: {
   doc.setFontSize(9.5);
 
   const finalGrandTotal = rebalancedGrandTotalKsh ?? estimate.grandTotalKsh;
+  const finalMaterials = rebalancedMaterialsKsh ?? estimate.materialsKsh;
+  const finalLabour = rebalancedLabourKsh ?? estimate.labourKsh;
+  const activePhases = customPhases ?? calculate4PhaseCashflow(input, estimate);
+  const hasSwaps = Boolean(appliedSwapsSummary && appliedSwapsSummary.length > 0);
 
   if (estimate.isSpaceBuilder) {
+    const subDisplay = hasSwaps ? activePhases[0]?.amountKsh ?? estimate.substructureKsh : estimate.substructureKsh;
+    const superDisplay = hasSwaps
+      ? (activePhases[1]?.amountKsh ?? 0) +
+        (activePhases[2]?.amountKsh ?? 0) +
+        Math.round((activePhases[3]?.amountKsh ?? 0) * 0.72)
+      : estimate.superstructureKsh;
+    const mepDisplay = hasSwaps
+      ? Math.round((activePhases[3]?.amountKsh ?? 0) * 0.28)
+      : estimate.mepKsh;
+
     doc.text('Substructure (Soil & County Adjusted)', 56, y + 46);
-    doc.text(fmtKsh(estimate.substructureKsh), pageWidth - 56, y + 46, { align: 'right' });
+    doc.text(fmtKsh(subDisplay), pageWidth - 56, y + 46, { align: 'right' });
 
     doc.text('Superstructure & Finishes', 56, y + 66);
-    doc.text(fmtKsh(estimate.superstructureKsh), pageWidth - 56, y + 66, { align: 'right' });
+    doc.text(fmtKsh(superDisplay), pageWidth - 56, y + 66, { align: 'right' });
 
     doc.text('Plumbing & Electrical (13% MEP)', 56, y + 86);
-    doc.text(fmtKsh(estimate.mepKsh), pageWidth - 56, y + 86, { align: 'right' });
+    doc.text(fmtKsh(mepDisplay), pageWidth - 56, y + 86, { align: 'right' });
 
     doc.setDrawColor(203, 213, 225);
     doc.line(56, y + 98, pageWidth - 56, y + 98);
@@ -152,10 +185,10 @@ export function downloadPreliminaryPdf(params: {
     doc.text(fmtKsh(finalGrandTotal), pageWidth - 56, y + 118, { align: 'right' });
   } else {
     doc.text('Estimated Materials (County & Spec Adjusted)', 56, y + 46);
-    doc.text(fmtKsh(estimate.materialsKsh), pageWidth - 56, y + 46, { align: 'right' });
+    doc.text(fmtKsh(finalMaterials), pageWidth - 56, y + 46, { align: 'right' });
 
     doc.text('Estimated Fundi Labour', 56, y + 66);
-    doc.text(fmtKsh(estimate.labourKsh), pageWidth - 56, y + 66, { align: 'right' });
+    doc.text(fmtKsh(finalLabour), pageWidth - 56, y + 66, { align: 'right' });
 
     doc.setDrawColor(203, 213, 225);
     doc.line(56, y + 78, pageWidth - 56, y + 78);
@@ -169,9 +202,8 @@ export function downloadPreliminaryPdf(params: {
 
   y += boxHeight + 18;
 
-  // 4-Phase Kenyan Build Cashflow Split
-  if (estimate.isSpaceBuilder) {
-    const phases = customPhases ?? calculate4PhaseCashflow(input, estimate);
+  // 4-Phase Kenyan Build Cashflow Split (Space Builder & 07. Full House Construction)
+  if (fullBuild) {
     const phaseBoxHeight = 148;
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);
@@ -183,7 +215,7 @@ export function downloadPreliminaryPdf(params: {
     doc.text('4-Phase Kenyan Build Cashflow Split', 56, y + 22);
 
     let py = y + 42;
-    phases.forEach((p) => {
+    activePhases.forEach((p) => {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
       doc.setTextColor(30, 41, 59);
