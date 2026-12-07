@@ -38,7 +38,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
 
     const { messages, context: builderContext } = validated.data;
     const systemInstruction = buildBuilderAssistantSystemPrompt(builderContext);
-    const model = context.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const model = context.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
     const geminiResp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(

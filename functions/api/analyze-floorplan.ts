@@ -55,7 +55,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       return jsonResponse({ error: 'Floor plan must be under 5 MB.' }, 413);
     }
 
-    const model = context.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const model = context.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     const geminiResp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         model

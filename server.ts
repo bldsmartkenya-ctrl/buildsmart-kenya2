@@ -335,8 +335,9 @@ async function startServer() {
       }
 
       try {
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
         const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model,
           contents: {
             parts: [
               {
@@ -510,8 +511,9 @@ Also list important Missing Essentials commonly omitted in informal Kenyan quote
 ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
       });
 
+      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model,
         contents: { parts },
         config: {
           responseMimeType: 'application/json',
@@ -649,8 +651,9 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
       const { messages, context } = validated.data;
       const systemInstruction = buildBuilderAssistantSystemPrompt(context);
 
+      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model,
         contents: messages.map((msg) => ({
           role: msg.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: msg.text }],
