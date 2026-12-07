@@ -1,0 +1,3209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GariSmart Kenya — Calm Car Owner &amp; Buyer Workspace</title>
+  <meta name="description" content="Check mechanic quotes against fair Nairobi prices, spot fake Kirinyaga Road parts, estimate 2026 Kenya car import taxes, and track service history in plain English." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for real multi-tab offline .xlsx workbook downloads -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Firebase Compat SDK (separate garismart-kenya project) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printReportSheet, #printReportSheet * {
+        visibility: visible;
+      }
+      #printReportSheet {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-100 selection:text-emerald-950">
+
+  <!-- Toast Feedback Notification -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <div class="bg-slate-950 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-800 flex items-center gap-3 text-xs sm:text-sm font-medium max-w-md">
+      <span id="toastDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+      <span id="toastText">Ready</span>
+    </div>
+  </div>
+
+  <!-- Optional Partner Link Ribbon (Only appears when ?partner= is active or tested) -->
+  <div id="partnerRibbon" class="hidden bg-emerald-700 text-white text-xs py-1.5 px-4 text-center font-medium">
+    <span>Partner Link Active: <strong id="partnerRibbonLabel" class="uppercase tracking-wider">PARTNER</strong> — Estimates &amp; toolkits are linked to this partner tag.</span>
+  </div>
+
+  <!-- Top Header & Active Kenyan Car Bar -->
+  <header class="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-3.5 pb-1">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <!-- Brand & Active Kenyan Car Summary -->
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" onclick="switchTab('start')" class="flex items-center gap-2.5 text-left cursor-pointer group">
+            <div class="w-9 h-9 rounded-xl bg-emerald-600 group-hover:bg-emerald-500 flex items-center justify-center font-extrabold text-white shadow-xs transition shrink-0">
+              GS
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-display font-extrabold tracking-tight text-base sm:text-lg text-white">GariSmart</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Kenya</span>
+              </div>
+              <span class="text-[11px] text-slate-400 block">Plain-English Car Costs &amp; Logbook</span>
+            </div>
+          </button>
+
+          <div class="hidden sm:block h-7 w-px bg-slate-800"></div>
+
+          <!-- Active Car Plate & Key Metrics -->
+          <div class="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+            <span id="headerRegPlate" class="px-2.5 py-1 rounded-lg bg-white text-slate-950 font-mono font-extrabold tracking-wider uppercase">
+              KDH 419X
+            </span>
+            <div>
+              <span id="headerCarTitle" class="font-bold text-slate-100">2016 Toyota Fielder (NZE161)</span>
+              <span id="headerEngineBadge" class="text-slate-400 ml-1">• 1500cc Petrol</span>
+              <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
+                <span>Mileage: <strong id="headerMileage" class="text-slate-200">94,200 km</strong></span>
+                <span>Car Value: <strong id="headerResaleValue" class="text-emerald-400">KSh 1,350,000</strong></span>
+                <span>Service Spend: <strong id="headerLoggedSpend" class="text-slate-200">KSh 66,800</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Car Switcher, Add/Edit & Pricing / Partners Actions -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div class="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1">
+            <select id="vehicleSwitcher" onchange="switchVehicle(this.value)" aria-label="Switch active Kenyan car" class="bg-transparent text-white text-xs font-semibold px-2 py-1 focus:outline-none cursor-pointer max-w-[155px] sm:max-w-[200px] truncate">
+              <!-- Populated by JS -->
+            </select>
+            <button type="button" onclick="openVehicleModal('edit')" class="px-2 py-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-medium transition cursor-pointer">
+              Edit
+            </button>
+          </div>
+          <button type="button" onclick="openVehicleModal('add')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition cursor-pointer">
+            + Car
+          </button>
+          <button type="button" onclick="openPaystackModal('bundle')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+            <span id="headerUnlockBadge">Pricing &amp; Toolkits</span>
+          </button>
+          <button type="button" onclick="switchTab('partners')" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-semibold border border-slate-800 transition cursor-pointer">
+            For Partners
+          </button>
+          <button type="button" id="authAccountBtn" onclick="handleAuthButtonClick()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-300 text-xs font-semibold border border-emerald-500/40 transition cursor-pointer">
+            Sign in to Save
+          </button>
+          <a id="previewBackToBuildSmart" href="/" class="hidden px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold border border-amber-400/30 transition">
+            ← BuildSmart
+          </a>
+        </div>
+      </div>
+
+      <!-- Calm 5-Tab Navigation (Private Owner Area Hidden From Public Bar) -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto pb-3 pt-3 mt-2 border-t border-slate-800/80" role="tablist" aria-label="Main Workspace Sections">
+        <button type="button" onclick="switchTab('start')" id="tabBtn-start" role="tab" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-white text-slate-950 shadow-xs">
+          Start Here
+        </button>
+        <button type="button" onclick="switchTab('garage')" id="tabBtn-garage" role="tab" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800">
+          My Car &amp; History
+        </button>
+        <button type="button" onclick="switchTab('parts')" id="tabBtn-parts" role="tab" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800">
+          Quote &amp; Parts Check
+        </button>
+        <button type="button" onclick="switchTab('import')" id="tabBtn-import" role="tab" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800">
+          Import &amp; Transfer
+        </button>
+        <button type="button" onclick="switchTab('tco')" id="tabBtn-tco" role="tab" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800">
+          Keep vs. Sell &amp; Downloads
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Calm Workspace -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- HIDDEN PRIVATE OWNER AREA (ONLY OPENED WITH ?admin=1 OR CTRL+SHIFT+A) -->
+    <!-- AND LOCKED BEHIND GARISMART_SETTINGS.ownerPasscode                    -->
+    <!-- ===================================================================== -->
+    <section id="privateOwnerCrmSection" class="hidden bg-slate-900 text-white rounded-2xl border-2 border-amber-400/70 shadow-xl p-5 sm:p-6 space-y-5">
+      <!-- Passcode Lock Prompt -->
+      <div id="ownerLockGate" class="space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
+              Private Business Owner Area
+            </span>
+            <h2 class="text-lg font-display font-extrabold text-white mt-1.5">
+              Enter Owner Passcode to View Leads, Sales &amp; Scripts
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Customer contacts, paid orders, sales messages, and launch notes stay hidden from visitors until unlocked.
+            </p>
+          </div>
+          <button type="button" onclick="hidePrivateOwnerArea()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 cursor-pointer shrink-0">
+            Close
+          </button>
+        </div>
+
+        <form onsubmit="unlockPrivateOwnerCrm(event)" class="flex flex-col sm:flex-row gap-2.5 max-w-lg">
+          <input type="password" id="ownerPasscodeInput" required placeholder="Enter owner passcode" class="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold cursor-pointer shrink-0">
+            Unlock Owner Area
+          </button>
+        </form>
+        <p id="ownerLockError" class="hidden text-xs text-amber-300 font-medium"></p>
+      </div>
+
+      <!-- Unlocked Owner CRM Content -->
+      <div id="ownerUnlockedBody" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+          <div>
+            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              Owner Area Unlocked
+            </span>
+            <h2 class="text-lg sm:text-xl font-display font-extrabold text-white mt-1">
+              GariSmart Sales, Partner Links &amp; Customer Requests
+            </h2>
+            <p class="text-xs text-slate-400">
+              Opened via <code>?admin=1</code> or <code>Ctrl+Shift+A</code> / <code>Cmd+Shift+A</code>.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="ownerCloudStatus" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+              Local device mode
+            </span>
+            <button type="button" onclick="downloadOwnerCrmXlsx()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer">
+              Download Customer List (.xlsx)
+            </button>
+            <button type="button" onclick="lockPrivateOwnerCrm()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition cursor-pointer">
+              Lock &amp; Hide
+            </button>
+          </div>
+        </div>
+
+        <!-- Owner KPI Summary -->
+        <div id="ownerCrmKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Partner Counts + Orders & Leads -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+          <div class="lg:col-span-4 bg-slate-950 rounded-xl border border-slate-800 p-4 space-y-2.5">
+            <div class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">Partner Link Counts</div>
+            <div id="ownerPartnerAttributionList" class="space-y-2 tabular-nums">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 bg-slate-950 rounded-xl border border-slate-800 p-4 space-y-2.5">
+            <div class="font-bold text-emerald-300 uppercase tracking-wider text-[11px]">Toolkit Orders (<span id="ownerOrdersCount">0</span>)</div>
+            <div id="ownerOrdersList" class="space-y-2 tabular-nums max-h-60 overflow-y-auto">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 bg-slate-950 rounded-xl border border-slate-800 p-4 space-y-2.5">
+            <div class="font-bold text-sky-300 uppercase tracking-wider text-[11px]">Car Check, Clearing &amp; Insurance (<span id="ownerLeadsCount">0</span>)</div>
+            <div id="ownerLeadsList" class="space-y-2 max-h-60 overflow-y-auto">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Sales Scripts & Publish Checklist -->
+        <details class="bg-slate-950 rounded-xl border border-slate-800 p-4 text-xs space-y-3">
+          <summary class="font-bold text-slate-200 cursor-pointer list-none flex items-center justify-between">
+            <span>Ready-to-Send WhatsApp Messages &amp; Your Publish Checklist</span>
+            <span class="text-slate-400">▼</span>
+          </summary>
+          <div class="pt-3 border-t border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 space-y-2">
+              <div class="font-bold text-emerald-300 mb-1">Copy WhatsApp Message</div>
+              <button type="button" onclick="copyPitchScript('owners')" class="w-full text-left px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-emerald-500 text-slate-200 font-semibold cursor-pointer">
+                Copy Message for Car Owners →
+              </button>
+              <button type="button" onclick="copyPitchScript('yards')" class="w-full text-left px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-emerald-500 text-slate-200 font-semibold cursor-pointer">
+                Copy Message for Car Yards &amp; Importers →
+              </button>
+              <button type="button" onclick="copyPitchScript('partners')" class="w-full text-left px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-emerald-500 text-slate-200 font-semibold cursor-pointer">
+                Copy Message for Saccos &amp; Insurers →
+              </button>
+            </div>
+            <div class="lg:col-span-7 space-y-1.5 text-slate-300 leading-relaxed">
+              <div class="font-bold text-amber-300 mb-1">Before Publishing on Its Own Website</div>
+              <p>1. Keep separate from BuildSmart Kenya — rename this file to <code>index.html</code> inside its own GitHub repository and Cloudflare Pages site.</p>
+              <p>2. Update <code>GARISMART_SETTINGS.ownerPasscode</code> at the top of the script so only you know the passcode.</p>
+              <p>3. Create a KSh 1,950 GariSmart Bundle link in Paystack and paste it into <code>paystackLinks.bundle</code> (your KSh 350 and KSh 750 Paystack links are already saved).</p>
+              <p>4. When ready for cloud accounts later, create a second separate Firebase project rather than sharing BuildSmart Kenya's database.</p>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: START HERE (WHO IT'S FOR + 4 CALM ROLE CARDS + PRICING)        -->
+    <!-- ===================================================================== -->
+    <div id="panel-start" class="workspace-panel space-y-7">
+      <div class="space-y-2.5">
+        <span class="inline-block text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+          2026 Kenyan Benchmarks • Free Interactive Tools + Transparent One-Time Upgrades
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-display font-extrabold tracking-tight text-slate-950">
+          What do you want to handle today?
+        </h1>
+        <p class="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
+          Every calculator and service logbook works free in your browser. Start with <strong>1 Free Car Report PDF</strong>, or unlock unlimited PDFs (<strong>KSh 350</strong>) and offline Excel workbooks (<strong>KSh 750</strong> or <strong>KSh 1,950</strong>).
+        </p>
+      </div>
+
+      <!-- WHO GARISMART KENYA IS FOR (Explicit Plain-English Audience Section) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Who It’s For</span>
+            <h2 class="text-base sm:text-lg font-display font-extrabold text-slate-950">Built for Everyone Buying, Driving, or Selling a Car in Kenya</h2>
+          </div>
+          <span class="text-xs text-slate-500">Pick your group below to jump straight in</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-1">
+            <div class="font-bold text-amber-900">1. Everyday Car Owners</div>
+            <p class="text-slate-700 leading-relaxed">
+              Drivers who want to check mechanic quotes, spot fake Kirinyaga Rd parts, and keep clean service records.
+            </p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-1">
+            <div class="font-bold text-emerald-900">2. Used Car Buyers &amp; Sellers</div>
+            <p class="text-slate-700 leading-relaxed">
+              People buying or selling locally who need 2026 NTSA transfer fees, eCitizen steps, and a Car History Card.
+            </p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-purple-50/60 border border-purple-200/80 space-y-1">
+            <div class="font-bold text-purple-900">3. Importers &amp; Car Yards</div>
+            <p class="text-slate-700 leading-relaxed">
+              Direct importers checking 2019+ 8-year eligibility, KRA import taxes, Mombasa port costs, and yard pricing.
+            </p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-sky-50/60 border border-sky-200/80 space-y-1">
+            <div class="font-bold text-sky-900">4. Saccos, Fleets &amp; Brokers</div>
+            <p class="text-slate-700 leading-relaxed">
+              Motor groups, fleet managers, and insurers tracking insurance renewals, running cost per km, and partner links.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Calm Role / Task Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+        <!-- Card 1: Everyday Car Owners -->
+        <button type="button" onclick="launchGoal('owners')" class="text-left bg-white hover:bg-emerald-50/25 rounded-2xl border border-slate-200 hover:border-emerald-500 p-5 sm:p-6 shadow-xs transition group flex flex-col justify-between space-y-4 cursor-pointer">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                Everyday Car Owners
+              </span>
+              <span class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                Free Check • PDF KSh 350
+              </span>
+            </div>
+            <h2 class="text-lg font-display font-bold text-slate-950 group-hover:text-emerald-800 transition">
+              Check a Mechanic Quote &amp; Kirinyaga Rd Parts
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Compare mechanic line items against fair Nairobi shop prices, copy a polite WhatsApp reply, and spot counterfeit parts.
+            </p>
+          </div>
+          <span class="text-xs font-bold text-emerald-700 inline-flex items-center gap-1">
+            Open Quote &amp; Parts Check →
+          </span>
+        </button>
+
+        <!-- Card 2: Used Car Yards & Importers -->
+        <button type="button" onclick="launchGoal('yards')" class="text-left bg-white hover:bg-emerald-50/25 rounded-2xl border border-slate-200 hover:border-emerald-500 p-5 sm:p-6 shadow-xs transition group flex flex-col justify-between space-y-4 cursor-pointer">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-purple-800 bg-purple-50 border border-purple-200 px-2.5 py-0.5 rounded-full">
+                Used Car Yards &amp; Importers
+              </span>
+              <span class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                Free Calc • Bundle KSh 1,950
+              </span>
+            </div>
+            <h2 class="text-lg font-display font-bold text-slate-950 group-hover:text-emerald-800 transition">
+              Estimate 2026 Kenya Import Tax vs. Yard Price
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Check 2019+ 8-year import eligibility, KRA duty step-by-step, JEVIC &amp; port fees, and 4-step payment plan before sending money.
+            </p>
+          </div>
+          <span class="text-xs font-bold text-emerald-700 inline-flex items-center gap-1">
+            Calculate Import Taxes →
+          </span>
+        </button>
+
+        <!-- Card 3: Buyers & Sellers (NTSA Transfers) -->
+        <button type="button" onclick="launchGoal('transfers')" class="text-left bg-white hover:bg-emerald-50/25 rounded-2xl border border-slate-200 hover:border-emerald-500 p-5 sm:p-6 shadow-xs transition group flex flex-col justify-between space-y-4 cursor-pointer">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                Buyers &amp; Sellers • NTSA Transfers
+              </span>
+              <span class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                1 Free PDF • Unlimited KSh 350
+              </span>
+            </div>
+            <h2 class="text-lg font-display font-bold text-slate-950 group-hover:text-emerald-800 transition">
+              NTSA Online Transfer (14 Days) &amp; Car History Card
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Calculate 2026 engine-size transfer fees + 1% KRA stamp tax, tick off the 6 transfer steps, and share a Car History Card.
+            </p>
+          </div>
+          <span class="text-xs font-bold text-emerald-700 inline-flex items-center gap-1">
+            Open NTSA Transfer Guide →
+          </span>
+        </button>
+
+        <!-- Card 4: Insurance, Saccos & Fleet Units -->
+        <button type="button" onclick="launchGoal('fleet')" class="text-left bg-white hover:bg-emerald-50/25 rounded-2xl border border-slate-200 hover:border-emerald-500 p-5 sm:p-6 shadow-xs transition group flex flex-col justify-between space-y-4 cursor-pointer">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full">
+                Insurance, Saccos &amp; Fleet Units
+              </span>
+              <span class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                Free Log • Excel KSh 750
+              </span>
+            </div>
+            <h2 class="text-lg font-display font-bold text-slate-950 group-hover:text-emerald-800 transition">
+              Track Renewals, Service Log &amp; Keep vs. Sell
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Watch insurance expiry and next service km, log receipts, calculate KSh/km running cost, and download Excel or PDF reports.
+            </p>
+          </div>
+          <span class="text-xs font-bold text-emerald-700 inline-flex items-center gap-1">
+            Open My Car &amp; History →
+          </span>
+        </button>
+      </div>
+
+      <!-- Transparent Pricing & Helper Services Strip -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="text-sm font-display font-extrabold text-slate-950">Transparent Costs Across GariSmart Kenya</h3>
+            <p class="text-xs text-slate-500">One-time M-Pesa or Card unlocks via Paystack — no monthly subscriptions.</p>
+          </div>
+          <button type="button" onclick="switchTab('tco')" class="text-xs font-bold text-emerald-700 hover:underline self-start sm:self-auto cursor-pointer">
+            Compare All 4 Tiers &amp; Downloads →
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-emerald-700">FREE (1 Report)</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-0.5">KSh 0</div>
+            <div class="text-slate-500 mt-0.5">1 Starter PDF + live tools</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-700">Unlimited PDFs</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-0.5">KSh 350</div>
+            <div class="text-slate-500 mt-0.5">Unlimited Quote &amp; History PDFs</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-slate-700">Owner Excel (.xlsx)</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-0.5">KSh 750</div>
+            <div class="text-slate-500 mt-0.5">Offline fuel, service &amp; parts Excel</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="font-bold text-emerald-800">Complete Bundle</div>
+            <div class="font-extrabold text-emerald-950 text-sm mt-0.5">KSh 1,950</div>
+            <div class="text-emerald-800 mt-0.5">Both Excel sheets + unlimited PDFs</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600">
+          <span><strong>Trusted Kenyan Helpers (Free Callback Request):</strong> Pre-buy mechanic checks (est. from KSh 3,500), Mombasa port clearing &amp; comprehensive insurance quotes.</span>
+          <button type="button" onclick="openExpertLeadModal('inspection')" class="font-bold text-amber-800 hover:underline cursor-pointer">
+            Request Callback →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: MY CAR & HISTORY                                               -->
+    <!-- ===================================================================== -->
+    <div id="panel-garage" class="workspace-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-display font-extrabold text-slate-950">My Car &amp; Service History</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Watch insurance &amp; service due dates, log repairs, and share a read-only Car History Card with buyers.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="toggleServiceForm()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer">
+            + Log Service
+          </button>
+          <button type="button" onclick="openPassportModal()" id="passportButtonLabel" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+            Car History Card (1 Free PDF)
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 Calm Status Cards -->
+      <div id="garageStatusCards" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Contextual Insurance & Inspection Cost/Action Strip -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div class="text-slate-600">
+          <strong class="text-slate-900">Need Cover or a Pre-Buy Mechanic Check?</strong> Free callback request • Inspection est. from <strong>KSh 3,500</strong> • Unlimited History PDFs <strong>KSh 350</strong> (1 Free PDF included).
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onclick="openExpertLeadModal('insurance')" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold cursor-pointer">
+            Insurance Quote
+          </button>
+          <button type="button" onclick="openExpertLeadModal('inspection')" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer">
+            Book Car Check
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Service Entry Form -->
+      <div id="serviceFormCard" class="hidden bg-white rounded-2xl border border-emerald-200 shadow-xs p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-display font-bold text-slate-900">Add Service or Repair Entry</h2>
+          <button type="button" onclick="toggleServiceForm(false)" class="text-xs text-slate-400 hover:text-slate-700 font-semibold cursor-pointer">
+            Close
+          </button>
+        </div>
+        <form onsubmit="addServiceEntry(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Service Date</label>
+            <input type="date" id="svcDate" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mileage (km)</label>
+            <input type="number" id="svcMileage" required min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Total Paid (KSh)</label>
+            <input type="number" id="svcCost" required min="0" placeholder="e.g. 6500" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Work Done / Parts Fitted</label>
+            <input type="text" id="svcTitle" required placeholder="e.g. Full Oil Service + Original Filter" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Garage / Mechanic</label>
+            <input type="text" id="svcGarage" required placeholder="e.g. AutoXpress Mombasa Rd" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+            <select id="svcCategory" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="Routine Service">Routine Service</option>
+              <option value="Repair & Parts">Repair &amp; Parts</option>
+              <option value="Tyres & Battery">Tyres &amp; Battery</option>
+              <option value="Insurance & NTSA">Insurance &amp; NTSA</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-1">
+            <button type="button" onclick="toggleServiceForm(false)" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              Save to Service History
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Chronological Service History Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-display font-bold text-slate-900">Service &amp; Repair History</h2>
+          <span id="ledgerCountBadge" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700 tabular-nums">
+            0 Entries
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-2.5 pr-3">Date &amp; km</th>
+                <th class="py-2.5 px-3">Work Done</th>
+                <th class="py-2.5 px-3">Garage / Mechanic</th>
+                <th class="py-2.5 px-3 text-right">Amount</th>
+                <th class="py-2.5 pl-2 text-right"></th>
+              </tr>
+            </thead>
+            <tbody id="serviceLedgerBody" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: QUOTE & PARTS CHECK (AUDITOR + SWITCHES + KIRINYAGA RD + 6WS)  -->
+    <!-- ===================================================================== -->
+    <div id="panel-parts" class="workspace-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-display font-extrabold text-slate-950">Mechanic Quote &amp; Kirinyaga Rd Parts Checker</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Compare quoted prices against fair Kenyan shop prices and copy a polite WhatsApp reply.</p>
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/70 self-start sm:self-auto">
+          <button type="button" onclick="switchPartsMode('quote')" id="partsMode-quote" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-950 shadow-2xs transition cursor-pointer">
+            Quote Checker
+          </button>
+          <button type="button" onclick="switchPartsMode('guide')" id="partsMode-guide" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer">
+            Kirinyaga Rd &amp; Car Guide
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode A: Mechanic Quote Checker -->
+      <div id="partsPanel-quote" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4 h-fit">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Car Size &amp; Type</label>
+            <select id="quoteCarSegment" onchange="auditFundiQuote()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="compact">1300cc–1500cc Japanese (Fielder, Demio, Fit, Vitz)</option>
+              <option value="suv">Mid-Size SUV / AWD (Forester, X-Trail, RAV4, CX-5)</option>
+              <option value="euro">European / Turbo (VW, Mercedes, BMW)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Paste Mechanic Quote Lines (Item - Price in KSh)</label>
+            <textarea id="quoteInputText" rows="5" oninput="auditFundiQuote()" class="w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm font-mono bg-white focus:outline-none focus:border-emerald-600"></textarea>
+          </div>
+
+          <!-- Progressive Disclosure: Money-Saving Switches & Sample Quotes -->
+          <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs space-y-3">
+            <summary class="font-bold text-slate-800 cursor-pointer list-none flex items-center justify-between">
+              <span>Money-Saving Switches (Top Brand / Ex-Japan) &amp; Samples</span>
+              <span class="text-slate-400">▼</span>
+            </summary>
+            <div class="space-y-2 pt-2 border-t border-slate-200">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-slate-500 font-semibold">Try sample:</span>
+                <button type="button" onclick="loadSampleQuote('inflated')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-semibold cursor-pointer">
+                  Overpriced Quote
+                </button>
+                <button type="button" onclick="loadSampleQuote('fair')" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-semibold cursor-pointer">
+                  Fair Quote
+                </button>
+              </div>
+              <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
+                <span class="font-medium text-slate-800">Trusted KYB / Advics vs. Dealership Box</span>
+                <span class="font-bold text-emerald-700 tabular-nums">-KSh 4,500</span>
+                <input type="checkbox" id="swapKyb" checked onchange="auditFundiQuote()" class="accent-emerald-600" />
+              </label>
+              <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
+                <span class="font-medium text-slate-800">Tested Ex-Japan Part Alternative</span>
+                <span class="font-bold text-emerald-700 tabular-nums">-KSh 3,200</span>
+                <input type="checkbox" id="swapExJapan" onchange="auditFundiQuote()" class="accent-emerald-600" />
+              </label>
+              <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
+                <span class="font-medium text-slate-800">Add Water Pump / Belt Safety Bundle</span>
+                <span class="font-bold text-amber-800 tabular-nums">+KSh 6,800</span>
+                <input type="checkbox" id="swapSafety" onchange="auditFundiQuote()" class="accent-amber-600" />
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <div id="quoteAuditResults" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Mode B: Kirinyaga Rd Fake Check & 6Ws Car Guide -->
+      <div id="partsPanel-guide" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-display font-bold text-slate-900">Kirinyaga Rd Price Ranges &amp; Fake-Part Checks</h2>
+              <p class="text-xs text-slate-500">Check physical stampings and packaging before paying street brokers.</p>
+            </div>
+            <select id="partsCategorySelect" onchange="renderKirinyagaParts()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white font-medium">
+              <option value="all">All Common Parts</option>
+              <option value="suspension">Shocks &amp; Suspension</option>
+              <option value="brakes">Brake Pads</option>
+              <option value="engine">Oil Filters</option>
+            </select>
+          </div>
+
+          <div id="kirinyagaPartsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <details class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+          <summary class="text-sm font-bold text-slate-900 cursor-pointer list-none flex items-center justify-between">
+            <span>Plain-English Car Guide (What, Why, Who, When, Where &amp; Cost)</span>
+            <span class="text-slate-400">▼</span>
+          </summary>
+          <div class="pt-4 mt-4 border-t border-slate-100 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-500">Pick a car repair or paperwork topic:</span>
+              <select id="sixWsTopicSelect" onchange="renderSixWsGuide()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold bg-white">
+                <option value="suspension">Suspension &amp; Shocks Repair</option>
+                <option value="gearbox">Automatic Gearbox Oil Service</option>
+                <option value="crsp">2026 Kenya Car Import Process</option>
+                <option value="ntsa">NTSA 14-Day Online Transfer</option>
+              </select>
+            </div>
+            <div id="sixWsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: IMPORT & TRANSFER (2026 KENYA IMPORT TAX + NTSA TRANSFER)      -->
+    <!-- ===================================================================== -->
+    <div id="panel-import" class="workspace-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-display font-extrabold text-slate-950">2026 Kenya Import Tax &amp; NTSA Transfer</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Estimate Ex-Japan total cost on Kenyan roads or check 2026 NTSA ownership transfer fees &amp; steps.</p>
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/70 self-start sm:self-auto">
+          <button type="button" onclick="switchImportMode('crsp')" id="impMode-crsp" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-950 shadow-2xs transition cursor-pointer">
+            Kenya Import Tax
+          </button>
+          <button type="button" onclick="switchImportMode('ntsa')" id="impMode-ntsa" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer">
+            NTSA Transfer
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode A: 2026 Kenya Import Tax -->
+      <div id="importPanel-crsp" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4 h-fit">
+          <div>
+            <span class="text-[11px] font-semibold text-slate-500 block mb-1.5">Popular Kenyan Imports</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="applyImportPreset('cx5')" class="text-left px-3 py-2 rounded-xl border border-slate-200 hover:border-emerald-500 text-xs transition cursor-pointer">
+                <div class="font-bold text-slate-900">Mazda CX-5</div>
+                <div class="text-slate-500">2019 • 2200cc Diesel</div>
+              </button>
+              <button type="button" onclick="applyImportPreset('fielder')" class="text-left px-3 py-2 rounded-xl border border-slate-200 hover:border-emerald-500 text-xs transition cursor-pointer">
+                <div class="font-bold text-slate-900">Toyota Fielder</div>
+                <div class="text-slate-500">2019 • 1500cc Hybrid</div>
+              </button>
+              <button type="button" onclick="applyImportPreset('forester')" class="text-left px-3 py-2 rounded-xl border border-slate-200 hover:border-emerald-500 text-xs transition cursor-pointer">
+                <div class="font-bold text-slate-900">Subaru Forester</div>
+                <div class="text-slate-500">2019 • 2000cc Petrol</div>
+              </button>
+              <button type="button" onclick="applyImportPreset('harrier')" class="text-left px-3 py-2 rounded-xl border border-slate-200 hover:border-emerald-500 text-xs transition cursor-pointer">
+                <div class="font-bold text-slate-900">Toyota Harrier</div>
+                <div class="text-slate-500">2019 • 2000cc Petrol</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Year Made (2026 Cutoff: 2019+)</label>
+              <select id="impYear" onchange="calculateCrspImport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white tabular-nums">
+                <option value="2026">2026 (0% Age Drop)</option>
+                <option value="2025">2025 (10% Age Drop)</option>
+                <option value="2024">2024 (20% Age Drop)</option>
+                <option value="2023">2023 (30% Age Drop)</option>
+                <option value="2022">2022 (40% Age Drop)</option>
+                <option value="2021">2021 (50% Age Drop)</option>
+                <option value="2020">2020 (60% Age Drop)</option>
+                <option value="2019" selected>2019 (65% Age Drop)</option>
+                <option value="2018">2018 (Over 8-Year Limit)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Engine Size / Fuel</label>
+              <select id="impEngine" onchange="calculateCrspImport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="small">Up to 1500cc</option>
+                <option value="medium" selected>1501cc – 2500cc</option>
+                <option value="large">Above 2500cc</option>
+                <option value="ev">Electric (EV)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">KRA New-Car Price (CRSP, KSh)</label>
+              <input type="number" id="impCrsp" value="4480000" step="50000" oninput="calculateCrspImport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Car + Shipping to Mombasa (USD $)</label>
+              <input type="number" id="impCifUsd" value="9800" step="100" oninput="calculateCrspImport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums bg-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Dollar Exchange Rate (KSh)</label>
+              <input type="number" id="impFxRate" value="129.5" step="0.5" oninput="calculateCrspImport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Local Car Yard Price (KSh)</label>
+              <input type="number" id="impYardPrice" value="2580000" step="20000" oninput="calculateCrspImport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums bg-white" />
+            </div>
+          </div>
+
+          <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs space-y-2">
+            <summary class="font-bold text-slate-800 cursor-pointer list-none flex items-center justify-between">
+              <span>Port Inspection, Carrier &amp; Arrival Service Options</span>
+              <span class="text-slate-400">▼</span>
+            </summary>
+            <div class="space-y-2 pt-2 border-t border-slate-200">
+              <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
+                <span class="text-slate-800 font-medium">Overseas Pre-Ship Check (avoids 15% port fine)</span>
+                <span class="font-bold text-slate-800 tabular-nums">+KSh 24,500</span>
+                <input type="checkbox" id="impSwapJevic" checked onchange="calculateCrspImport()" class="accent-emerald-600" />
+              </label>
+              <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
+                <span class="text-slate-800 font-medium">Fast Port Clearance &amp; Carrier Truck to Nairobi</span>
+                <span class="font-bold text-slate-800 tabular-nums">+KSh 35,000</span>
+                <input type="checkbox" id="impSwapCarrier" checked onchange="calculateCrspImport()" class="accent-emerald-600" />
+              </label>
+              <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
+                <span class="text-slate-800 font-medium">First Arrival Oil &amp; Filter Service</span>
+                <span class="font-bold text-slate-800 tabular-nums">+KSh 14,500</span>
+                <input type="checkbox" id="impSwapService" onchange="calculateCrspImport()" class="accent-emerald-600" />
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <div id="crspResultsContainer" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Mode B: NTSA Ownership Transfer -->
+      <div id="importPanel-ntsa" class="hidden grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-display font-bold text-slate-900">NTSA Online 14-Day Transfer Checklist</h2>
+              <p class="text-xs text-slate-500">Kenyan law gives 14 days after buying or selling a car to complete transfer on eCitizen.</p>
+            </div>
+            <span id="ntsaProgressBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 tabular-nums">
+              0 / 6 Done
+            </span>
+          </div>
+          <div id="ntsaChecklistContainer" class="space-y-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4 h-fit">
+          <h2 class="text-base font-display font-bold text-slate-900">2026 Government Transfer Cost Calculator</h2>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Engine Size</label>
+              <select id="ntsaEngineBand" onchange="updateNtsaFees()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white">
+                <option value="1660">≤ 1000cc (KSh 1,660)</option>
+                <option value="1915">1001–1200cc (KSh 1,915)</option>
+                <option value="2065">1201–1500cc (KSh 2,065)</option>
+                <option value="2240">1501–1700cc (KSh 2,240)</option>
+                <option value="2695" selected>1701–2000cc (KSh 2,695)</option>
+                <option value="3845">2001–2500cc (KSh 3,845)</option>
+                <option value="5340">2501–3000cc (KSh 5,340)</option>
+                <option value="5915">3001cc+ (KSh 5,915)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Agreed Car Price (KSh)</label>
+              <input type="number" id="ntsaSalePrice" value="2150000" step="20000" oninput="updateNtsaFees()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums bg-white" />
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs sm:text-sm tabular-nums">
+            <div class="flex justify-between text-slate-600">
+              <span>NTSA Transfer Fee (Engine Size)</span>
+              <span id="ntsaBaseFee" class="font-semibold text-slate-900">KSh 2,695</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Windscreen e-Sticker</span>
+              <span class="font-semibold text-slate-900">KSh 750</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Owner &amp; Loan Check Search</span>
+              <span class="font-semibold text-slate-900">KSh 550</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>KRA Stamp Tax (1% of Price)</span>
+              <span id="ntsaStampDuty" class="font-semibold text-slate-900">KSh 21,500</span>
+            </div>
+            <div class="pt-2 border-t border-slate-200 flex justify-between font-extrabold text-slate-950">
+              <span>Total Government Transfer Cost</span>
+              <span id="ntsaTotalTransfer" class="text-emerald-700">KSh 25,495</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <button type="button" onclick="openPassportModal()" id="ntsaPassportBtn" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+              Share Car History Card (1 Free PDF)
+            </button>
+            <button type="button" onclick="openExpertLeadModal('insurance')" class="w-full py-2 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold transition cursor-pointer">
+              Request Motor Insurance Quote (Free Callback)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: KEEP VS. SELL & DOWNLOADS (RUNNING COST + 4-CARD TOOLKITS)     -->
+    <!-- ===================================================================== -->
+    <div id="panel-tco" class="workspace-panel hidden space-y-6">
+      <div>
+        <h1 class="text-xl font-display font-extrabold text-slate-950">Keep vs. Sell &amp; Downloads</h1>
+        <p class="text-xs sm:text-sm text-slate-500">See your true running cost per km, log fuel or expenses, and download PDF reports or offline Excel (.xlsx) trackers.</p>
+      </div>
+
+      <!-- 4 Cost & Ownership KPI Cards -->
+      <div id="tcoKpiCards" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Expense Logger + Sliders -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+            <h2 class="text-base font-display font-bold text-slate-900 mb-3">Log Fuel or Car Expense</h2>
+            <form onsubmit="addExpenseEntry(event)" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Type</label>
+                  <select id="expType" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                    <option value="Fuel">Fuel</option>
+                    <option value="Repair">Surprise Repair</option>
+                    <option value="Insurance">Insurance / Sticker</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Amount (KSh)</label>
+                  <input type="number" id="expAmount" required min="100" placeholder="e.g. 4500" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums bg-white" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Date</label>
+                  <input type="date" id="expDate" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Station / Note</label>
+                  <input type="text" id="expNote" placeholder="e.g. Rubis Waiyaki Way" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+                + Add Expense
+              </button>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+            <h2 class="text-base font-display font-bold text-slate-900">Keep vs. Sell Assumptions</h2>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1 tabular-nums">
+                <span class="text-slate-700">Estimated Resale Value</span>
+                <span id="sliderResaleLabel" class="text-emerald-700">KSh 1,350,000</span>
+              </div>
+              <input type="range" id="resaleSlider" min="350000" max="5500000" step="20000" oninput="updateTcoParams()" class="w-full accent-emerald-600 cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1 tabular-nums">
+                <span class="text-slate-700">Expected 12-Month Repairs</span>
+                <span id="sliderRepairLabel" class="text-amber-700">KSh 95,000</span>
+              </div>
+              <input type="range" id="upcomingRepairSlider" min="15000" max="650000" step="5000" value="95000" oninput="renderTcoWorkspace()" class="w-full accent-amber-600 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Keep vs. Sell Verdict + 4-Quarter Cash Plan -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 flex flex-col justify-between space-y-6">
+          <div id="keepVsSellVerdictBox">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Yearly Cost Split Across 4 Quarters (KSh)</h3>
+              <span class="text-[11px] text-slate-400">Est. 15,000 km / yr</span>
+            </div>
+            <div id="tcoFourQuarterGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full 4-Card PDF & Offline Excel Toolkits + Receipt Recovery + Callback Form -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-display font-extrabold text-slate-950">PDF Reports &amp; Offline Excel (.xlsx) Toolkits</h2>
+            <p class="text-xs text-slate-500">1 Free Starter PDF included. Unlock unlimited PDFs or offline Excel workbooks via M-Pesa or Card on Paystack.</p>
+          </div>
+          <!-- Paid Receipt Restore Form -->
+          <form onsubmit="recoverReceipt(event)" class="flex items-center gap-2">
+            <input type="text" id="recoveryCodeInput" required placeholder="Paystack Email or Code" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs bg-white focus:outline-none focus:border-emerald-600" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer shrink-0">
+              Restore
+            </button>
+          </form>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Card 1: 1 Free Starter PDF -->
+          <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-4">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-emerald-700">FREE FIRST REPORT</span>
+                <span id="freePdfCounterLabel" class="font-semibold text-slate-500">1 of 1 Left</span>
+              </div>
+              <h3 class="text-sm font-display font-bold text-slate-950">1 Free Starter PDF</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Print-ready summary of your car’s mileage, value, and service history.
+              </p>
+            </div>
+            <button type="button" onclick="exportPreliminaryPdf('full')" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold transition cursor-pointer">
+              Download Free PDF
+            </button>
+          </div>
+
+          <!-- Card 2: Unlimited PDFs (KSh 350) -->
+          <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-4">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-700">SINGLE CAR PASS</span>
+                <span class="font-extrabold text-slate-900 tabular-nums">KSh 350</span>
+              </div>
+              <h3 class="text-sm font-display font-bold text-slate-950">Unlimited PDF Reports</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Unlimited printable Car History Cards and mechanic quote audit reports.
+              </p>
+            </div>
+            <div id="toolkitAction-single">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Card 3: 2026 Owner Excel Tracker (KSh 750) -->
+          <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-4">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-sky-800">OWNER EXCEL</span>
+                <span class="font-extrabold text-slate-900 tabular-nums">KSh 750</span>
+              </div>
+              <h3 class="text-sm font-display font-bold text-slate-950">2026 Owner &amp; M-Pesa Tracker</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Offline Excel workbook with Service History, Fuel Log &amp; Kirinyaga Rd prices.
+              </p>
+            </div>
+            <div id="toolkitAction-ownerXlsx" class="space-y-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Card 4: Complete Owner & Yard Bundle (KSh 1,950) -->
+          <div class="p-4 rounded-2xl border-2 border-emerald-600 bg-emerald-50/30 flex flex-col justify-between space-y-4">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-emerald-800">BEST VALUE</span>
+                <span class="font-extrabold text-emerald-950 tabular-nums">KSh 1,950</span>
+              </div>
+              <h3 class="text-sm font-display font-bold text-slate-950">Complete Owner &amp; Yard Bundle</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Both Excel workbooks (Owner Tracker + Yard Import Calculator) + unlimited PDFs.
+              </p>
+            </div>
+            <div id="toolkitAction-bundle" class="space-y-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline Trusted Kenyan Helper Request Form -->
+        <div class="pt-5 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          <div class="lg:col-span-5 text-xs">
+            <div class="font-bold text-slate-900 text-sm">Need a Pre-Buy Mechanic Check, Clearing Agent or Insurer?</div>
+            <p class="text-slate-500 mt-0.5">Callback request is free; vetted Kenyan partners quote their fee directly.</p>
+          </div>
+          <form onsubmit="submitInlineLead(event)" class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+            <select id="inlineLeadService" class="rounded-xl border border-slate-300 px-2.5 py-2 bg-white">
+              <option value="Pre-Buy Car Inspection">Car Check</option>
+              <option value="Licensed Mombasa Clearing Agent">Mombasa Clearing</option>
+              <option value="Comprehensive Motor Insurance">Insurance</option>
+            </select>
+            <input type="text" id="inlineLeadCar" required placeholder="Car / Plate" class="rounded-xl border border-slate-300 px-3 py-2 bg-white" />
+            <input type="text" id="inlineLeadContact" required placeholder="Name &amp; Phone" class="rounded-xl border border-slate-300 px-3 py-2 bg-white" />
+            <button type="submit" class="py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer">
+              Request Callback
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- FOR PARTNERS VIEW (PUBLIC REFERRAL LINK MAKER — ZERO CUSTOMER DATA)   -->
+    <!-- ===================================================================== -->
+    <div id="panel-partners" class="workspace-panel hidden space-y-6">
+      <div class="space-y-2">
+        <span class="inline-block text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+          For Car Yards, Motor Saccos, Brokers &amp; Parts Shops
+        </span>
+        <h1 class="text-2xl font-display font-extrabold text-slate-950">Partner Link Maker</h1>
+        <p class="text-sm text-slate-600 max-w-2xl leading-relaxed">
+          Create a custom <code>?partner=</code> link for your car buyers, Sacco members, or customers so every estimate and toolkit stays tagged to your shop.
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Shop or Group Name</label>
+            <input type="text" id="partnerCodeInput" value="kiambu-road-motors" oninput="generatePartnerUrl()" placeholder="e.g. stima-sacco" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Business Type</label>
+            <select id="partnerCategorySelect" onchange="generatePartnerUrl()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="yard">Used Car Yard / Importer</option>
+              <option value="sacco">Motor Sacco / Chama</option>
+              <option value="insurer">Insurance Agent / Broker</option>
+              <option value="spares">Spare Parts Shop</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="text-[11px] font-bold uppercase text-slate-500">Your Tracking Link</div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <code id="generatedPartnerUrl" class="text-xs font-mono text-emerald-800 break-all">https://garismart.co.ke/?partner=kiambu-road-motors</code>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="copyPartnerUrl()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold transition cursor-pointer">
+                Copy Link
+              </button>
+              <button type="button" onclick="simulatePartnerVisit()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold transition cursor-pointer">
+                Preview Banner
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Hidden Print Sheet -->
+  <div id="printReportSheet" class="hidden p-8 max-w-3xl mx-auto"></div>
+
+  <!-- Calm Footer (No Public Owner Portal Button) -->
+  <footer class="bg-white border-t border-slate-200 py-5 mt-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div>
+        <strong class="text-slate-800">GariSmart Kenya</strong> • 2026 Kenya Import Tax, NTSA Transfer &amp; Nairobi Parts Benchmarks.
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <button type="button" onclick="switchTab('tco')" class="hover:text-slate-900 font-medium cursor-pointer">
+          Pricing (KSh 0 / 350 / 750 / 1,950)
+        </button>
+        <span>•</span>
+        <button type="button" onclick="switchTab('partners')" class="hover:text-slate-900 font-medium cursor-pointer">
+          For Partners
+        </button>
+        <span>•</span>
+        <button type="button" onclick="resetDemoData()" class="hover:text-slate-900 font-medium cursor-pointer">
+          Reset Samples
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: ADD / EDIT CAR MODAL                                           -->
+  <!-- ======================================================================= -->
+  <div id="vehicleModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="vehicleModalTitle" class="text-lg font-display font-bold text-slate-900">Edit Car Details</h3>
+        <button type="button" onclick="closeModal('vehicleModal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="saveVehicleForm(event)" class="space-y-3.5">
+        <input type="hidden" id="vFormMode" value="edit" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Number Plate</label>
+            <input type="text" id="vReg" required placeholder="e.g. KDN 812M" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Year Made</label>
+            <input type="number" id="vYear" required min="1990" max="2026" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Make &amp; Model</label>
+          <input type="text" id="vModel" required placeholder="e.g. Toyota Fielder (NZE161)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Engine &amp; Fuel</label>
+            <input type="text" id="vEngine" required placeholder="e.g. 1500cc Petrol" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Current Mileage (km)</label>
+            <input type="number" id="vMileage" required min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Price Bought For (KSh)</label>
+            <input type="number" id="vPurchasePrice" required min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Estimated Resale Value (KSh)</label>
+            <input type="number" id="vResaleValue" required min="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Insurance Expiry</label>
+            <input type="date" id="vInsuranceExpiry" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Next Service Due (km)</label>
+            <input type="number" id="vNextServiceKm" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeModal('vehicleModal')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer">Save Car</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: SHAREABLE CAR HISTORY CARD MODAL                               -->
+  <!-- ======================================================================= -->
+  <div id="passportModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Buyer Trust Summary</span>
+          <h3 class="text-lg font-display font-bold text-slate-900 mt-1">Shareable Car History Card</h3>
+        </div>
+        <button type="button" onclick="closeModal('passportModal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+      </div>
+
+      <div class="my-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div>
+            <div id="passCarTitle" class="text-lg font-display font-extrabold text-slate-950">2016 Toyota Fielder (NZE161)</div>
+            <div id="passCarMeta" class="text-xs text-slate-600">Reg: KDH 419X • 1500cc Petrol</div>
+          </div>
+          <div id="passOdometer" class="text-xs font-bold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full tabular-nums">
+            94,200 km
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 text-center text-xs tabular-nums">
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <div class="text-slate-500">Logged Services</div>
+            <div id="passServiceCount" class="text-base font-extrabold text-slate-900 mt-0.5">4 Entries</div>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <div class="text-slate-500">Care Spent</div>
+            <div id="passTotalInvested" class="text-base font-extrabold text-emerald-700 mt-0.5">KSh 66,800</div>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <div class="text-slate-500">NTSA Steps Done</div>
+            <div id="passTransferReady" class="text-base font-extrabold text-slate-900 mt-0.5">2 / 6</div>
+          </div>
+        </div>
+
+        <div id="passportTimelineList" class="space-y-2 text-xs">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <button type="button" onclick="copyPassportSummary()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm transition cursor-pointer">
+          Copy WhatsApp Summary
+        </button>
+        <button type="button" onclick="exportPreliminaryPdf('passport')" class="py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm transition cursor-pointer">
+          Print / Save PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: PAYSTACK M-PESA / CARD CHECKOUT MODAL (KEPT REAL PAYSTACK LINKS) -->
+  <!-- ======================================================================= -->
+  <div id="paystackModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">One-Time M-Pesa / Card (Paystack)</span>
+          <h3 class="text-lg font-display font-extrabold text-slate-950 mt-1">Unlock PDF Reports &amp; Excel (.xlsx)</h3>
+        </div>
+        <button type="button" onclick="closeModal('paystackModal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-2 text-xs">
+        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-emerald-500 cursor-pointer">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="payPlan" value="single" onchange="updatePaystackModalUi()" data-price="350" data-label="Unlimited Car PDF Reports" class="accent-emerald-600" />
+            <div>
+              <div class="font-bold text-slate-950 text-sm">Unlimited Car PDF Reports</div>
+              <div class="text-slate-500">Print-ready Car History Cards &amp; Quote Audits</div>
+            </div>
+          </div>
+          <span class="font-extrabold text-slate-900 text-sm tabular-nums">KSh 350</span>
+        </label>
+
+        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-emerald-500 cursor-pointer">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="payPlan" value="ownerXlsx" onchange="updatePaystackModalUi()" data-price="750" data-label="2026 Owner & M-Pesa Excel Tracker" class="accent-emerald-600" />
+            <div>
+              <div class="font-bold text-slate-950 text-sm">2026 Owner &amp; M-Pesa Tracker (.xlsx)</div>
+              <div class="text-slate-500">Offline 3-tab Excel logbook &amp; parts prices</div>
+            </div>
+          </div>
+          <span class="font-extrabold text-slate-900 text-sm tabular-nums">KSh 750</span>
+        </label>
+
+        <label class="flex items-center justify-between p-3 rounded-xl border-2 border-emerald-600 bg-emerald-50/40 cursor-pointer">
+          <div class="flex items-center gap-2.5">
+            <input type="radio" name="payPlan" value="bundle" onchange="updatePaystackModalUi()" data-price="1950" data-label="Complete Owner & Yard Bundle (.xlsx + PDFs)" checked class="accent-emerald-600" />
+            <div>
+              <div class="font-bold text-slate-950 text-sm">Complete Owner &amp; Yard Bundle</div>
+              <div class="text-slate-600">Both Excel workbooks + unlimited PDF reports</div>
+            </div>
+          </div>
+          <span class="font-extrabold text-emerald-900 text-sm tabular-nums">KSh 1,950</span>
+        </label>
+      </div>
+
+      <!-- Real Paystack Payment Link or WhatsApp Order Button -->
+      <div id="paystackLinkArea" class="space-y-3">
+        <!-- Populated dynamically from GARISMART_SETTINGS -->
+      </div>
+
+      <form onsubmit="unlockWithPaidCode(event)" class="pt-3 border-t border-slate-200 space-y-2">
+        <label class="block text-xs font-semibold text-slate-700">Already finished paying? Enter your Paystack confirmation email or receipt code:</label>
+        <div class="flex gap-2">
+          <input type="text" id="paystackReceiptInput" required placeholder="e.g. driver@email.com or T123456" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:border-emerald-600" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap cursor-pointer">
+            Unlock Files
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: PARTNER CALLBACK REQUEST MODAL                                 -->
+  <!-- ======================================================================= -->
+  <div id="expertLeadModal" class="fixed inset-0 z-50 hidden bg-slate-950/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded">Trusted Kenyan Helpers</span>
+          <h3 class="text-lg font-display font-extrabold text-slate-950 mt-1">Pre-Buy Check, Clearing or Insurance</h3>
+        </div>
+        <button type="button" onclick="closeModal('expertLeadModal')" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">✕</button>
+      </div>
+
+      <form onsubmit="submitExpertLeadModal(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Help Needed</label>
+          <select id="modalLeadService" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="Pre-Buy Car Inspection">Pre-Buy Mechanic Check (Est. from KSh 3,500)</option>
+            <option value="Licensed Mombasa Clearing Agent">Licensed Mombasa Clearing Agent Quote</option>
+            <option value="Comprehensive Motor Insurance">Comprehensive Motor Insurance Quote</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Car Make, Year &amp; Plate</label>
+          <input type="text" id="modalLeadCar" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Your Name &amp; WhatsApp Number</label>
+          <input type="text" id="modalLeadContact" required placeholder="e.g. Grace Wanjiku — 0722 111 222" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm transition cursor-pointer">
+          Send Callback Request
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- APPLICATION JAVASCRIPT                                                  -->
+  <!-- ======================================================================= -->
+  <script>
+    // =========================================================================
+    // OWNER SETTINGS — UPDATE PASSCODE & PAYSTACK BUNDLE LINK BEFORE PUBLISHING
+    // =========================================================================
+    const GARISMART_SETTINGS = {
+      // 1. Secret passcode to unlock the hidden Owner Area (?admin=1 or Ctrl+Shift+A)
+      ownerPasscode: 'GARISMART2026',
+      // 2. Owner Google accounts allowed to read all customer leads/orders in Firestore
+      ownerEmails: ['mainaterry29@gmail.com', 'bldsmartkenya@gmail.com'],
+      // 3. Your WhatsApp number in international format (254...)
+      whatsappSupport: '254740692214',
+      // 4. Your live GariSmart website address
+      siteUrl: 'https://garismart.pages.dev',
+      // 5. Your Paystack Payment Links (create a KSh 1,950 link in Paystack and paste into "bundle")
+      paystackLinks: {
+        single: 'https://paystack.shop/pay/hqopc4i7va',
+        ownerXlsx: 'https://paystack.shop/pay/6j4gat54-m',
+        bundle: ''
+      }
+    };
+
+    // Separate Firebase project (garismart-kenya — kept completely separate from BuildSmart)
+    const GARISMART_FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyCgdYXpRGnJMFO3HtDZESq2IWzbc_vRtT4',
+      authDomain: 'garismart-kenya.firebaseapp.com',
+      projectId: 'garismart-kenya',
+      storageBucket: 'garismart-kenya.firebasestorage.app',
+      messagingSenderId: '449927459723',
+      appId: '1:449927459723:web:c9402fba71da881668758e',
+      measurementId: 'G-NFHT06B988'
+    };
+
+    const STORAGE_KEY = 'garismart_kenya_calm_v2';
+    let ownerAreaVisible = false;
+    let ownerCrmUnlocked = false;
+    let fbAuth = null;
+    let fbDb = null;
+    let currentUser = null;
+    let cloudSyncTimer = null;
+    let ownerCloudLoaded = false;
+
+    function getFutureDate(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function getPastDate(days) {
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      return d.toISOString().split('T')[0];
+    }
+
+    const DEFAULT_STATE = {
+      activeVehicleId: 'veh-fielder',
+      activePartner: null,
+      freePdfUsed: false,
+      unlockedPlans: {
+        single: false,
+        ownerXlsx: false,
+        bundle: false
+      },
+      leads: [
+        { id: 'ld-1', service: 'Pre-Buy Car Inspection', car: '2018 Subaru Forester (Sample)', contact: 'Sample Driver — 0700 000 001', partner: 'DIRECT', date: getPastDate(1) },
+        { id: 'ld-2', service: 'Licensed Mombasa Clearing Agent', car: '2019 Mazda CX-5 (Sample)', contact: 'Sample Importer — 0700 000 002', partner: 'KIAMBU-ROAD-MOTORS', date: getPastDate(2) }
+      ],
+      orders: [
+        { id: 'ord-1', receipt: 'SAMPLE-1950', plan: 'Complete Owner & Yard Bundle (Sample)', amount: 1950, contact: 'sample@garismart.co.ke', partner: 'STIMA-SACCO', date: getPastDate(2) }
+      ],
+      vehicles: [
+        {
+          id: 'veh-fielder',
+          reg: 'KDH 419X',
+          year: 2016,
+          model: 'Toyota Fielder (NZE161)',
+          engine: '1500cc Petrol',
+          mileage: 94200,
+          purchasePrice: 1480000,
+          resaleValue: 1350000,
+          insuranceExpiry: getFutureDate(24),
+          nextServiceKm: 95000,
+          services: [
+            { id: 's1', date: getPastDate(18), mileage: 93400, title: 'Front Brake Pads (Advics) + Disc Skimming', garage: 'AutoXpress Mombasa Rd', category: 'Repair & Parts', cost: 9800 },
+            { id: 's2', date: getPastDate(75), mileage: 90000, title: 'Full Synthetic 0W-20 Oil + Original Filters', garage: 'Kamau Garage, Kilimani', category: 'Routine Service', cost: 8500 },
+            { id: 's3', date: getPastDate(160), mileage: 85000, title: 'Automatic Gearbox Oil Service (Toyota FE)', garage: 'Toyota Kenya Service Bay', category: 'Routine Service', cost: 14500 },
+            { id: 's4', date: getPastDate(240), mileage: 82000, title: '4x Dunlop Tyres + Wheel Alignment', garage: 'Kingsway Tyres Nairobi', category: 'Tyres & Battery', cost: 34000 }
+          ],
+          expenses: [
+            { id: 'e1', date: getPastDate(4), type: 'Fuel', amount: 4500, note: 'Rubis Waiyaki Way' },
+            { id: 'e2', date: getPastDate(14), type: 'Fuel', amount: 5200, note: 'TotalEnergies Langata Rd' },
+            { id: 'e3', date: getPastDate(190), type: 'Insurance', amount: 48500, note: 'CIC Comprehensive Cover' }
+          ],
+          ntsaChecklist: [true, true, false, false, false, false]
+        },
+        {
+          id: 'veh-forester',
+          reg: 'KDN 772S',
+          year: 2018,
+          model: 'Subaru Forester (SJ5)',
+          engine: '2000cc Petrol AWD',
+          mileage: 81500,
+          purchasePrice: 2350000,
+          resaleValue: 2150000,
+          insuranceExpiry: getFutureDate(48),
+          nextServiceKm: 85000,
+          services: [
+            { id: 'f1', date: getPastDate(12), mileage: 81000, title: '0W-20 Synthetic Oil + Original Oil & Air Filters', garage: 'Subie Specialists Ngong Rd', category: 'Routine Service', cost: 11200 },
+            { id: 'f2', date: getPastDate(95), mileage: 76200, title: 'Front Control Arm Bushes & Links', garage: 'Westlands Auto Care', category: 'Repair & Parts', cost: 18500 },
+            { id: 'f3', date: getPastDate(210), mileage: 70000, title: 'Automatic Gearbox & Diff Oil Service', garage: 'Motorhub Service Bay', category: 'Routine Service', cost: 24000 }
+          ],
+          expenses: [
+            { id: 'fe1', date: getPastDate(3), type: 'Fuel', amount: 6500, note: 'Shell Karen Rd' },
+            { id: 'fe2', date: getPastDate(120), type: 'Insurance', amount: 68000, note: 'Jubilee Comprehensive Cover' }
+          ],
+          ntsaChecklist: [true, true, true, true, false, false]
+        },
+        {
+          id: 'veh-fleet',
+          reg: 'KDP 308V',
+          year: 2019,
+          model: 'Mazda Demio Skyactiv (DJ3FS)',
+          engine: '1300cc Petrol',
+          mileage: 112400,
+          purchasePrice: 1290000,
+          resaleValue: 1120000,
+          insuranceExpiry: getFutureDate(8),
+          nextServiceKm: 113000,
+          services: [
+            { id: 'm1', date: getPastDate(28), mileage: 108000, title: 'Fleet Oil Service & Safety Check', garage: 'Industrial Area Bay', category: 'Routine Service', cost: 9200 },
+            { id: 'm2', date: getPastDate(110), mileage: 100200, title: 'Front KYB Shocks Pair + Brake Pads', garage: 'AutoXpress Thika Rd', category: 'Repair & Parts', cost: 17800 }
+          ],
+          expenses: [
+            { id: 'me1', date: getPastDate(2), type: 'Fuel', amount: 3800, note: 'Rubis Thika Rd' },
+            { id: 'me2', date: getPastDate(357), type: 'Insurance', amount: 54000, note: 'Directline Fleet Cover' }
+          ],
+          ntsaChecklist: [true, true, true, true, true, true]
+        }
+      ]
+    };
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          return { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...JSON.parse(raw) };
+        }
+      } catch (e) {
+        console.warn('Using sample cars', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('Could not save locally', e);
+      }
+      scheduleCloudWorkspaceSync();
+    }
+
+    function isOwnerSignedIn() {
+      if (!currentUser || !currentUser.email) return false;
+      return GARISMART_SETTINGS.ownerEmails.includes(currentUser.email.toLowerCase());
+    }
+
+    function hasOwnerFullAccess() {
+      return isOwnerSignedIn() || ownerCrmUnlocked;
+    }
+
+    function updateAuthHeaderButton() {
+      const btn = document.getElementById('authAccountBtn');
+      if (!btn) return;
+      if (currentUser) {
+        const firstName = (currentUser.displayName || currentUser.email || 'Account').split(' ')[0];
+        btn.textContent = `${firstName} • Cloud ✓`;
+        btn.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-emerald-300 text-xs font-semibold border border-emerald-500/50 transition cursor-pointer';
+      } else {
+        btn.textContent = 'Sign in to Save';
+        btn.className = 'px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-300 text-xs font-semibold border border-emerald-500/40 transition cursor-pointer';
+      }
+    }
+
+    function handleAuthButtonClick() {
+      if (!fbAuth) {
+        showToast('Cloud sign-in is unavailable offline. Changes still save on this device.', true);
+        return;
+      }
+      if (currentUser) {
+        if (confirm(`Signed in as ${currentUser.email || currentUser.displayName}. Sign out?`)) {
+          fbAuth.signOut().then(() => {
+            ownerCloudLoaded = false;
+            refreshAllViews();
+            showToast('Signed out');
+          });
+        }
+        return;
+      }
+      const provider = new firebase.auth.GoogleAuthProvider();
+      fbAuth.signInWithPopup(provider).catch((err) => {
+        console.warn('Google sign-in error:', err);
+        if (err && err.code === 'auth/unauthorized-domain') {
+          showToast('Add this website domain in Firebase Authentication -> Authorized domains.', true);
+        } else if (err && err.code !== 'auth/popup-closed-by-user') {
+          showToast('Could not finish Google sign-in. Try again.', true);
+        }
+      });
+    }
+
+    function scheduleCloudWorkspaceSync() {
+      if (!fbDb || !currentUser) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => {
+        fbDb.collection('users').doc(currentUser.uid).set({
+          uid: currentUser.uid,
+          email: currentUser.email || '',
+          displayName: currentUser.displayName || 'GariSmart Driver',
+          activeVehicleId: appState.activeVehicleId,
+          freePdfUsed: Boolean(appState.freePdfUsed),
+          unlockedPlans: {
+            single: Boolean(appState.unlockedPlans.single),
+            ownerXlsx: Boolean(appState.unlockedPlans.ownerXlsx),
+            bundle: Boolean(appState.unlockedPlans.bundle)
+          },
+          vehicles: appState.vehicles,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch((err) => {
+          console.warn('Cloud save paused:', err && err.message ? err.message : err);
+        });
+      }, 600);
+    }
+
+    async function loadUserWorkspaceFromCloud(user) {
+      if (!fbDb || !user) return;
+      try {
+        const docSnap = await fbDb.collection('users').doc(user.uid).get();
+        if (docSnap.exists) {
+          const data = docSnap.data() || {};
+          if (Array.isArray(data.vehicles) && data.vehicles.length) {
+            appState.vehicles = data.vehicles;
+            appState.activeVehicleId = data.activeVehicleId || data.vehicles[0].id;
+          }
+          if (data.freePdfUsed) appState.freePdfUsed = true;
+          if (data.unlockedPlans) {
+            appState.unlockedPlans.single = appState.unlockedPlans.single || Boolean(data.unlockedPlans.single);
+            appState.unlockedPlans.ownerXlsx = appState.unlockedPlans.ownerXlsx || Boolean(data.unlockedPlans.ownerXlsx);
+            appState.unlockedPlans.bundle = appState.unlockedPlans.bundle || Boolean(data.unlockedPlans.bundle);
+          }
+        } else {
+          scheduleCloudWorkspaceSync();
+        }
+
+        const ordersSnap = await fbDb.collection('orders').where('uid', '==', user.uid).get();
+        ordersSnap.forEach((doc) => {
+          const o = doc.data() || {};
+          if (o.status === 'claimed') {
+            appState.unlockedPlans.single = true;
+            if (Number(o.amount) >= 750) appState.unlockedPlans.ownerXlsx = true;
+            if (Number(o.amount) >= 1500) appState.unlockedPlans.bundle = true;
+          }
+        });
+
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (e) {}
+        refreshAllViews();
+        showToast(`Synced cars & unlocks for ${(user.displayName || user.email || 'your account').split(' ')[0]}`);
+      } catch (err) {
+        console.warn('Firestore user sync note:', err && err.message ? err.message : err);
+      }
+    }
+
+    async function loadOwnerCloudData() {
+      const statusEl = document.getElementById('ownerCloudStatus');
+      if (!fbDb || !ownerCrmUnlocked) return;
+      if (!isOwnerSignedIn()) {
+        if (statusEl) {
+          statusEl.textContent = 'Sign in with owner Google account to load cloud leads';
+        }
+        return;
+      }
+      try {
+        const [ordersSnap, leadsSnap] = await Promise.all([
+          fbDb.collection('orders').limit(100).get(),
+          fbDb.collection('leads').limit(100).get()
+        ]);
+        const cloudOrders = [];
+        ordersSnap.forEach((d) => cloudOrders.push({ id: d.id, ...d.data() }));
+        const cloudLeads = [];
+        leadsSnap.forEach((d) => cloudLeads.push({ id: d.id, ...d.data() }));
+
+        if (cloudOrders.length) {
+          const seen = new Set(cloudOrders.map((x) => x.id));
+          appState.orders = [...cloudOrders, ...appState.orders.filter((x) => !seen.has(x.id) && !String(x.id).startsWith('ord-1'))];
+        }
+        if (cloudLeads.length) {
+          const seenL = new Set(cloudLeads.map((x) => x.id));
+          appState.leads = [...cloudLeads, ...appState.leads.filter((x) => !seenL.has(x.id) && !String(x.id).startsWith('ld-'))];
+        }
+        ownerCloudLoaded = true;
+        if (statusEl) {
+          statusEl.textContent = `Cloud synced (${cloudOrders.length} orders, ${cloudLeads.length} requests)`;
+        }
+        renderPrivateOwnerCrm();
+      } catch (err) {
+        console.warn('Owner cloud fetch note:', err && err.message ? err.message : err);
+        if (statusEl) {
+          statusEl.textContent = 'Publish Firestore rules to sync cloud leads';
+        }
+      }
+    }
+
+    function initFirebaseWorkspace() {
+      try {
+        if (typeof firebase === 'undefined') return;
+        const app = firebase.apps && firebase.apps.length
+          ? firebase.app()
+          : firebase.initializeApp(GARISMART_FIREBASE_CONFIG);
+        fbAuth = firebase.auth(app);
+        fbDb = firebase.firestore(app);
+        fbAuth.onAuthStateChanged((user) => {
+          currentUser = user || null;
+          updateAuthHeaderButton();
+          if (currentUser) {
+            loadUserWorkspaceFromCloud(currentUser);
+            if (ownerCrmUnlocked) loadOwnerCloudData();
+          } else {
+            const statusEl = document.getElementById('ownerCloudStatus');
+            if (statusEl) statusEl.textContent = 'Local device mode';
+          }
+        });
+      } catch (err) {
+        console.warn('Firebase init skipped:', err);
+      }
+    }
+
+    function getActiveVehicle() {
+      return appState.vehicles.find(v => v.id === appState.activeVehicleId) || appState.vehicles[0];
+    }
+
+    function formatKES(val) {
+      return 'KSh ' + Math.round(Number(val) || 0).toLocaleString('en-KE');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, isWarn = false) {
+      const banner = document.getElementById('toastBanner');
+      const dot = document.getElementById('toastDot');
+      document.getElementById('toastText').textContent = msg;
+      dot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${isWarn ? 'bg-amber-400' : 'bg-emerald-400'}`;
+      banner.classList.remove('hidden');
+      requestAnimationFrame(() => banner.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        banner.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => banner.classList.add('hidden'), 280);
+      }, 3000);
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    // -------------------------------------------------------------------------
+    // PARTNER REFERRAL (?partner=) & PASSCODE-LOCKED PRIVATE OWNER AREA
+    // -------------------------------------------------------------------------
+    function detectPartnerFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const p = params.get('partner');
+        if (p && p.trim()) {
+          appState.activePartner = p.trim().toUpperCase();
+          saveState();
+        }
+      } catch (e) {}
+
+      const ribbon = document.getElementById('partnerRibbon');
+      if (appState.activePartner) {
+        document.getElementById('partnerRibbonLabel').textContent = appState.activePartner;
+        ribbon.classList.remove('hidden');
+      } else {
+        ribbon.classList.add('hidden');
+      }
+    }
+
+    function checkOwnerCrmTriggerFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('admin') === '1') {
+          showPrivateOwnerGate();
+          const el = document.getElementById('privateOwnerCrmSection');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }
+      } catch (e) {}
+    }
+
+    function showPrivateOwnerGate() {
+      ownerAreaVisible = true;
+      document.getElementById('privateOwnerCrmSection').classList.remove('hidden');
+      document.getElementById('ownerLockGate').classList.toggle('hidden', ownerCrmUnlocked);
+      document.getElementById('ownerUnlockedBody').classList.toggle('hidden', !ownerCrmUnlocked);
+      if (ownerCrmUnlocked) renderPrivateOwnerCrm();
+    }
+
+    function hidePrivateOwnerArea() {
+      ownerAreaVisible = false;
+      document.getElementById('privateOwnerCrmSection').classList.add('hidden');
+    }
+
+    function unlockPrivateOwnerCrm(e) {
+      e.preventDefault();
+      const entered = document.getElementById('ownerPasscodeInput').value.trim();
+      const errBox = document.getElementById('ownerLockError');
+      if (entered === GARISMART_SETTINGS.ownerPasscode) {
+        ownerCrmUnlocked = true;
+        errBox.classList.add('hidden');
+        document.getElementById('ownerPasscodeInput').value = '';
+        showPrivateOwnerGate();
+        loadOwnerCloudData();
+        refreshAllViews();
+        showToast('Owner Area & unlimited PDFs unlocked');
+      } else {
+        errBox.textContent = 'Wrong passcode. Check GARISMART_SETTINGS.ownerPasscode in the file.';
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function lockPrivateOwnerCrm() {
+      ownerCrmUnlocked = false;
+      hidePrivateOwnerArea();
+      refreshAllViews();
+      showToast('Owner Area locked and hidden');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        if (ownerAreaVisible) {
+          lockPrivateOwnerCrm();
+        } else {
+          showPrivateOwnerGate();
+        }
+      }
+    });
+
+    function copyPitchScript(type) {
+      const scripts = {
+        owners: `Habari! Before you pay your mechanic or buy spare parts on Kirinyaga Rd, run the quote on GariSmart Kenya (1 Free PDF included). It compares Nairobi prices for KYB shocks, Advics pads & filters and builds a shareable service history: ${GARISMART_SETTINGS.siteUrl}`,
+        yards: `Hi team — GariSmart Kenya helps your buyers compare 2026 Kenya import taxes vs. local yard prices in 4 clear steps, and gives them a clean Car History Card + 14-day NTSA transfer checklist.`,
+        partners: `Hi — Kenyan drivers use GariSmart right before insurance renewals, inspections, and big repairs. We can create a free partner link for your members or customers.`
+      };
+      copyTextToClipboard(scripts[type] || scripts.owners);
+      showToast('WhatsApp message copied');
+    }
+
+    function renderPrivateOwnerCrm() {
+      if (!ownerCrmUnlocked) return;
+
+      const totalRevenue = appState.orders.reduce((s, o) => s + Number(o.amount || 0), 0);
+      const partnerCounts = {};
+      [...appState.orders, ...appState.leads].forEach(item => {
+        const tag = (item.partner || 'DIRECT').toUpperCase();
+        partnerCounts[tag] = (partnerCounts[tag] || 0) + 1;
+      });
+      const partnerAttributedTotal = Object.entries(partnerCounts)
+        .filter(([k]) => k !== 'DIRECT')
+        .reduce((sum, [, v]) => sum + v, 0);
+
+      document.getElementById('ownerCrmKpis').innerHTML = `
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[11px] text-slate-400">Logged Sales</div>
+          <div class="text-lg font-extrabold text-emerald-400 mt-0.5">${formatKES(totalRevenue)}</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[11px] text-slate-400">Paid Orders</div>
+          <div class="text-lg font-extrabold text-white mt-0.5">${appState.orders.length}</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[11px] text-slate-400">Helper Requests</div>
+          <div class="text-lg font-extrabold text-sky-400 mt-0.5">${appState.leads.length}</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[11px] text-slate-400">From Partners</div>
+          <div class="text-lg font-extrabold text-amber-300 mt-0.5">${partnerAttributedTotal}</div>
+        </div>
+      `;
+
+      document.getElementById('ownerPartnerAttributionList').innerHTML = Object.entries(partnerCounts).map(([tag, count]) => `
+        <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900 border border-slate-800">
+          <span class="font-mono font-bold text-slate-200">${escapeHtml(tag)}</span>
+          <span class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold">${count} items</span>
+        </div>
+      `).join('');
+
+      document.getElementById('ownerOrdersCount').textContent = appState.orders.length;
+      document.getElementById('ownerOrdersList').innerHTML = appState.orders.map(o => `
+        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+          <div class="flex justify-between font-bold text-white">
+            <span>${escapeHtml(o.plan)}</span>
+            <span class="text-emerald-400">${formatKES(o.amount)}</span>
+          </div>
+          <div class="text-[11px] text-slate-400">${escapeHtml(o.receipt)} • ${escapeHtml(o.contact)} • ${escapeHtml(o.partner || 'DIRECT')}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('ownerLeadsCount').textContent = appState.leads.length;
+      document.getElementById('ownerLeadsList').innerHTML = appState.leads.map(l => `
+        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+          <div class="font-bold text-white">${escapeHtml(l.service)}</div>
+          <div class="text-slate-300">${escapeHtml(l.car)}</div>
+          <div class="text-[11px] text-slate-400">${escapeHtml(l.contact)} • Tag: ${escapeHtml(l.partner || 'DIRECT')}</div>
+        </div>
+      `).join('');
+    }
+
+    function downloadOwnerCrmXlsx() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel download is unavailable right now.', true);
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      const ordersSheet = XLSX.utils.aoa_to_sheet([
+        ['GARISMART KENYA — PRIVATE OWNER ORDERS'],
+        ['Date', 'Receipt Code', 'Package', 'Amount (KSh)', 'Customer', 'Partner Source'],
+        ...appState.orders.map(o => [o.date, o.receipt, o.plan, o.amount, o.contact, o.partner || 'DIRECT'])
+      ]);
+      const leadsSheet = XLSX.utils.aoa_to_sheet([
+        ['GARISMART KENYA — PRIVATE OWNER HELPER REQUESTS'],
+        ['Date', 'Help Needed', 'Car', 'Customer Contact', 'Partner Source'],
+        ...appState.leads.map(l => [l.date, l.service, l.car, l.contact, l.partner || 'DIRECT'])
+      ]);
+      XLSX.utils.book_append_sheet(wb, ordersSheet, 'Orders');
+      XLSX.utils.book_append_sheet(wb, leadsSheet, 'Helper_Requests');
+      XLSX.writeFile(wb, 'GariSmart_Customer_And_Orders_List.xlsx');
+      showToast('Customer and orders Excel downloaded');
+    }
+
+    // -------------------------------------------------------------------------
+    // NAVIGATION & HEADER RENDERING
+    // -------------------------------------------------------------------------
+    function switchTab(tabKey) {
+      document.querySelectorAll('.workspace-panel').forEach(p => p.classList.add('hidden'));
+      const target = document.getElementById(`panel-${tabKey}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-slate-950', 'shadow-xs');
+        btn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-800');
+      });
+      const activeBtn = document.getElementById(`tabBtn-${tabKey}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-800');
+        activeBtn.classList.add('bg-white', 'text-slate-950', 'shadow-xs');
+      }
+
+      if (tabKey === 'garage') renderGarageTab();
+      if (tabKey === 'parts') {
+        auditFundiQuote();
+        renderKirinyagaParts();
+        renderSixWsGuide();
+      }
+      if (tabKey === 'import') {
+        calculateCrspImport();
+        renderNtsaChecklist();
+      }
+      if (tabKey === 'tco') {
+        renderTcoWorkspace();
+        renderToolkitsCards();
+      }
+      if (tabKey === 'partners') {
+        generatePartnerUrl();
+      }
+    }
+
+    function launchGoal(goal) {
+      if (goal === 'owners') {
+        appState.activeVehicleId = 'veh-fielder';
+        saveState();
+        renderHeaderBar();
+        switchTab('parts');
+        switchPartsMode('quote');
+        loadSampleQuote('inflated');
+      } else if (goal === 'yards') {
+        switchTab('import');
+        switchImportMode('crsp');
+        applyImportPreset('cx5');
+      } else if (goal === 'transfers') {
+        appState.activeVehicleId = 'veh-forester';
+        saveState();
+        renderHeaderBar();
+        switchTab('import');
+        switchImportMode('ntsa');
+      } else if (goal === 'fleet') {
+        appState.activeVehicleId = 'veh-fleet';
+        saveState();
+        renderHeaderBar();
+        switchTab('garage');
+      }
+    }
+
+    function renderHeaderBar() {
+      const car = getActiveVehicle();
+      const totalSpend = car.services.reduce((sum, s) => sum + Number(s.cost || 0), 0);
+
+      document.getElementById('headerRegPlate').textContent = car.reg;
+      document.getElementById('headerCarTitle').textContent = `${car.year} ${car.model}`;
+      document.getElementById('headerEngineBadge').textContent = `• ${car.engine}`;
+      document.getElementById('headerMileage').textContent = `${Number(car.mileage).toLocaleString()} km`;
+      document.getElementById('headerResaleValue').textContent = formatKES(car.resaleValue);
+      document.getElementById('headerLoggedSpend').textContent = formatKES(totalSpend);
+
+      const badge = document.getElementById('headerUnlockBadge');
+      if (hasOwnerFullAccess()) badge.textContent = 'Owner Access ✓';
+      else if (appState.unlockedPlans.bundle) badge.textContent = 'Bundle Unlocked ✓';
+      else if (appState.unlockedPlans.single || appState.unlockedPlans.ownerXlsx) badge.textContent = 'Toolkits Unlocked ✓';
+      else badge.textContent = 'Pricing & Toolkits';
+
+      const switcher = document.getElementById('vehicleSwitcher');
+      switcher.innerHTML = appState.vehicles.map(v =>
+        `<option value="${v.id}" ${v.id === car.id ? 'selected' : ''}>${escapeHtml(v.reg)} — ${escapeHtml(v.model)}</option>`
+      ).join('');
+    }
+
+    function switchVehicle(id) {
+      appState.activeVehicleId = id;
+      saveState();
+      refreshAllViews();
+      showToast(`Switched to ${getActiveVehicle().reg}`);
+    }
+
+    function resetDemoData() {
+      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      detectPartnerFromUrl();
+      refreshAllViews();
+      showToast('Sample cars restored');
+    }
+
+    // -------------------------------------------------------------------------
+    // MY CAR & HISTORY
+    // -------------------------------------------------------------------------
+    function toggleServiceForm(forceState) {
+      const card = document.getElementById('serviceFormCard');
+      if (typeof forceState === 'boolean') {
+        card.classList.toggle('hidden', !forceState);
+      } else {
+        card.classList.toggle('hidden');
+      }
+    }
+
+    function getPdfCostLabel() {
+      if (hasOwnerFullAccess()) return 'Owner Unlimited ✓';
+      if (appState.unlockedPlans.single || appState.unlockedPlans.bundle) return 'Unlimited PDFs ✓';
+      return appState.freePdfUsed ? 'PDF KSh 350' : '1 Free PDF';
+    }
+
+    function renderGarageTab() {
+      const car = getActiveVehicle();
+      const today = new Date();
+      const daysLeft = Math.ceil((new Date(car.insuranceExpiry) - today) / (1000 * 60 * 60 * 24));
+      const kmLeft = Number(car.nextServiceKm) - Number(car.mileage);
+
+      document.getElementById('passportButtonLabel').textContent = `Car History Card (${getPdfCostLabel()})`;
+      document.getElementById('ntsaPassportBtn').textContent = `Share Car History Card (${getPdfCostLabel()})`;
+
+      document.getElementById('garageStatusCards').innerHTML = `
+        <div class="bg-white rounded-2xl border ${daysLeft <= 14 ? 'border-amber-300' : 'border-slate-200'} p-4 shadow-2xs">
+          <div class="text-xs font-semibold text-slate-500">Insurance Cover</div>
+          <div class="text-base font-extrabold text-slate-950 mt-1 tabular-nums">${car.insuranceExpiry}</div>
+          <div class="text-xs mt-1 ${daysLeft <= 14 ? 'text-amber-700 font-semibold' : 'text-slate-500'}">
+            ${daysLeft >= 0 ? `${daysLeft} days left` : 'Expired — renew now'}
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border ${kmLeft <= 1000 ? 'border-amber-300' : 'border-slate-200'} p-4 shadow-2xs">
+          <div class="text-xs font-semibold text-slate-500">Next Service Due</div>
+          <div class="text-base font-extrabold text-slate-950 mt-1 tabular-nums">${Number(car.nextServiceKm).toLocaleString()} km</div>
+          <div class="text-xs mt-1 ${kmLeft <= 1000 ? 'text-amber-700 font-semibold' : 'text-slate-500'}">
+            ${kmLeft > 0 ? `${kmLeft.toLocaleString()} km remaining` : 'Service due now'}
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+          <div class="text-xs font-semibold text-slate-500">Saved Service Records</div>
+          <div class="text-base font-extrabold text-emerald-700 mt-1 tabular-nums">${car.services.length} Entries</div>
+          <div class="text-xs text-slate-500 mt-1">Ready for buyers &amp; PDF export</div>
+        </div>
+      `;
+
+      document.getElementById('svcDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('svcMileage').value = car.mileage;
+
+      const sorted = [...car.services].sort((a, b) => new Date(b.date) - new Date(a.date));
+      document.getElementById('ledgerCountBadge').textContent = `${sorted.length} Entries`;
+
+      const tbody = document.getElementById('serviceLedgerBody');
+      if (!sorted.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 text-sm">No service entries yet. Click "+ Log Service" to add one.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = sorted.map(s => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 pr-3 align-top tabular-nums">
+            <div class="font-semibold text-slate-900 text-xs sm:text-sm">${escapeHtml(s.date)}</div>
+            <div class="text-xs text-slate-500">${Number(s.mileage).toLocaleString()} km</div>
+          </td>
+          <td class="py-3 px-3 align-top">
+            <div class="font-semibold text-slate-900">${escapeHtml(s.title)}</div>
+            <span class="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(s.category)}</span>
+          </td>
+          <td class="py-3 px-3 align-top text-xs sm:text-sm text-slate-600">${escapeHtml(s.garage)}</td>
+          <td class="py-3 px-3 align-top text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${formatKES(s.cost)}</td>
+          <td class="py-3 pl-2 align-top text-right">
+            <button type="button" onclick="deleteServiceEntry('${s.id}')" class="text-slate-400 hover:text-red-600 text-xs font-semibold px-2 py-1 cursor-pointer">✕</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function addServiceEntry(e) {
+      e.preventDefault();
+      const car = getActiveVehicle();
+      const mileage = Number(document.getElementById('svcMileage').value);
+      car.services.unshift({
+        id: 'svc-' + Date.now(),
+        date: document.getElementById('svcDate').value,
+        mileage,
+        cost: Number(document.getElementById('svcCost').value),
+        title: document.getElementById('svcTitle').value.trim(),
+        garage: document.getElementById('svcGarage').value.trim(),
+        category: document.getElementById('svcCategory').value
+      });
+      if (mileage > car.mileage) car.mileage = mileage;
+      saveState();
+      e.target.reset();
+      toggleServiceForm(false);
+      refreshAllViews();
+      showToast('Service record saved');
+    }
+
+    function deleteServiceEntry(id) {
+      const car = getActiveVehicle();
+      car.services = car.services.filter(s => s.id !== id);
+      saveState();
+      refreshAllViews();
+      showToast('Entry removed', true);
+    }
+
+    function openPassportModal() {
+      const car = getActiveVehicle();
+      const invested = car.services.reduce((s, x) => s + Number(x.cost || 0), 0);
+      const ntsaDone = (car.ntsaChecklist || []).filter(Boolean).length;
+
+      document.getElementById('passCarTitle').textContent = `${car.year} ${car.model}`;
+      document.getElementById('passCarMeta').textContent = `Reg: ${car.reg} • ${car.engine}`;
+      document.getElementById('passOdometer').textContent = `${Number(car.mileage).toLocaleString()} km`;
+      document.getElementById('passServiceCount').textContent = `${car.services.length} Entries`;
+      document.getElementById('passTotalInvested').textContent = formatKES(invested);
+      document.getElementById('passTransferReady').textContent = `${ntsaDone} / 6`;
+
+      document.getElementById('passportTimelineList').innerHTML = car.services.map(s => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
+          <div>
+            <div class="font-bold text-slate-900">${escapeHtml(s.title)}</div>
+            <div class="text-slate-500">${escapeHtml(s.date)} • ${Number(s.mileage).toLocaleString()} km • ${escapeHtml(s.garage)}</div>
+          </div>
+          <div class="font-bold text-slate-900 tabular-nums">${formatKES(s.cost)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('passportModal').classList.remove('hidden');
+    }
+
+    function copyPassportSummary() {
+      const car = getActiveVehicle();
+      const invested = car.services.reduce((s, x) => s + Number(x.cost || 0), 0);
+      const summary = [
+        `GARISMART KENYA — CAR HISTORY CARD`,
+        `${car.year} ${car.model} (${car.reg}) • ${Number(car.mileage).toLocaleString()} km`,
+        `Saved Service Care: ${formatKES(invested)} across ${car.services.length} records`,
+        ...car.services.slice(0, 4).map(s => `- ${s.date} (${Number(s.mileage).toLocaleString()} km): ${s.title} (${formatKES(s.cost)})`)
+      ].join('\n');
+      copyTextToClipboard(summary);
+      showToast('Car History summary copied for WhatsApp');
+    }
+
+    // -------------------------------------------------------------------------
+    // QUOTE CHECKER, KIRINYAGA RD & PLAIN-ENGLISH CAR GUIDE
+    // -------------------------------------------------------------------------
+    const BENCHMARKS = [
+      { keys: ['shock', 'absorber', 'strut'], compact: [11500, 15500], suv: [15500, 23000], euro: [24000, 38000] },
+      { keys: ['brake pad', 'pads'], compact: [3200, 4800], suv: [4500, 7500], euro: [6800, 12000] },
+      { keys: ['disc', 'rotor'], compact: [6500, 10500], suv: [9000, 15000], euro: [14000, 22000] },
+      { keys: ['oil', 'filter', 'service'], compact: [5500, 8200], suv: [7200, 11000], euro: [9800, 15000] },
+      { keys: ['bush', 'link', 'joint', 'suspension'], compact: [3500, 5800], suv: [5200, 8800], euro: [8500, 14500] },
+      { keys: ['labor', 'labour', 'fundi', 'mechanic'], compact: [2000, 4000], suv: [3000, 5500], euro: [4500, 8500] }
+    ];
+
+    function switchPartsMode(mode) {
+      document.getElementById('partsPanel-quote').classList.toggle('hidden', mode !== 'quote');
+      document.getElementById('partsPanel-guide').classList.toggle('hidden', mode !== 'guide');
+      const qBtn = document.getElementById('partsMode-quote');
+      const gBtn = document.getElementById('partsMode-guide');
+      if (mode === 'quote') {
+        qBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-950 shadow-2xs transition cursor-pointer';
+        gBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer';
+      } else {
+        gBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-950 shadow-2xs transition cursor-pointer';
+        qBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer';
+      }
+    }
+
+    function loadSampleQuote(type) {
+      if (type === 'inflated') {
+        document.getElementById('quoteCarSegment').value = 'compact';
+        document.getElementById('quoteInputText').value = [
+          'Front KYB shock absorbers pair - 22500',
+          'Front brake pads set - 7800',
+          'Oil filter + synthetic oil service - 11000',
+          'Mechanic labor charges - 6500'
+        ].join('\n');
+      } else {
+        document.getElementById('quoteCarSegment').value = 'compact';
+        document.getElementById('quoteInputText').value = [
+          'Front shock absorbers pair (KYB) - 13500',
+          'Front brake pads (Advics) - 4200',
+          'Oil change + original oil filter - 6800',
+          'Mechanic labor - 3000'
+        ].join('\n');
+      }
+      auditFundiQuote();
+    }
+
+    function auditFundiQuote() {
+      const raw = document.getElementById('quoteInputText').value.trim();
+      const seg = document.getElementById('quoteCarSegment').value;
+      const useKyb = document.getElementById('swapKyb')?.checked ?? true;
+      const useExJapan = document.getElementById('swapExJapan')?.checked ?? false;
+      const useSafety = document.getElementById('swapSafety')?.checked ?? false;
+
+      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+      let totalQuoted = 0;
+      const rows = [];
+
+      lines.forEach(line => {
+        const m = line.match(/(.+?)[\-\:\=\s]+(?:ksh|kes)?\s*([\d,]+)\s*$/i);
+        if (!m) return;
+        const label = m[1].trim();
+        const price = Number(m[2].replace(/,/g, ''));
+        totalQuoted += price;
+
+        const lower = label.toLowerCase();
+        const bench = BENCHMARKS.find(b => b.keys.some(k => lower.includes(k)));
+        if (bench) {
+          const [lo, hi] = bench[seg];
+          const over = price > hi ? price - hi : 0;
+          rows.push({ label, price, range: `${formatKES(lo)} – ${formatKES(hi)}`, over });
+        } else {
+          rows.push({ label, price, range: 'Custom / Other Item', over: 0 });
+        }
+      });
+
+      const totalOver = rows.reduce((s, r) => s + r.over, 0);
+      const swapAdjustment = (useKyb ? -4500 : 0) + (useExJapan ? -3200 : 0) + (useSafety ? 6800 : 0);
+      const targetBudget = Math.max(1500, totalQuoted - totalOver + swapAdjustment);
+
+      const waText = `Hi boss, thanks for sharing the quote. Based on standard Nairobi shop prices${rows.filter(r => r.over > 0).length ? ' (' + rows.filter(r => r.over > 0).map(r => `${r.label}: ${r.range}`).join('; ') + ')' : ''}, my target budget is ${formatKES(targetBudget)}. Let's agree on this so we can go ahead.`;
+
+      document.getElementById('quoteAuditResults').innerHTML = `
+        <div class="p-4 rounded-2xl ${totalOver > 0 ? 'bg-amber-50 border border-amber-200' : 'bg-emerald-50 border border-emerald-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold uppercase ${totalOver > 0 ? 'text-amber-800' : 'text-emerald-800'}">
+              ${totalOver > 0 ? `Est. Extra Markup: ${formatKES(totalOver)}` : 'Within Fair Kenyan Price Range'}
+            </div>
+            <div class="text-lg font-extrabold text-slate-950 tabular-nums">Target Budget: ${formatKES(targetBudget)}</div>
+          </div>
+          <div class="text-xs text-slate-600 tabular-nums sm:text-right">
+            <div>Quoted Total: <strong>${formatKES(totalQuoted)}</strong></div>
+            <div>Switch Savings: <strong>${swapAdjustment >= 0 ? '+' : ''}${formatKES(swapAdjustment)}</strong></div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                <th class="py-2 pr-3">Item</th>
+                <th class="py-2 px-3 text-right">Quoted</th>
+                <th class="py-2 px-3 text-right">Fair Range</th>
+                <th class="py-2 pl-3 text-right">Check</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">
+              ${rows.map(r => `
+                <tr>
+                  <td class="py-2.5 pr-3 font-medium text-slate-900">${escapeHtml(r.label)}</td>
+                  <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatKES(r.price)}</td>
+                  <td class="py-2.5 px-3 text-right text-slate-600">${r.range}</td>
+                  <td class="py-2.5 pl-3 text-right">
+                    ${r.over > 0
+                      ? `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800">+${formatKES(r.over)}</span>`
+                      : `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Fair</span>`}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">Polite WhatsApp Reply</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="exportPreliminaryPdf('quote')" class="px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold cursor-pointer">
+                Quote PDF (${getPdfCostLabel()})
+              </button>
+              <button type="button" onclick="copyTextToClipboard(document.getElementById('waReplyBox').innerText); showToast('WhatsApp reply copied')" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                Copy Reply
+              </button>
+            </div>
+          </div>
+          <p id="waReplyBox" class="text-xs sm:text-sm text-slate-800 bg-white p-3 rounded-xl border border-slate-200 leading-relaxed">${escapeHtml(waText)}</p>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 pt-1">
+            <span>Want an independent second check on the car?</span>
+            <button type="button" onclick="openExpertLeadModal('inspection')" class="font-bold text-amber-800 hover:underline cursor-pointer">
+              Book Trusted Mechanic Check (Est. from KSh 3,500) →
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    const KIRINYAGA_ITEMS = [
+      { cat: 'suspension', name: 'Front Shock Absorbers (Pair)', oem: 'KSh 18,500 – 26,000', tier1: 'KSh 11,500 – 15,500 (KYB)', check: 'Look for stamped "KYB MADE IN JAPAN" on the metal barrel—not a paper sticker.' },
+      { cat: 'brakes', name: 'Front Brake Pads (Set of 4)', oem: 'KSh 6,800 – 9,500', tier1: 'KSh 3,200 – 4,800 (Advics)', check: 'Check for neat backing shims and firm material that does not dust off like chalk.' },
+      { cat: 'engine', name: 'Oil Filter', oem: 'KSh 1,400 – 2,200', tier1: 'KSh 950 – 1,500 (Mann / Bosch)', check: 'Look inside for tightly packed paper pleats and a properly glued rubber seal.' },
+      { cat: 'suspension', name: 'Lower Ball Joints & Links', oem: 'KSh 8,500 – 14,000', tier1: 'KSh 3,800 – 5,800 (Sankei 555)', check: 'Verify laser-etched markings and firm rubber dust boots before paying.' }
+    ];
+
+    function renderKirinyagaParts() {
+      const cat = document.getElementById('partsCategorySelect').value;
+      const list = KIRINYAGA_ITEMS.filter(i => cat === 'all' || i.cat === cat);
+      document.getElementById('kirinyagaPartsGrid').innerHTML = list.map(i => `
+        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5 text-xs">
+          <div class="font-bold text-slate-900 text-sm">${escapeHtml(i.name)}</div>
+          <div class="grid grid-cols-2 gap-2 tabular-nums">
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+              <div class="text-slate-500">Original Dealer Price</div>
+              <div class="font-bold text-slate-900 mt-0.5">${escapeHtml(i.oem)}</div>
+            </div>
+            <div class="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200">
+              <div class="text-emerald-800 font-semibold">Trusted Top Brand</div>
+              <div class="font-bold text-emerald-950 mt-0.5">${escapeHtml(i.tier1)}</div>
+            </div>
+          </div>
+          <div class="text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+            <strong>Fake Check:</strong> ${escapeHtml(i.check)}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    const SIX_WS_TOPICS = {
+      suspension: {
+        What: 'Replacing worn shock absorbers, rubber bushes, and stabilizer links.',
+        Why: 'Stops uneven tyre wear, clunking on bumps, and shaky steering.',
+        Who: 'Trusted suspension workshop with proper pressing tools.',
+        When: 'Every 60,000–85,000 km or when knocks or oil leaks show.',
+        Where: 'Established Nairobi/Industrial Area parts shops + wheel alignment bay.',
+        Cost: 'Usually KSh 15,000–28,000 for small Japanese cars.'
+      },
+      gearbox: {
+        What: 'Draining old automatic gearbox oil and refilling with the exact matching oil.',
+        Why: 'Protects gearbox belts and gears from overheating in Nairobi traffic.',
+        Who: 'Mechanic using the exact fluid written on your dipstick or manual.',
+        When: 'Every 40,000–50,000 km.',
+        Where: 'Authorized dealer counter or trusted Japanese oil stockist.',
+        Cost: 'Usually KSh 11,000–22,000; prevents expensive gearbox failure.'
+      },
+      crsp: {
+        What: 'Bringing in a car from Japan/UK and paying KRA port taxes.',
+        Why: 'Can save money on select models if you avoid port storage delays.',
+        Who: 'Buyer using a licensed clearing agent and pre-ship check (JEVIC).',
+        When: 'Only 2019 or newer right-hand cars qualify in 2026.',
+        Where: 'Mombasa Port / CFS customs clearing.',
+        Cost: 'Always compare total landed cost vs. local car yard asking price.'
+      },
+      ntsa: {
+        What: 'Moving the digital logbook to the buyer’s name on NTSA eCitizen + paying 1% KRA tax.',
+        Why: 'Kenyan law requires this within 14 days so tickets or liability follow the buyer.',
+        Who: 'Seller starts the transfer online; buyer accepts and pays government fees.',
+        When: 'Right after signing the sale agreement and checking ownership records.',
+        Where: 'Online via eCitizen.',
+        Cost: 'Engine-size fee + KSh 750 sticker + KSh 550 search + 1% stamp tax.'
+      }
+    };
+
+    function renderSixWsGuide() {
+      const key = document.getElementById('sixWsTopicSelect').value;
+      const obj = SIX_WS_TOPICS[key] || SIX_WS_TOPICS.suspension;
+      document.getElementById('sixWsGrid').innerHTML = Object.entries(obj).map(([k, v]) => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="font-extrabold text-emerald-700 text-[11px] uppercase">${k}</div>
+          <div class="text-slate-700 mt-1 leading-relaxed">${escapeHtml(v)}</div>
+        </div>
+      `).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 2026 KENYA IMPORT TAX & NTSA TRANSFER
+    // -------------------------------------------------------------------------
+    function switchImportMode(mode) {
+      document.getElementById('importPanel-crsp').classList.toggle('hidden', mode !== 'crsp');
+      const ntsaPanel = document.getElementById('importPanel-ntsa');
+      ntsaPanel.classList.toggle('hidden', mode !== 'ntsa');
+      ntsaPanel.classList.toggle('grid', mode === 'ntsa');
+
+      const cBtn = document.getElementById('impMode-crsp');
+      const nBtn = document.getElementById('impMode-ntsa');
+      if (mode === 'crsp') {
+        cBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-950 shadow-2xs transition cursor-pointer';
+        nBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer';
+      } else {
+        nBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-950 shadow-2xs transition cursor-pointer';
+        cBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-950 transition cursor-pointer';
+        renderNtsaChecklist();
+      }
+    }
+
+    function applyImportPreset(preset) {
+      const map = {
+        cx5: { year: '2019', engine: 'medium', crsp: 4480000, cif: 9800, yard: 2580000 },
+        fielder: { year: '2019', engine: 'small', crsp: 3150000, cif: 6800, yard: 1780000 },
+        forester: { year: '2019', engine: 'medium', crsp: 4650000, cif: 10200, yard: 2650000 },
+        harrier: { year: '2019', engine: 'medium', crsp: 6200000, cif: 14500, yard: 3550000 }
+      };
+      const p = map[preset];
+      if (!p) return;
+      document.getElementById('impYear').value = p.year;
+      document.getElementById('impEngine').value = p.engine;
+      document.getElementById('impCrsp').value = p.crsp;
+      document.getElementById('impCifUsd').value = p.cif;
+      document.getElementById('impYardPrice').value = p.yard;
+      calculateCrspImport();
+    }
+
+    function calculateCrspImport() {
+      const year = Number(document.getElementById('impYear').value);
+      const engine = document.getElementById('impEngine').value;
+      const crsp = Number(document.getElementById('impCrsp').value) || 0;
+      const cifUsd = Number(document.getElementById('impCifUsd').value) || 0;
+      const fx = Number(document.getElementById('impFxRate').value) || 129.5;
+      const yard = Number(document.getElementById('impYardPrice').value) || 0;
+
+      const jevic = document.getElementById('impSwapJevic')?.checked ?? true;
+      const carrier = document.getElementById('impSwapCarrier')?.checked ?? true;
+      const service = document.getElementById('impSwapService')?.checked ?? false;
+
+      const age = 2026 - year;
+      const container = document.getElementById('crspResultsContainer');
+
+      if (age > 7) {
+        container.innerHTML = `
+          <div class="p-6 rounded-2xl bg-red-50 border border-red-200 text-center space-y-1.5">
+            <div class="text-xs font-extrabold uppercase text-red-700">2026 8-Year Age Limit</div>
+            <h3 class="text-lg font-display font-extrabold text-red-950">${year} cars cannot be imported in 2026</h3>
+            <p class="text-xs sm:text-sm text-red-800">Only cars manufactured in 2019 or later qualify for registration in Kenya in 2026.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const depRates = { 0: 0, 1: 0.10, 2: 0.20, 3: 0.30, 4: 0.40, 5: 0.50, 6: 0.60, 7: 0.65 };
+      const dep = depRates[age] ?? 0.65;
+      const depCrsp = crsp * (1 - dep);
+      const cifKes = cifUsd * fx;
+      const customsBase = Math.max(depCrsp, cifKes);
+
+      const dutyRate = engine === 'ev' ? 0.25 : 0.35;
+      const exciseRate = engine === 'ev' ? 0.10 : engine === 'small' ? 0.20 : engine === 'medium' ? 0.25 : 0.35;
+
+      const importDuty = customsBase * dutyRate;
+      const exciseDuty = (customsBase + importDuty) * exciseRate;
+      const vat = (customsBase + importDuty + exciseDuty) * 0.16;
+      const idfRdl = customsBase * 0.045;
+      const kraTotal = importDuty + exciseDuty + vat + idfRdl;
+
+      const jevicFee = jevic ? 24500 : Math.round(customsBase * 0.15);
+      const clearCarrierFee = 53000 + (carrier ? 35000 : 18000) + 18500 + (service ? 14500 : 0);
+      const totalLanded = cifKes + kraTotal + jevicFee + clearCarrierFee;
+      const diffVsYard = yard - totalLanded;
+
+      const stage1 = cifKes + jevicFee;
+      const stage2 = kraTotal + 53000;
+      const stage3 = (carrier ? 35000 : 18000) + 18500 + (service ? 14500 : 0);
+      const stage4 = 45000;
+
+      container.innerHTML = `
+        <div class="p-4 rounded-2xl ${diffVsYard >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'} border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold uppercase ${diffVsYard >= 0 ? 'text-emerald-800' : 'text-amber-800'}">
+              ${diffVsYard >= 0 ? 'Estimated Savings by Importing' : 'Local Yard Price Is Lower'}
+            </div>
+            <div class="text-xl font-extrabold text-slate-950 tabular-nums">
+              ${diffVsYard >= 0 ? `Save ${formatKES(diffVsYard)} vs. Yard` : `Yard is ${formatKES(Math.abs(diffVsYard))} Less`}
+            </div>
+          </div>
+          <div class="text-xs text-slate-600 tabular-nums sm:text-right">
+            <div>Est. Total on Road: <strong>${formatKES(totalLanded)}</strong></div>
+            <div>Yard Asking: <strong>${formatKES(yard)}</strong></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs tabular-nums">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="font-bold text-slate-900">Estimated KRA &amp; Port Costs</div>
+            <div class="flex justify-between text-slate-600"><span>Car + Shipping to Mombasa</span><span class="font-semibold text-slate-900">${formatKES(cifKes)}</span></div>
+            <div class="flex justify-between text-slate-600"><span>KRA Duty, Excise, VAT &amp; Levies</span><span class="font-semibold text-slate-900">${formatKES(kraTotal)}</span></div>
+            <div class="flex justify-between text-slate-600"><span>${jevic ? 'Pre-Ship Check (JEVIC)' : 'No-Check Port Fine (15%)'}</span><span class="font-semibold text-slate-900">${formatKES(jevicFee)}</span></div>
+            <div class="flex justify-between text-slate-600"><span>Clearing, Carrier &amp; Plates</span><span class="font-semibold text-slate-900">${formatKES(clearCarrierFee)}</span></div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="font-bold text-slate-900">4-Step Payment Plan</div>
+            <div class="flex justify-between text-slate-600"><span>1. Car + Pre-Ship Check</span><span class="font-semibold text-slate-900">${formatKES(stage1)}</span></div>
+            <div class="flex justify-between text-slate-600"><span>2. KRA Taxes + Port Fees</span><span class="font-semibold text-slate-900">${formatKES(stage2)}</span></div>
+            <div class="flex justify-between text-slate-600"><span>3. Carrier + Plates &amp; Prep</span><span class="font-semibold text-slate-900">${formatKES(stage3)}</span></div>
+            <div class="flex justify-between text-slate-600"><span>4. Cover + First-Year Reserve</span><span class="font-semibold text-slate-900">${formatKES(stage4)}</span></div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div class="text-slate-600">
+            <strong class="text-slate-900">Need a Mombasa Clearing Agent or Multi-Car Sheet?</strong> Callback request is free • Complete Bundle (.xlsx + PDFs) is <strong>KSh 1,950</strong>.
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" onclick="openPaystackModal('bundle')" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 font-semibold cursor-pointer">
+              Bundle (KSh 1,950)
+            </button>
+            <button type="button" onclick="openExpertLeadModal('clearing')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white font-semibold cursor-pointer">
+              Clearing Quote
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    const NTSA_ITEMS = [
+      { title: '1. NTSA Official Search (KSh 550)', desc: 'Check the registered owner and make sure there is no bank loan on eCitizen.' },
+      { title: '2. Sale Agreement & ID / KRA PIN Copies', desc: 'Sign a dated sale agreement with buyer and seller ID and KRA PIN copies.' },
+      { title: '3. Seller Starts Transfer on eCitizen', desc: 'Seller logs into eCitizen, selects transfer, and enters the buyer’s KRA PIN.' },
+      { title: '4. Pay Stamp Tax (1%), Transfer Fee & Sticker (KSh 750)', desc: 'Pay the official eCitizen government invoice via M-Pesa.' },
+      { title: '5. Buyer Accepts Transfer & Uploads Insurance', desc: 'Buyer logs into eCitizen, accepts the car, and attaches valid insurance.' },
+      { title: '6. Download New e-Logbook Within 14 Days', desc: 'Download the updated e-Logbook completing the 14-day transfer window.' }
+    ];
+
+    function renderNtsaChecklist() {
+      const car = getActiveVehicle();
+      if (!Array.isArray(car.ntsaChecklist)) car.ntsaChecklist = [false, false, false, false, false, false];
+      const done = car.ntsaChecklist.filter(Boolean).length;
+      document.getElementById('ntsaProgressBadge').textContent = `${done} / ${NTSA_ITEMS.length} Done`;
+      document.getElementById('ntsaChecklistContainer').innerHTML = NTSA_ITEMS.map((item, idx) => {
+        const checked = Boolean(car.ntsaChecklist[idx]);
+        return `
+          <label class="flex items-start gap-3 p-3 rounded-xl border ${checked ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'} cursor-pointer">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleNtsaStep(${idx})" class="mt-0.5 w-4 h-4 accent-emerald-600 cursor-pointer" />
+            <div class="text-xs">
+              <div class="font-bold ${checked ? 'text-emerald-950 line-through opacity-80' : 'text-slate-900'}">${escapeHtml(item.title)}</div>
+              <div class="text-slate-600 mt-0.5">${escapeHtml(item.desc)}</div>
+            </div>
+          </label>
+        `;
+      }).join('');
+
+      document.getElementById('ntsaSalePrice').value = car.resaleValue;
+      updateNtsaFees();
+    }
+
+    function toggleNtsaStep(idx) {
+      const car = getActiveVehicle();
+      car.ntsaChecklist[idx] = !car.ntsaChecklist[idx];
+      saveState();
+      renderNtsaChecklist();
+    }
+
+    function updateNtsaFees() {
+      const fee = Number(document.getElementById('ntsaEngineBand').value) || 2695;
+      const price = Number(document.getElementById('ntsaSalePrice').value) || 0;
+      const stamp = Math.round(price * 0.01);
+      document.getElementById('ntsaBaseFee').textContent = formatKES(fee);
+      document.getElementById('ntsaStampDuty').textContent = formatKES(stamp);
+      document.getElementById('ntsaTotalTransfer').textContent = formatKES(fee + 750 + 550 + stamp);
+    }
+
+    // -------------------------------------------------------------------------
+    // KEEP VS. SELL & DOWNLOADS (.XLSX + PDF + REAL PAYSTACK + LEAD CAPTURE)
+    // -------------------------------------------------------------------------
+    function addExpenseEntry(e) {
+      e.preventDefault();
+      const car = getActiveVehicle();
+      car.expenses.unshift({
+        id: 'exp-' + Date.now(),
+        type: document.getElementById('expType').value,
+        amount: Number(document.getElementById('expAmount').value),
+        date: document.getElementById('expDate').value,
+        note: document.getElementById('expNote').value.trim() || 'Car Expense'
+      });
+      saveState();
+      e.target.reset();
+      document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
+      renderTcoWorkspace();
+      showToast('Expense saved');
+    }
+
+    function updateTcoParams() {
+      const car = getActiveVehicle();
+      car.resaleValue = Number(document.getElementById('resaleSlider').value);
+      saveState();
+      renderHeaderBar();
+      renderTcoWorkspace();
+    }
+
+    function renderTcoWorkspace() {
+      const car = getActiveVehicle();
+      document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
+
+      const slider = document.getElementById('resaleSlider');
+      slider.value = car.resaleValue;
+      document.getElementById('sliderResaleLabel').textContent = formatKES(car.resaleValue);
+
+      const upcoming = Number(document.getElementById('upcomingRepairSlider').value);
+      document.getElementById('sliderRepairLabel').textContent = formatKES(upcoming);
+
+      const svcSum = car.services.reduce((s, x) => s + Number(x.cost || 0), 0);
+      const fuelSum = car.expenses.filter(x => x.type === 'Fuel').reduce((s, x) => s + Number(x.amount || 0), 0);
+      const insSum = car.expenses.filter(x => x.type === 'Insurance').reduce((s, x) => s + Number(x.amount || 0), 0);
+
+      const annFuel = Math.max(fuelSum * 4, 165000);
+      const annIns = Math.max(insSum, 45000);
+      const annMaint = Math.max(svcSum, upcoming);
+      const annTotal = annFuel + annIns + annMaint;
+      const kesPerKm = (annTotal / 15000).toFixed(1);
+      const repairRatio = ((upcoming / Math.max(car.resaleValue, 1)) * 100).toFixed(1);
+
+      document.getElementById('tcoKpiCards').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+          <div class="text-xs font-semibold text-slate-500">Running Cost / km</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-slate-950 mt-1 tabular-nums">KSh ${kesPerKm}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Est. 15,000 km / year</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+          <div class="text-xs font-semibold text-slate-500">Monthly Average</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-slate-950 mt-1 tabular-nums">${formatKES(annTotal / 12)}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Fuel, service &amp; cover</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+          <div class="text-xs font-semibold text-slate-500">Repairs vs. Value</div>
+          <div class="text-xl sm:text-2xl font-extrabold ${Number(repairRatio) > 15 ? 'text-amber-700' : 'text-emerald-700'} mt-1 tabular-nums">${repairRatio}%</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Watch above 15%</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+          <div class="text-xs font-semibold text-slate-500">Estimated Value</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-slate-950 mt-1 tabular-nums">${formatKES(car.resaleValue)}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Bought ${formatKES(car.purchasePrice)}</div>
+        </div>
+      `;
+
+      const considerSell = Number(repairRatio) >= 16 || upcoming >= 240000;
+      document.getElementById('keepVsSellVerdictBox').innerHTML = considerSell
+        ? `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1.5">
+            <div class="text-xs font-extrabold uppercase text-amber-800">Worth Selling or Upgrading</div>
+            <h3 class="text-base sm:text-lg font-display font-extrabold text-slate-950">Projected 12-month repairs (${formatKES(upcoming)}) are ${repairRatio}% of car value</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">Downloading your Car History Card now can help you sell cleanly before major repair bills stack up.</p>
+          </div>`
+        : `<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+            <div class="text-xs font-extrabold uppercase text-emerald-800">Good Value to Keep</div>
+            <h3 class="text-base sm:text-lg font-display font-extrabold text-slate-950">Keeping ${escapeHtml(car.model)} makes financial sense</h3>
+            <p class="text-xs text-slate-700 leading-relaxed">Upcoming repairs are ${repairRatio}% of current car value. Routine servicing keeps running costs predictable.</p>
+          </div>`;
+
+      const qFuel = annFuel / 4;
+      const quarters = [
+        { label: 'Quarter 1', note: 'Fuel + Service', amt: qFuel + annMaint * 0.45 },
+        { label: 'Quarter 2', note: 'Fuel + Tyres', amt: qFuel + annMaint * 0.20 },
+        { label: 'Quarter 3', note: 'Cover + Fuel', amt: qFuel + annIns },
+        { label: 'Quarter 4', note: 'Fuel + Buffer', amt: qFuel + annMaint * 0.35 }
+      ];
+      document.getElementById('tcoFourQuarterGrid').innerHTML = quarters.map(q => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="font-bold text-slate-900">${q.label}</div>
+          <div class="font-extrabold text-emerald-700 text-sm mt-0.5">${formatKES(q.amt)}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${q.note}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderToolkitsCards() {
+      const left = appState.freePdfUsed ? 0 : 1;
+      document.getElementById('freePdfCounterLabel').textContent = hasOwnerFullAccess() ? 'Owner Unlimited' : `${left} of 1 Left`;
+
+      const ownerAll = hasOwnerFullAccess();
+      const singleOk = ownerAll || appState.unlockedPlans.single || appState.unlockedPlans.bundle;
+      const ownerOk = ownerAll || appState.unlockedPlans.ownerXlsx || appState.unlockedPlans.bundle;
+      const bundleOk = ownerAll || appState.unlockedPlans.bundle;
+
+      document.getElementById('toolkitAction-single').innerHTML = singleOk
+        ? `<button type="button" onclick="exportPreliminaryPdf('full', true)" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">Download PDF Report ✓</button>`
+        : `<button type="button" onclick="openPaystackModal('single')" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold cursor-pointer">Unlock PDFs — KSh 350</button>`;
+
+      document.getElementById('toolkitAction-ownerXlsx').innerHTML = ownerOk
+        ? `<button type="button" onclick="downloadOwnerTrackerXlsx()" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">Download Owner .xlsx ✓</button>`
+        : `<button type="button" onclick="openPaystackModal('ownerXlsx')" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold cursor-pointer">Unlock .xlsx — KSh 750</button>
+           <button type="button" onclick="downloadSamplePreviewXlsx()" class="w-full py-1.5 px-3 rounded-xl border border-slate-200 hover:bg-white text-slate-600 text-[11px] font-medium cursor-pointer">Free Sample Preview (.xlsx)</button>`;
+
+      document.getElementById('toolkitAction-bundle').innerHTML = bundleOk
+        ? `<button type="button" onclick="downloadOwnerTrackerXlsx()" class="w-full py-2 px-3 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">1. Owner Tracker (.xlsx)</button>
+           <button type="button" onclick="downloadYardImportXlsx()" class="w-full py-2 px-3 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">2. Yard Import Calc (.xlsx)</button>`
+        : `<button type="button" onclick="openPaystackModal('bundle')" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">Unlock Bundle — KSh 1,950</button>`;
+    }
+
+    function exportPreliminaryPdf(scope = 'full', bypassFree = false) {
+      const unlocked = bypassFree || hasOwnerFullAccess() || appState.unlockedPlans.single || appState.unlockedPlans.bundle;
+      if (!unlocked && appState.freePdfUsed) {
+        showToast('1 Free PDF already used. Unlock unlimited PDFs for KSh 350.', true);
+        openPaystackModal('single');
+        return;
+      }
+
+      if (!unlocked) {
+        appState.freePdfUsed = true;
+        saveState();
+        renderGarageTab();
+        renderToolkitsCards();
+      }
+
+      const car = getActiveVehicle();
+      const totalSvc = car.services.reduce((s, x) => s + Number(x.cost || 0), 0);
+      const sheet = document.getElementById('printReportSheet');
+      sheet.classList.remove('hidden');
+      sheet.innerHTML = `
+        <div style="font-family: 'DM Sans', sans-serif; padding: 24px; border: 2px solid #0f172a; border-radius: 12px;">
+          <div style="display:flex; justify-content:space-between; border-bottom:2px solid #e2e8f0; padding-bottom:12px; margin-bottom:16px;">
+            <div>
+              <strong style="font-size:18px;">GARISMART KENYA — CAR REPORT</strong><br/>
+              <span style="font-size:12px; color:#475569;">${new Date().toLocaleDateString('en-KE')} • Partner: ${escapeHtml(appState.activePartner || 'DIRECT')}</span>
+            </div>
+            <div style="text-align:right;">
+              <strong style="font-size:16px;">${escapeHtml(car.reg)}</strong><br/>
+              <span style="font-size:12px;">${car.year} ${escapeHtml(car.model)}</span>
+            </div>
+          </div>
+          <p style="font-size:12px;"><strong>Mileage:</strong> ${Number(car.mileage).toLocaleString()} km | <strong>Est. Value:</strong> ${formatKES(car.resaleValue)} | <strong>Service Care:</strong> ${formatKES(totalSvc)}</p>
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-top:12px;">
+            <thead>
+              <tr style="border-bottom:1px solid #cbd5e1; text-align:left;">
+                <th style="padding:6px;">Date</th>
+                <th style="padding:6px;">km</th>
+                <th style="padding:6px;">Work</th>
+                <th style="padding:6px;">Garage</th>
+                <th style="padding:6px; text-align:right;">Cost (KSh)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${car.services.map(s => `
+                <tr style="border-bottom:1px solid #f1f5f9;">
+                  <td style="padding:6px;">${escapeHtml(s.date)}</td>
+                  <td style="padding:6px;">${Number(s.mileage).toLocaleString()}</td>
+                  <td style="padding:6px;">${escapeHtml(s.title)}</td>
+                  <td style="padding:6px;">${escapeHtml(s.garage)}</td>
+                  <td style="padding:6px; text-align:right;">${Number(s.cost).toLocaleString()}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      window.print();
+      setTimeout(() => sheet.classList.add('hidden'), 400);
+    }
+
+    function downloadSamplePreviewXlsx() {
+      if (typeof XLSX === 'undefined') return;
+      const car = getActiveVehicle();
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([
+        ['GARISMART KENYA — SAMPLE PREVIEW (.XLSX)'],
+        ['Car', `${car.year} ${car.model} (${car.reg})`],
+        [],
+        ['Date', 'Category', 'Work Done', 'Mileage (km)', 'Cost (KSh)'],
+        ...car.services.map(s => [s.date, s.category, s.title, s.mileage, s.cost]),
+        ['TOTAL', '', '', '', { f: `SUM(E5:E${4 + car.services.length})` }]
+      ]);
+      XLSX.utils.book_append_sheet(wb, ws, 'Sample_History');
+      XLSX.writeFile(wb, `GariSmart_Sample_${car.reg.replace(/\s+/g, '_')}.xlsx`);
+      showToast('Downloaded Sample Preview (.xlsx)');
+    }
+
+    function downloadOwnerTrackerXlsx() {
+      if (typeof XLSX === 'undefined') return;
+      const car = getActiveVehicle();
+      const wb = XLSX.utils.book_new();
+      const s1 = XLSX.utils.aoa_to_sheet([
+        ['GARISMART KENYA — 2026 CAR OWNER & M-PESA TRACKER'],
+        ['Car', `${car.year} ${car.model}`, 'Plate', car.reg, 'Mileage', car.mileage],
+        [],
+        ['Date', 'Category', 'Work Done', 'Garage', 'Mileage (km)', 'Cost (KSh)'],
+        ...car.services.map(s => [s.date, s.category, s.title, s.garage, s.mileage, s.cost]),
+        ['TOTAL MAINTENANCE', '', '', '', '', { f: `SUM(F5:F${4 + car.services.length})` }]
+      ]);
+      const s2 = XLSX.utils.aoa_to_sheet([
+        ['FUEL & CAR EXPENSES'],
+        ['Date', 'Type', 'Note', 'Amount (KSh)'],
+        ...car.expenses.map(e => [e.date, e.type, e.note, e.amount]),
+        ['TOTAL EXPENSES', '', '', { f: `SUM(D3:D${2 + car.expenses.length})` }]
+      ]);
+      const s3 = XLSX.utils.aoa_to_sheet([
+        ['KIRINYAGA RD PART PRICES'],
+        ['Part', 'Original Range', 'Trusted Top Brand'],
+        ...KIRINYAGA_ITEMS.map(i => [i.name, i.oem, i.tier1])
+      ]);
+      XLSX.utils.book_append_sheet(wb, s1, 'Service_History');
+      XLSX.utils.book_append_sheet(wb, s2, 'Expenses');
+      XLSX.utils.book_append_sheet(wb, s3, 'Parts_Prices');
+      XLSX.writeFile(wb, `GariSmart_Owner_Tracker_${car.reg.replace(/\s+/g, '_')}.xlsx`);
+      showToast('Downloaded 2026 Owner Tracker (.xlsx)');
+    }
+
+    function downloadYardImportXlsx() {
+      if (typeof XLSX === 'undefined') return;
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([
+        ['GARISMART KENYA — 2026 IMPORTER CALCULATOR (2019+ 8-YEAR RULE)'],
+        ['Model', 'Year', 'KRA New Price (KSh)', 'Age Drop', 'Tax Base (KSh)', 'Est. Landed (KSh)', 'Yard Price (KSh)', 'Difference (KSh)'],
+        ['Mazda CX-5 2200cc Diesel', 2019, 4480000, 0.65, { f: 'C2*(1-D2)' }, 2320000, 2580000, { f: 'G2-F2' }],
+        ['Toyota Fielder 1500cc Hybrid', 2019, 3150000, 0.65, { f: 'C3*(1-D3)' }, 1595000, 1780000, { f: 'G3-F3' }],
+        ['Subaru Forester 2000cc SJ5', 2019, 4650000, 0.65, { f: 'C4*(1-D4)' }, 2410000, 2650000, { f: 'G4-F4' }],
+        ['Toyota Harrier 2000cc', 2019, 6200000, 0.65, { f: 'C5*(1-D5)' }, 3290000, 3550000, { f: 'G5-F5' }]
+      ]);
+      XLSX.utils.book_append_sheet(wb, ws, 'Import_Calculator');
+      XLSX.writeFile(wb, 'GariSmart_2026_Import_Calculator.xlsx');
+      showToast('Downloaded Yard Import Calculator (.xlsx)');
+    }
+
+    // -------------------------------------------------------------------------
+    // PAYSTACK CHECKOUT USING SAVED GARISMART_SETTINGS LINKS + WHATSAPP SUPPORT
+    // -------------------------------------------------------------------------
+    function openPaystackModal(plan = 'bundle') {
+      const el = document.querySelector(`input[name="payPlan"][value="${plan}"]`);
+      if (el) el.checked = true;
+      updatePaystackModalUi();
+      document.getElementById('paystackModal').classList.remove('hidden');
+    }
+
+    function updatePaystackModalUi() {
+      const selected = document.querySelector('input[name="payPlan"]:checked');
+      if (!selected) return;
+      const planKey = selected.value;
+      const price = Number(selected.dataset.price);
+      const label = selected.dataset.label;
+      const payUrl = (GARISMART_SETTINGS.paystackLinks[planKey] || '').trim();
+      const area = document.getElementById('paystackLinkArea');
+      const waText = encodeURIComponent(`Hi GariSmart Kenya, I want to pay KSh ${price} via M-Pesa for: ${label}.`);
+      const waUrl = `https://wa.me/${GARISMART_SETTINGS.whatsappSupport}?text=${waText}`;
+
+      if (payUrl) {
+        area.innerHTML = `
+          <a href="${escapeHtml(payUrl)}" target="_blank" rel="noopener noreferrer" onclick="recordCheckoutAttempt('${escapeHtml(planKey)}', ${price}, '${escapeHtml(label)}')" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition flex items-center justify-center gap-2">
+            <span>Pay KSh ${price.toLocaleString()} via M-Pesa / Card →</span>
+          </a>
+          <p class="text-[11px] text-slate-500 text-center">Opens secure Paystack checkout in a new tab. Come back here after paying to unlock your files.</p>
+        `;
+      } else {
+        area.innerHTML = `
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+            Online Paystack link for this bundle is not added yet. Tap below to order directly via M-Pesa on WhatsApp.
+          </div>
+          <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition flex items-center justify-center gap-2">
+            <span>Order Bundle on WhatsApp (KSh ${price.toLocaleString()}) →</span>
+          </a>
+        `;
+      }
+    }
+
+    function recordCheckoutAttempt(planKey, amount, label) {
+      const orderRec = {
+        id: 'ord-' + Date.now(),
+        uid: currentUser ? currentUser.uid : '',
+        receipt: 'PENDING-PAYSTACK',
+        plan: label,
+        amount: Number(amount) || 0,
+        contact: currentUser && currentUser.email ? currentUser.email : 'Checkout opened',
+        partner: appState.activePartner || 'DIRECT',
+        status: 'pending',
+        date: new Date().toISOString().split('T')[0]
+      };
+      appState.orders.unshift(orderRec);
+      saveState();
+      renderPrivateOwnerCrm();
+      if (fbDb) {
+        fbDb.collection('orders').doc(orderRec.id).set({
+          ...orderRec,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(() => {});
+      }
+    }
+
+    function unlockWithPaidCode(e) {
+      e.preventDefault();
+      const selected = document.querySelector('input[name="payPlan"]:checked');
+      const planKey = selected ? selected.value : 'bundle';
+      const amount = selected ? Number(selected.dataset.price) : 1950;
+      const label = selected ? selected.dataset.label : 'Complete Owner & Yard Bundle';
+      const code = document.getElementById('paystackReceiptInput').value.trim();
+
+      if (code.length < 4) {
+        showToast('Enter a valid email or Paystack receipt code.', true);
+        return;
+      }
+
+      appState.unlockedPlans[planKey] = true;
+      if (planKey === 'bundle') {
+        appState.unlockedPlans.single = true;
+        appState.unlockedPlans.ownerXlsx = true;
+      }
+
+      const orderRec = {
+        id: 'ord-' + Date.now(),
+        uid: currentUser ? currentUser.uid : '',
+        receipt: code.toUpperCase().slice(0, 24),
+        plan: label,
+        amount: Number(amount) || 0,
+        contact: code.slice(0, 120),
+        partner: appState.activePartner || 'DIRECT',
+        status: 'claimed',
+        date: new Date().toISOString().split('T')[0]
+      };
+      appState.orders.unshift(orderRec);
+
+      saveState();
+      if (fbDb) {
+        fbDb.collection('orders').doc(orderRec.id).set({
+          ...orderRec,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(() => {});
+      }
+
+      closeModal('paystackModal');
+      renderHeaderBar();
+      renderGarageTab();
+      renderToolkitsCards();
+      renderPrivateOwnerCrm();
+      showToast(`Unlocked ${label}`);
+    }
+
+    async function recoverReceipt(e) {
+      e.preventDefault();
+      const q = document.getElementById('recoveryCodeInput').value.trim().toLowerCase();
+      let found = appState.orders.find(o =>
+        o.receipt.toLowerCase() === q || (o.contact && o.contact.toLowerCase().includes(q))
+      );
+
+      if (!found && fbDb && currentUser) {
+        try {
+          const snap = await fbDb.collection('orders').where('uid', '==', currentUser.uid).get();
+          snap.forEach((d) => {
+            const o = d.data() || {};
+            if (
+              (o.receipt && o.receipt.toLowerCase() === q) ||
+              (o.contact && o.contact.toLowerCase().includes(q))
+            ) {
+              found = o;
+            }
+          });
+        } catch (err) {}
+      }
+
+      if (found) {
+        appState.unlockedPlans.single = true;
+        appState.unlockedPlans.ownerXlsx = true;
+        if (Number(found.amount) >= 1500) appState.unlockedPlans.bundle = true;
+        saveState();
+        renderHeaderBar();
+        renderGarageTab();
+        renderToolkitsCards();
+        showToast('Purchase restored to your account.');
+      } else {
+        showToast('No matching payment found. Sign in with the Google account you used or message us on WhatsApp.', true);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PARTNER CALLBACK LEADS & PARTNER LINK MAKER
+    // -------------------------------------------------------------------------
+    function openExpertLeadModal(preset = 'inspection') {
+      const car = getActiveVehicle();
+      document.getElementById('modalLeadCar').value = `${car.year} ${car.model} (${car.reg})`;
+      const sel = document.getElementById('modalLeadService');
+      if (preset === 'clearing') sel.value = 'Licensed Mombasa Clearing Agent';
+      else if (preset === 'insurance') sel.value = 'Comprehensive Motor Insurance';
+      else sel.value = 'Pre-Buy Car Inspection';
+      document.getElementById('expertLeadModal').classList.remove('hidden');
+    }
+
+    function submitExpertLeadModal(e) {
+      e.preventDefault();
+      addPartnerLead(
+        document.getElementById('modalLeadService').value,
+        document.getElementById('modalLeadCar').value.trim(),
+        document.getElementById('modalLeadContact').value.trim()
+      );
+      closeModal('expertLeadModal');
+    }
+
+    function submitInlineLead(e) {
+      e.preventDefault();
+      addPartnerLead(
+        document.getElementById('inlineLeadService').value,
+        document.getElementById('inlineLeadCar').value.trim(),
+        document.getElementById('inlineLeadContact').value.trim()
+      );
+      e.target.reset();
+    }
+
+    function addPartnerLead(service, car, contact) {
+      const leadRec = {
+        id: 'ld-' + Date.now(),
+        uid: currentUser ? currentUser.uid : '',
+        service: String(service || '').slice(0, 80),
+        car: String(car || '').slice(0, 120),
+        contact: String(contact || '').slice(0, 120),
+        partner: appState.activePartner || 'DIRECT',
+        date: new Date().toISOString().split('T')[0]
+      };
+      appState.leads.unshift(leadRec);
+      saveState();
+      renderPrivateOwnerCrm();
+      if (fbDb) {
+        fbDb.collection('leads').doc(leadRec.id).set({
+          ...leadRec,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(() => {});
+      }
+      showToast('Callback request saved');
+    }
+
+    function generatePartnerUrl() {
+      const code = document.getElementById('partnerCodeInput').value.trim().toLowerCase().replace(/[^a-z0-9\-_]/g, '-') || 'partner-kenya';
+      const base = window.location.origin && window.location.origin !== 'null'
+        ? window.location.origin + window.location.pathname
+        : `${GARISMART_SETTINGS.siteUrl}/`;
+      document.getElementById('generatedPartnerUrl').textContent = `${base}?partner=${code}`;
+    }
+
+    function copyPartnerUrl() {
+      copyTextToClipboard(document.getElementById('generatedPartnerUrl').textContent);
+      showToast('Partner link copied');
+    }
+
+    function simulatePartnerVisit() {
+      const tag = (document.getElementById('partnerCodeInput').value.trim() || 'KIAMBU-ROAD-MOTORS').toUpperCase();
+      appState.activePartner = tag;
+      saveState();
+      detectPartnerFromUrl();
+      showToast(`Partner tag set to ${tag}`);
+    }
+
+    // -------------------------------------------------------------------------
+    // ADD / EDIT CAR MODAL & BOOTSTRAP
+    // -------------------------------------------------------------------------
+    function openVehicleModal(mode) {
+      const car = getActiveVehicle();
+      document.getElementById('vFormMode').value = mode;
+      document.getElementById('vehicleModalTitle').textContent = mode === 'edit' ? `Edit ${car.reg}` : 'Add Another Car';
+
+      if (mode === 'edit') {
+        document.getElementById('vReg').value = car.reg;
+        document.getElementById('vYear').value = car.year;
+        document.getElementById('vModel').value = car.model;
+        document.getElementById('vEngine').value = car.engine;
+        document.getElementById('vMileage').value = car.mileage;
+        document.getElementById('vPurchasePrice').value = car.purchasePrice;
+        document.getElementById('vResaleValue').value = car.resaleValue;
+        document.getElementById('vInsuranceExpiry').value = car.insuranceExpiry;
+        document.getElementById('vNextServiceKm').value = car.nextServiceKm;
+      } else {
+        document.getElementById('vReg').value = '';
+        document.getElementById('vYear').value = 2019;
+        document.getElementById('vModel').value = '';
+        document.getElementById('vEngine').value = '1500cc Petrol';
+        document.getElementById('vMileage').value = 60000;
+        document.getElementById('vPurchasePrice').value = 1600000;
+        document.getElementById('vResaleValue').value = 1520000;
+        document.getElementById('vInsuranceExpiry').value = getFutureDate(90);
+        document.getElementById('vNextServiceKm').value = 65000;
+      }
+      document.getElementById('vehicleModal').classList.remove('hidden');
+    }
+
+    function saveVehicleForm(e) {
+      e.preventDefault();
+      const mode = document.getElementById('vFormMode').value;
+      const data = {
+        reg: document.getElementById('vReg').value.trim().toUpperCase(),
+        year: Number(document.getElementById('vYear').value),
+        model: document.getElementById('vModel').value.trim(),
+        engine: document.getElementById('vEngine').value.trim(),
+        mileage: Number(document.getElementById('vMileage').value),
+        purchasePrice: Number(document.getElementById('vPurchasePrice').value),
+        resaleValue: Number(document.getElementById('vResaleValue').value),
+        insuranceExpiry: document.getElementById('vInsuranceExpiry').value,
+        nextServiceKm: Number(document.getElementById('vNextServiceKm').value)
+      };
+
+      if (mode === 'edit') {
+        Object.assign(getActiveVehicle(), data);
+        showToast(`Updated ${data.reg}`);
+      } else {
+        const newId = 'veh-' + Date.now();
+        appState.vehicles.push({
+          id: newId,
+          ...data,
+          services: [],
+          expenses: [],
+          ntsaChecklist: [false, false, false, false, false, false]
+        });
+        appState.activeVehicleId = newId;
+        showToast(`Added ${data.reg}`);
+      }
+
+      saveState();
+      closeModal('vehicleModal');
+      refreshAllViews();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function refreshAllViews() {
+      renderHeaderBar();
+      renderGarageTab();
+      loadSampleQuote('inflated');
+      renderKirinyagaParts();
+      renderSixWsGuide();
+      calculateCrspImport();
+      renderNtsaChecklist();
+      renderTcoWorkspace();
+      renderToolkitsCards();
+      generatePartnerUrl();
+      renderPrivateOwnerCrm();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const host = window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app')) {
+        const backBtn = document.getElementById('previewBackToBuildSmart');
+        if (backBtn) backBtn.classList.remove('hidden');
+      }
+      detectPartnerFromUrl();
+      refreshAllViews();
+      switchTab('start');
+      checkOwnerCrmTriggerFromUrl();
+      initFirebaseWorkspace();
+    });
+  </script>
+</body>
+</html>

@@ -336,7 +336,15 @@ export default function App() {
   const [sheetExporting, setSheetExporting] = useState(false);
   const [lastGoogleSheet, setLastGoogleSheet] = useState<GoogleSheetExportResult | null>(null);
 
-  const bundleActive = Boolean(userProfile?.bundleActive || localBundleActive);
+  const isOwnerAccount = Boolean(
+    currentUser?.email &&
+      ['bldsmartkenya@gmail.com', 'mainaterry29@gmail.com'].includes(
+        currentUser.email.toLowerCase()
+      )
+  );
+  const bundleActive = Boolean(
+    userProfile?.bundleActive || localBundleActive || isOwnerAccount
+  );
   const { liveRates } = useLiveSheetRates();
 
   const [appliedSwapsByTrade, setAppliedSwapsByTrade] = useState<Record<string, string[]>>({});
@@ -536,20 +544,26 @@ export default function App() {
 
   // Auth listener + Firestore live subscriptions
   useEffect(() => {
+    let cancelled = false;
+    let authSeq = 0;
     let unsubProfile: (() => void) | null = null;
     let unsubProjects: (() => void) | null = null;
     let unsubReceipts: (() => void) | null = null;
 
-    const unsubAuth = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
-      setAuthLoading(false);
-
+    const cleanupSubscriptions = () => {
       if (unsubProfile) unsubProfile();
       if (unsubProjects) unsubProjects();
       if (unsubReceipts) unsubReceipts();
       unsubProfile = null;
       unsubProjects = null;
       unsubReceipts = null;
+    };
+
+    const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      const seq = ++authSeq;
+      setCurrentUser(user);
+      setAuthLoading(false);
+      cleanupSubscriptions();
 
       if (!user) {
         setUserProfile(null);
@@ -572,6 +586,10 @@ export default function App() {
         console.error(err);
       }
 
+      if (cancelled || seq !== authSeq) {
+        return;
+      }
+
       unsubProfile = subscribeUserProfile(
         user.uid,
         (profile) => setUserProfile(profile),
@@ -592,10 +610,9 @@ export default function App() {
     });
 
     return () => {
+      cancelled = true;
       unsubAuth();
-      if (unsubProfile) unsubProfile();
-      if (unsubProjects) unsubProjects();
-      if (unsubReceipts) unsubReceipts();
+      cleanupSubscriptions();
     };
   }, []);
 
@@ -1504,6 +1521,18 @@ export default function App() {
                 Partner: {partnerRef}
               </span>
             )}
+            {(import.meta.env.DEV ||
+              (typeof window !== 'undefined' &&
+                (window.location.hostname === 'localhost' ||
+                  window.location.hostname === '127.0.0.1' ||
+                  window.location.hostname.endsWith('.run.app')))) && (
+              <a
+                href="/garismart-kenya.html"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs whitespace-nowrap transition"
+              >
+                GariSmart →
+              </a>
+            )}
             <PWAInstallButton />
             <button
               type="button"
@@ -1555,6 +1584,17 @@ export default function App() {
               >
                 Workspace{currentUser ? ' (Signed In)' : ''}
               </button>
+              {typeof window !== 'undefined' &&
+                (window.location.hostname === 'localhost' ||
+                  window.location.hostname === '127.0.0.1' ||
+                  window.location.hostname.endsWith('.run.app')) && (
+                  <a
+                    href="/garismart-kenya.html"
+                    className="col-span-2 rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2 text-left text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
+                  >
+                    Preview GariSmart Kenya →
+                  </a>
+                )}
             </div>
           </div>
         )}
@@ -3848,7 +3888,20 @@ export default function App() {
 
           <div className="border-t border-[#D6CEC0] pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78716C]">
             <span>© 2026 BuildSmart Kenya · Cap 525 / BORAQS Preliminary Estimate</span>
-            <span>{BENCHMARK_RATE_LABEL}</span>
+            <div className="flex flex-wrap items-center gap-3">
+              {typeof window !== 'undefined' &&
+                (window.location.hostname === 'localhost' ||
+                  window.location.hostname === '127.0.0.1' ||
+                  window.location.hostname.endsWith('.run.app')) && (
+                  <a
+                    href="/garismart-kenya.html"
+                    className="font-semibold text-emerald-800 hover:underline"
+                  >
+                    Preview GariSmart Kenya →
+                  </a>
+                )}
+              <span>{BENCHMARK_RATE_LABEL}</span>
+            </div>
           </div>
         </div>
       </footer>

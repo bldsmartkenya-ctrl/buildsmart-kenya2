@@ -344,18 +344,33 @@ export async function signOutUser(): Promise<void> {
 export async function ensureUserProfile(user: User, county: string): Promise<void> {
   const userRef = doc(db, 'users', user.uid);
   const contactRef = doc(db, 'users', user.uid, 'private', 'contact');
+  const path = `users/${user.uid}`;
+
+  let existingExists = false;
   try {
     const existing = await getDoc(userRef);
-    if (existing.exists()) {
-      return;
-    }
-    const displayName = (user.displayName || user.email?.split('@')[0] || 'Builder').slice(0, 100);
-    const email = (user.email || 'builder@buildsmart.co.ke').slice(0, 160);
+    existingExists = existing.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+
+  if (existingExists) {
+    return;
+  }
+
+  const rawName = (user.displayName || user.email?.split('@')[0] || 'Builder').trim();
+  const displayName = (rawName.length >= 2 ? rawName : 'Builder').slice(0, 100);
+  const rawCounty = (county || 'Nairobi').trim();
+  const safeCounty = (rawCounty.length >= 2 ? rawCounty : 'Nairobi').slice(0, 60);
+  const rawEmail = (user.email || 'builder@buildsmart.co.ke').trim();
+  const email = (rawEmail.length >= 3 ? rawEmail : 'builder@buildsmart.co.ke').slice(0, 160);
+
+  try {
     const batch = writeBatch(db);
     batch.set(userRef, {
       uid: user.uid,
       displayName,
-      county: county.slice(0, 60),
+      county: safeCounty,
       bundleActive: false,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -368,7 +383,7 @@ export async function ensureUserProfile(user: User, county: string): Promise<voi
     });
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
@@ -700,11 +715,14 @@ export async function saveWorkspaceProject(
     }
   }
 
+  const rawTitle = (payload.title || 'Saved Build Project').trim();
+  const safeTitle = (rawTitle.length >= 2 ? rawTitle : 'Saved Build Project').slice(0, 140);
+
   const localRecord: SavedProjectDoc = {
     id: projectId,
     ownerUid: effectiveUid,
     userId: effectiveUid,
-    title: payload.title.slice(0, 140),
+    title: safeTitle,
     mode: payload.mode.slice(0, 32),
     countyCode: payload.countyCode.slice(0, 12),
     countyName: payload.countyName.slice(0, 60),
