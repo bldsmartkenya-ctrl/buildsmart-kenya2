@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -8,8 +9,10 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  FileUp,
   FolderKanban,
   HelpCircle,
+  Lock,
   LogOut,
   Menu,
   RotateCcw,
@@ -17,6 +20,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  UploadCloud,
   Volume2,
   VolumeX,
   WifiOff,
@@ -53,6 +57,8 @@ import {
 } from './data/buildUpgrades';
 import {
   compareFundiQuoteToBenchmarks,
+  normalizeAiAuditToSummary,
+  type AiQuoteAuditResponse,
   type FundiQuoteApiResponse,
 } from './data/quoteCheckerCatalog';
 import {
@@ -64,6 +70,7 @@ import {
   GUIDES,
   PRODUCTS,
   ROOF_MAP,
+  SOIL_CONFIGS,
   SOIL_MAP,
   TRADES,
   calculateEstimate,
@@ -241,7 +248,17 @@ export default function App() {
     singleTradeQty: 140,
   }));
   const isOnline = useOnlineStatus();
-  const [studioTab, setStudioTab] = useState<'estimate' | 'check-quote'>('estimate');
+  const [activeTool, setActiveTool] = useState<'estimator' | 'quote_audit'>('estimator');
+  const [aiQuoteAudit, setAiQuoteAudit] = useState<AiQuoteAuditResponse | null>(null);
+  const [quoteAuditLoading, setQuoteAuditLoading] = useState(false);
+  const [quoteAuditError, setQuoteAuditError] = useState<string | null>(null);
+  const [quoteAuditText, setQuoteAuditText] = useState('');
+  const [quoteAuditFile, setQuoteAuditFile] = useState<{
+    name: string;
+    mimeType: string;
+    base64: string;
+  } | null>(null);
+  const [copiedTipIndex, setCopiedTipIndex] = useState<number | null>(null);
   const [rawAuditResponse, setRawAuditResponse] = useState<FundiQuoteApiResponse | null>(null);
   const [aiExtracted, setAiExtracted] = useState<FloorPlanExtraction | null>(null);
   const [siteDetailsConfirmed, setSiteDetailsConfirmed] = useState(false);
@@ -332,9 +349,12 @@ export default function App() {
     [quoteInput, estimate]
   );
   const auditSummary = useMemo(() => {
+    if (aiQuoteAudit) {
+      return normalizeAiAuditToSummary(aiQuoteAudit, estimate.county);
+    }
     if (!rawAuditResponse) return null;
     return compareFundiQuoteToBenchmarks(rawAuditResponse, estimate.county);
-  }, [rawAuditResponse, estimate.county]);
+  }, [aiQuoteAudit, rawAuditResponse, estimate.county]);
 
   const builderChatContext = useMemo<BuilderChatContext>(() => {
     const customActive =
@@ -1108,10 +1128,10 @@ export default function App() {
   const handleApplyAiSpecs = (specs: FloorPlanExtraction) => {
     setAiExtracted(specs);
     setSiteDetailsConfirmed(false);
-    setStudioTab('estimate');
+    setActiveTool('estimator');
     setQuoteInput((prev) => ({
       ...prev,
-      mode: 'space-builder',
+      mode: 'ai-floorplan-scan',
       houseType: specs.houseType,
       bedrooms: specs.bedrooms,
       bathrooms: specs.bathrooms,
@@ -1123,6 +1143,72 @@ export default function App() {
     showToast(
       `Floor Plan applied (${specs.confidence} confidence): ${specs.bedrooms}-Bed ${specs.houseType} (~${specs.estimatedAreaSqm} m²). Confirm missing site details.`
     );
+  };
+
+  const handleAuditFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setQuoteAuditError(null);
+    if (file.size > 5 * 1024 * 1024) {
+      setQuoteAuditError('Quotation file exceeds 5 MB limit. Upload a smaller PNG, JPG, WEBP, or PDF.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setQuoteAuditFile({
+        name: file.name,
+        mimeType: file.type || 'image/png',
+        base64: String(reader.result || ''),
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRunAiQuoteAudit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!isOnline) {
+      setQuoteAuditError('Online connection required for quote check / scan.');
+      return;
+    }
+    if (!quoteAuditText.trim() && !quoteAuditFile) {
+      setQuoteAuditError('Paste a WhatsApp quote list or attach a photo/PDF of your fundi/hardware quote.');
+      return;
+    }
+
+    setQuoteAuditError(null);
+    setQuoteAuditLoading(true);
+    try {
+      const resp = await fetch('/api/check-fundi-quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          quoteText: quoteAuditText.trim() || undefined,
+          fileDataBase64: quoteAuditFile?.base64,
+          mimeType: quoteAuditFile?.mimeType,
+          fileName: quoteAuditFile?.name,
+          countyName: estimate.county.name,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data?.error || 'Could not audit quote. Check network or try sample quote.');
+      }
+      setAiQuoteAudit(data as AiQuoteAuditResponse);
+      showToast(`Quote audit complete: ${data.verdict}`);
+    } catch (err) {
+      setQuoteAuditError(
+        err instanceof Error ? err.message : 'Unable to audit this quote right now. Try again.'
+      );
+    } finally {
+      setQuoteAuditLoading(false);
+    }
+  };
+
+  const handleCopyActionTip = (tip: string, index: number) => {
+    navigator.clipboard.writeText(tip);
+    setCopiedTipIndex(index);
+    setTimeout(() => setCopiedTipIndex(null), 2500);
+    showToast('Negotiation tip copied to clipboard!');
   };
 
   const cleanPartnerSlug = useMemo(() => {
@@ -1647,9 +1733,9 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setStudioTab('estimate')}
+                onClick={() => setActiveTool('estimator')}
                 className={`rounded-xl px-4 py-2.5 text-sm sm:text-base font-bold transition ${
-                  studioTab === 'estimate'
+                  activeTool === 'estimator'
                     ? 'bg-[#F59E0B] text-[#1C1917] shadow-sm hover:bg-[#D97706]'
                     : 'border border-[#D6CEC0] bg-[#EAE2D3] text-[#57534E] hover:bg-[#DFD5C3] hover:text-[#1C1917]'
                 }`}
@@ -1658,9 +1744,9 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setStudioTab('check-quote')}
+                onClick={() => setActiveTool('quote_audit')}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm sm:text-base font-bold transition ${
-                  studioTab === 'check-quote'
+                  activeTool === 'quote_audit'
                     ? 'bg-emerald-700 text-[#FAF7F2] shadow-sm hover:bg-emerald-800'
                     : 'bg-emerald-600/12 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-600/20'
                 }`}
@@ -1680,7 +1766,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setStudioTab('estimate');
+                  setActiveTool('estimator');
                   setAiUploaderOpen(true);
                 }}
                 className="inline-flex items-center gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] transition hover:bg-[#DFD5C3]"
@@ -1691,28 +1777,7 @@ export default function App() {
             </div>
           </div>
 
-          {studioTab === 'check-quote' ? (
-            <FundiQuoteChecker
-              county={estimate.county}
-              onCountyChange={(code) =>
-                setQuoteInput((prev) => ({ ...prev, countyCode: code }))
-              }
-              auditSummary={auditSummary}
-              onAuditComplete={setRawAuditResponse}
-              rawAuditResponse={rawAuditResponse}
-              onExportAuditPdf={handleExportAuditPdf}
-              onExportAuditSheets={handleExportAuditSheets}
-              sheetExporting={sheetExporting}
-              isPaidExport={hasSingleQuoteAccess}
-              clientPhone={clientPhone}
-              onRequirePayment={() => {
-                showToast('Complete Paystack checkout first to unlock WhatsApp quote sharing.');
-                setPendingExportMode('audit');
-                openCheckout('single-quote', checkoutEmail, true);
-              }}
-            />
-          ) : (
-            <div className="space-y-6">
+          <div className="space-y-6">
 
               {/* Full-Width Input Controls */}
               <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-6 shadow-xl space-y-5">
@@ -1721,10 +1786,22 @@ export default function App() {
                     <select
                       aria-label="Quote Studio Mode"
                       value={quoteInput.mode}
-                      onChange={(e) => selectTradeMode(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === 'space-builder' || val === 'ai-floorplan-scan') {
+                          setQuoteInput((prev) => ({ ...prev, mode: val }));
+                          if (val === 'space-builder') {
+                            setAiExtracted(null);
+                          }
+                        } else {
+                          setAiExtracted(null);
+                          selectTradeMode(val);
+                        }
+                      }}
                       className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-xs sm:text-sm font-semibold text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                     >
                       <option value="space-builder">Mode: No-Plan Space Builder</option>
+                      <option value="ai-floorplan-scan">Mode: AI Floor Plan Scan</option>
                       <optgroup label="Structural & Exterior (01–07)">
                         {TRADES.filter((t) => t.group === 'structural').map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1825,7 +1902,7 @@ export default function App() {
                           type="button"
                           onClick={() => {
                             setAiExtracted(null);
-                            setQuoteInput((prev) => ({ ...prev, overrideSqm: undefined }));
+                            setQuoteInput((prev) => ({ ...prev, mode: 'space-builder', overrideSqm: undefined }));
                           }}
                           className="text-[11px] font-semibold text-[#57534E] hover:text-[#1C1917]"
                         >
@@ -1916,12 +1993,14 @@ export default function App() {
                           <span className="text-[11px] text-[#57534E]">Roof Style</span>
                           <select
                             value={quoteInput.roofType}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const newRoof = e.target.value as RoofTypeId;
                               setQuoteInput((prev) => ({
                                 ...prev,
-                                roofType: e.target.value as RoofTypeId,
-                              }))
-                            }
+                                roofType: newRoof,
+                              }));
+                              setAiExtracted((prev) => (prev ? { ...prev, roofInferred: false } : null));
+                            }}
                             className="mt-0.5 w-full rounded-lg border border-[#C8BFAF] bg-[#F4EFE6] px-2 py-1.5 text-xs text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                           >
                             {Object.entries(ROOF_MAP).map(([id, info]) => (
@@ -1930,6 +2009,11 @@ export default function App() {
                               </option>
                             ))}
                           </select>
+                          {aiExtracted?.roofInferred && (
+                            <p className="mt-1 text-[11px] text-amber-800/80 font-medium">
+                              Inferred from 2D plan — verify roof type
+                            </p>
+                          )}
                         </label>
                       </div>
 
@@ -2825,7 +2909,6 @@ export default function App() {
                 )}
               </div>
             </div>
-          )}
         </section>
       )}
 

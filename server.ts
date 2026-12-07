@@ -348,7 +348,11 @@ async function startServer() {
               },
               {
                 text: `You are an expert Kenyan Quantity Surveyor inspecting an architectural floor plan (${fileName || 'drawing'}).
-Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms, number of bathrooms, living & kitchen size class (compact, standard, or spacious), roof type (pitched-mabati, stone-coated, or flat-slab), finish tier (economy, standard, or premium), estimated area in sqm, extraction confidence (High if room labels and dimensions are clearly readable, Medium if partially blurry or inferred, Low if very rough or unclear), and concise structural notes.`,
+Extract layout details matching the requested JSON schema:
+- Count ONLY labeled bedrooms and DSQs for bedrooms (do NOT count studies, offices, or lounges).
+- Convert floor area to square meters (1 sq ft = 0.0929 sqm).
+- Select roof_style from: "Pitched Mabati (1.00×)", "Stone-Coated Tiles", "Hidden / Parapet Roof", "Flat Concrete Slab".
+- Set roof_inferred to true if roof style was guessed because only a 2D floor plan was uploaded; false if explicitly visible or labeled.`,
               },
             ],
           },
@@ -357,64 +361,69 @@ Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms,
             responseSchema: {
               type: Type.OBJECT,
               properties: {
-                houseType: {
-                  type: Type.STRING,
-                  description: 'One of: bungalow, maisonette, bedsitter',
-                },
+                summary_note: { type: Type.STRING },
+                overall_confidence: { type: Type.STRING, enum: ['High', 'Medium', 'Low'] },
+                house_type: { type: Type.STRING, enum: ['Bungalow', 'Maisonette', 'Apartment', 'Townhouse', 'Commercial'] },
+                floor_area_sqm: { type: Type.INTEGER },
                 bedrooms: { type: Type.INTEGER },
-                bathrooms: { type: Type.INTEGER },
-                livingSize: {
+                bathrooms: { type: Type.NUMBER },
+                roof_style: {
                   type: Type.STRING,
-                  description: 'One of: compact, standard, spacious',
+                  enum: [
+                    'Pitched Mabati (1.00×)',
+                    'Stone-Coated Tiles',
+                    'Hidden / Parapet Roof',
+                    'Flat Concrete Slab'
+                  ]
                 },
-                roofType: {
-                  type: Type.STRING,
-                  description: 'One of: pitched-mabati, stone-coated, flat-slab',
-                },
-                finishTier: {
-                  type: Type.STRING,
-                  description: 'One of: economy, standard, premium',
-                },
-                estimatedAreaSqm: { type: Type.NUMBER },
-                confidence: {
-                  type: Type.STRING,
-                  description: 'One of: High, Medium, Low',
-                },
-                structuralNotes: { type: Type.STRING },
+                roof_inferred: { type: Type.BOOLEAN }
               },
               required: [
-                'houseType',
+                'summary_note',
+                'overall_confidence',
+                'house_type',
+                'floor_area_sqm',
                 'bedrooms',
                 'bathrooms',
-                'livingSize',
-                'roofType',
-                'finishTier',
-                'estimatedAreaSqm',
-                'confidence',
-                'structuralNotes',
+                'roof_style',
+                'roof_inferred'
               ],
             },
           },
         });
 
         const parsed = JSON.parse((response.text ?? '{}').trim());
-        const validHouse = ['bungalow', 'maisonette', 'bedsitter'];
-        const validLiving = ['compact', 'standard', 'spacious'];
-        const validRoof = ['pitched-mabati', 'stone-coated', 'flat-slab'];
-        const validFinish = ['economy', 'standard', 'premium'];
-        const validConfidence = ['High', 'Medium', 'Low'];
+        const rawHouse = String(parsed.house_type || 'Bungalow').toLowerCase();
+        const houseType = rawHouse.includes('maisonette')
+          ? 'maisonette'
+          : rawHouse.includes('apartment') || rawHouse.includes('commercial')
+          ? 'bedsitter'
+          : 'bungalow';
+
+        const roofMap: Record<string, 'pitched-mabati' | 'stone-coated' | 'hidden-parapet' | 'flat-slab'> = {
+          'Pitched Mabati (1.00×)': 'pitched-mabati',
+          'Stone-Coated Tiles': 'stone-coated',
+          'Hidden / Parapet Roof': 'hidden-parapet',
+          'Flat Concrete Slab': 'flat-slab',
+        };
+        const roofType = roofMap[parsed.roof_style] || 'pitched-mabati';
+        const roofInferred = Boolean(parsed.roof_inferred);
+        const confidence = ['High', 'Medium', 'Low'].includes(parsed.overall_confidence)
+          ? parsed.overall_confidence
+          : 'Medium';
 
         return res.json({
-          houseType: validHouse.includes(parsed.houseType) ? parsed.houseType : 'bungalow',
+          houseType,
           bedrooms: Math.max(1, Math.min(8, Math.round(Number(parsed.bedrooms) || 3))),
-          bathrooms: Math.max(1, Math.min(6, Math.round(Number(parsed.bathrooms) || 2))),
-          livingSize: validLiving.includes(parsed.livingSize) ? parsed.livingSize : 'standard',
-          roofType: validRoof.includes(parsed.roofType) ? parsed.roofType : 'pitched-mabati',
-          finishTier: validFinish.includes(parsed.finishTier) ? parsed.finishTier : 'standard',
-          estimatedAreaSqm: Math.max(30, Math.min(1200, Math.round(Number(parsed.estimatedAreaSqm) || 124))),
-          confidence: validConfidence.includes(parsed.confidence) ? parsed.confidence : 'Medium',
+          bathrooms: Math.max(0.5, Math.min(6, Number(parsed.bathrooms) || 2)),
+          livingSize: 'standard',
+          roofType,
+          roofInferred,
+          finishTier: 'standard',
+          estimatedAreaSqm: Math.max(30, Math.min(1200, Math.round(Number(parsed.floor_area_sqm) || 124))),
+          confidence,
           structuralNotes: String(
-            parsed.structuralNotes || 'Extracted room layout ready for Space Builder.'
+            parsed.summary_note || 'Extracted room layout ready for Space Builder.'
           ).slice(0, 320),
         });
       } catch (geminiErr) {
@@ -503,11 +512,19 @@ Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms,
       }
 
       parts.push({
-        text: `You are an expert Kenyan Quantity Surveyor auditing an informal Kenyan hardware or fundi quotation (${fileName || 'WhatsApp text'}). Target county: ${countyName || 'Kenya'}.
-Extract every quoted material or labour line item cleanly into JSON. Expand Kenyan shorthand such as "180k" -> 180000, "1.2m" -> 1200000, "D12" -> "Rebar D12 (12m)", "G28" -> "Mabati Gauge 28", "cut stone" -> "Machine-Cut Stone 6x9".
-If only a line total is given (e.g. "labour 480k"), set quantity=1, unit="lump sum", quotedUnitPriceKsh=480000, quotedTotalKsh=480000.
-If quantity and unit price are given (e.g. "180 bags cement @ 920"), compute quotedTotalKsh = quantity * quotedUnitPriceKsh.
-Also list important Missing Essentials commonly omitted in informal Kenyan quotes that do NOT appear in this quote (examples: Damp Proof Membrane / DPC, BRC Slab Mesh A142, Binding Wire & Hoop Iron, Timber Treatment, Transport / Offloading, 10% Contingency).
+        text: `You are an expert Kenyan Quantity Surveyor auditing a Kenyan hardware or fundi quotation (${fileName || 'WhatsApp text'}). Target county/region: ${countyName || 'Nairobi (1.00×)'}.
+Benchmark material prices (cement, Y12/Y10/Y16 steel, mabati gauges, river sand, ballast, machine-cut stones, timber, tiles, paint) and labor rates against 2026 Kenyan market averages.
+Flag overpriced items, padded quantities, and vague specs (missing gauge/class/brand/mix).
+Enforce this strict JSON output schema:
+- is_valid_quote: boolean
+- quote_type: "Hardware Materials Quote" | "Fundi Labor Quote" | "Combined Labor & Materials" | "Other"
+- verdict: "Fair Market Quote" | "Needs Clarification (Vague Specs)" | "Overpriced / Inflated"
+- verdict_summary: 2-sentence plain English summary of pricing fairness and key negotiation leverage
+- quoted_total_kes: total quoted in KSh (expand Kenyan shorthand like 180k -> 180000, 1.2m -> 1200000)
+- estimated_fair_total_kes: estimated fair-market total in KSh
+- potential_savings_kes: potential savings in KSh (quoted_total_kes - estimated_fair_total_kes, min 0)
+- red_flags: list of issues with severity ("High"|"Medium"|"Low"), item_name, issue, and action_tip
+- line_items: list of line items with item, qty_unit, quoted_price_kes, market_benchmark_kes, status ("Fair"|"High"|"Check Spec")
 ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
       });
 
@@ -520,95 +537,144 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           responseSchema: {
             type: Type.OBJECT,
             properties: {
-              detectedContext: { type: Type.STRING },
-              items: {
+              is_valid_quote: { type: Type.BOOLEAN },
+              quote_type: {
+                type: Type.STRING,
+                enum: [
+                  'Hardware Materials Quote',
+                  'Fundi Labor Quote',
+                  'Combined Labor & Materials',
+                  'Other',
+                ],
+              },
+              verdict: {
+                type: Type.STRING,
+                enum: [
+                  'Fair Market Quote',
+                  'Needs Clarification (Vague Specs)',
+                  'Overpriced / Inflated',
+                ],
+              },
+              verdict_summary: { type: Type.STRING },
+              quoted_total_kes: { type: Type.NUMBER },
+              estimated_fair_total_kes: { type: Type.NUMBER },
+              potential_savings_kes: { type: Type.NUMBER },
+              red_flags: {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
                   properties: {
-                    itemName: { type: Type.STRING },
-                    category: {
-                      type: Type.STRING,
-                      description: 'One of: material, labour, transport, other',
-                    },
-                    quantity: { type: Type.NUMBER },
-                    unit: { type: Type.STRING },
-                    quotedUnitPriceKsh: { type: Type.NUMBER },
-                    quotedTotalKsh: { type: Type.NUMBER },
+                    severity: { type: Type.STRING, enum: ['High', 'Medium', 'Low'] },
+                    item_name: { type: Type.STRING },
+                    issue: { type: Type.STRING },
+                    action_tip: { type: Type.STRING },
+                  },
+                  required: ['severity', 'item_name', 'issue', 'action_tip'],
+                },
+              },
+              line_items: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    item: { type: Type.STRING },
+                    qty_unit: { type: Type.STRING },
+                    quoted_price_kes: { type: Type.NUMBER },
+                    market_benchmark_kes: { type: Type.STRING },
+                    status: { type: Type.STRING, enum: ['Fair', 'High', 'Check Spec'] },
                   },
                   required: [
-                    'itemName',
-                    'category',
-                    'quantity',
-                    'unit',
-                    'quotedUnitPriceKsh',
-                    'quotedTotalKsh',
+                    'item',
+                    'qty_unit',
+                    'quoted_price_kes',
+                    'market_benchmark_kes',
+                    'status',
                   ],
                 },
               },
-              missingEssentials: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              notes: { type: Type.STRING },
             },
-            required: ['detectedContext', 'items', 'missingEssentials', 'notes'],
+            required: [
+              'is_valid_quote',
+              'quote_type',
+              'verdict',
+              'verdict_summary',
+              'quoted_total_kes',
+              'estimated_fair_total_kes',
+              'potential_savings_kes',
+              'red_flags',
+              'line_items',
+            ],
           },
         },
       });
 
-      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
-        detectedContext?: string;
-        items?: Array<{
-          itemName?: string;
-          category?: string;
-          quantity?: number;
-          unit?: string;
-          quotedUnitPriceKsh?: number;
-          quotedTotalKsh?: number;
-        }>;
-        missingEssentials?: string[];
-        notes?: string;
-      };
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      const rawLines = Array.isArray(parsed.line_items) ? parsed.line_items : [];
+      const sanitizedLines = rawLines.map((li: any) => ({
+        item: String(li.item || 'Quoted Item').slice(0, 120),
+        qty_unit: String(li.qty_unit || '1 unit').slice(0, 40),
+        quoted_price_kes: Math.max(0, Math.round(Number(li.quoted_price_kes) || 0)),
+        market_benchmark_kes: String(li.market_benchmark_kes || 'Market rate').slice(0, 60),
+        status: ['Fair', 'High', 'Check Spec'].includes(li.status) ? li.status : 'Fair',
+      }));
 
-      const rawItems = Array.isArray(parsed.items) ? parsed.items.slice(0, 40) : [];
-      const sanitizedItems = rawItems
-        .map((item) => {
-          const qty = Math.max(0.1, Number(item.quantity) || 1);
-          const unitPrice = Math.max(0, Math.round(Number(item.quotedUnitPriceKsh) || 0));
-          const total = Math.max(
-            0,
-            Math.round(Number(item.quotedTotalKsh) || qty * unitPrice)
-          );
-          const derivedUnitPrice = unitPrice > 0 ? unitPrice : Math.round(total / qty);
-          const validCat = ['material', 'labour', 'transport', 'other'].includes(
-            String(item.category || '')
-          )
-            ? String(item.category)
-            : 'material';
-          return {
-            itemName: String(item.itemName || 'Unspecified item').slice(0, 120),
-            category: validCat as 'material' | 'labour' | 'transport' | 'other',
-            quantity: Number(qty.toFixed(2)),
-            unit: String(item.unit || 'unit').slice(0, 32),
-            quotedUnitPriceKsh: derivedUnitPrice,
-            quotedTotalKsh: total > 0 ? total : Math.round(qty * derivedUnitPrice),
-          };
-        })
-        .filter((it) => it.itemName && (it.quotedUnitPriceKsh > 0 || it.quotedTotalKsh > 0));
+      const quotedTotal = Math.max(
+        0,
+        Math.round(
+          Number(parsed.quoted_total_kes) ||
+            sanitizedLines.reduce((acc: number, cur: any) => acc + cur.quoted_price_kes, 0)
+        )
+      );
+      const fairTotal = Math.max(
+        0,
+        Math.round(Number(parsed.estimated_fair_total_kes) || Math.round(quotedTotal * 0.9))
+      );
+      const savings = Math.max(
+        0,
+        Math.round(Number(parsed.potential_savings_kes) || Math.max(0, quotedTotal - fairTotal))
+      );
+
+      const validVerdict = [
+        'Fair Market Quote',
+        'Needs Clarification (Vague Specs)',
+        'Overpriced / Inflated',
+      ].includes(parsed.verdict)
+        ? parsed.verdict
+        : savings > 5000
+        ? 'Overpriced / Inflated'
+        : 'Fair Market Quote';
+
+      const validQuoteType = [
+        'Hardware Materials Quote',
+        'Fundi Labor Quote',
+        'Combined Labor & Materials',
+        'Other',
+      ].includes(parsed.quote_type)
+        ? parsed.quote_type
+        : 'Hardware Materials Quote';
 
       return res.json({
-        detectedContext: String(
-          parsed.detectedContext || 'Extracted Kenyan Hardware / Fundi Quote'
-        ).slice(0, 180),
-        items: sanitizedItems,
-        missingEssentials: (Array.isArray(parsed.missingEssentials)
-          ? parsed.missingEssentials
-          : []
-        )
-          .map((s) => String(s).slice(0, 120))
-          .slice(0, 10),
-        notes: String(parsed.notes || '').slice(0, 320),
+        is_valid_quote: typeof parsed.is_valid_quote === 'boolean' ? parsed.is_valid_quote : true,
+        quote_type: validQuoteType,
+        verdict: validVerdict,
+        verdict_summary: String(
+          parsed.verdict_summary ||
+            `Quotation evaluated against 2026 ${countyName || 'Kenyan'} material and labour benchmark averages.`
+        ).slice(0, 360),
+        quoted_total_kes: quotedTotal,
+        estimated_fair_total_kes: fairTotal,
+        potential_savings_kes: savings,
+        red_flags: Array.isArray(parsed.red_flags)
+          ? parsed.red_flags.slice(0, 8).map((rf: any) => ({
+              severity: ['High', 'Medium', 'Low'].includes(rf.severity) ? rf.severity : 'Medium',
+              item_name: String(rf.item_name || 'Quoted Line Item').slice(0, 100),
+              issue: String(rf.issue || 'Specification needs verification').slice(0, 200),
+              action_tip: String(
+                rf.action_tip || 'Ask fundi for itemized receipt or source direct from hardware.'
+              ).slice(0, 240),
+            }))
+          : [],
+        line_items: sanitizedLines,
       });
     } catch (error) {
       const message =

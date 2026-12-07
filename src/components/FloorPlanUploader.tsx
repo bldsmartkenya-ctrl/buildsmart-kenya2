@@ -15,6 +15,7 @@ export interface FloorPlanExtraction {
   estimatedAreaSqm: number;
   confidence: ExtractionConfidence;
   structuralNotes: string;
+  roofInferred: boolean;
 }
 
 interface FloorPlanUploaderProps {
@@ -83,6 +84,7 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
       finishTier,
       estimatedAreaSqm,
       confidence: 'Medium',
+      roofInferred: true,
       structuralNotes: `Extracted from architectural drawing (${name}): ${bedrooms}-Bed ${
         houseType === 'maisonette' ? 'Maisonette' : houseType === 'bedsitter' ? 'Bedsitter' : 'Bungalow'
       } (~${estimatedAreaSqm} m²). All specifications remain editable in Quote Studio.`,
@@ -138,9 +140,10 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
         const normalized: FloorPlanExtraction = {
           houseType: data.houseType || 'bungalow',
           bedrooms: Math.max(1, Math.min(8, Number(data.bedrooms) || 3)),
-          bathrooms: Math.max(1, Math.min(6, Number(data.bathrooms) || 2)),
+          bathrooms: Math.max(0.5, Math.min(6, Number(data.bathrooms) || 2)),
           livingSize: data.livingSize || 'standard',
           roofType: data.roofType || 'pitched-mabati',
+          roofInferred: typeof data.roofInferred === 'boolean' ? data.roofInferred : true,
           finishTier: data.finishTier || 'standard',
           estimatedAreaSqm: Math.max(30, Math.min(1200, Number(data.estimatedAreaSqm) || 124)),
           confidence:
@@ -168,6 +171,7 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
       bathrooms: 3,
       livingSize: 'spacious',
       roofType: 'stone-coated',
+      roofInferred: false,
       finishTier: 'standard',
       estimatedAreaSqm: 158,
       confidence: 'High',

@@ -1,6 +1,9 @@
 import {
   calculateEstimate,
   fmtKsh,
+  FINISH_TIER_MAP,
+  ROOF_STYLE_CONFIGS,
+  SOIL_CONFIGS,
   type EstimateInput,
   type EstimateOutput,
 } from './kenyaCatalog';
@@ -68,42 +71,46 @@ export function calculate4PhaseCashflow(
     ];
   }
 
-  const phase1Ksh = Math.max(0, estimate.substructureKsh);
-  const wallShareOfSuper = input.houseType === 'maisonette' ? 0.45 : 0.4;
-  const roofShareOfSuper =
-    input.roofType === 'flat-slab'
-      ? 0.3
-      : input.roofType === 'stone-coated'
-      ? 0.27
-      : 0.24;
+  const roofConfig = ROOF_STYLE_CONFIGS[input.roofType] || ROOF_STYLE_CONFIGS['pitched-mabati'];
+  const soilConfig = SOIL_CONFIGS[input.soilCode] || SOIL_CONFIGS['red-firm'];
 
-  const phase2Ksh = Math.round(estimate.superstructureKsh * wallShareOfSuper);
-  const phase3Ksh = Math.round(estimate.superstructureKsh * roofShareOfSuper);
+  // Baseline from estimate.sqm, regional rate, and roof style weights
+  const regionalRate = FINISH_TIER_MAP[input.finishTier].ratePerSqm * estimate.county.multiplier;
+  const baselineTotal = Math.round(estimate.sqm * regionalRate * roofConfig.totalMultiplier);
+
+  const phase1Ksh = Math.max(0, estimate.substructureKsh);
+  const phase2Ksh = Math.round(baselineTotal * roofConfig.weights.phase2);
+  const phase3Ksh = Math.round(baselineTotal * roofConfig.weights.phase3);
+  // Ensure Phase 4 absorbs any minor rounding remainder so Phases 1-4 sum identically to grandTotal
   const phase4Ksh = Math.max(0, grandTotal - phase1Ksh - phase2Ksh - phase3Ksh);
+
+  const phase2Scope =
+    roofConfig.phase2Subtitle ||
+    (input.houseType === 'maisonette'
+      ? 'Ground & upper walling, columns, suspended slab & lintels'
+      : 'Machine-cut stone walling, hoop iron & ring beam');
+
+  const phase3Scope =
+    roofConfig.phase3Subtitle ||
+    'Roof trusses, sheets/tiles, windows, external doors & grilles';
 
   const rawItems = [
     {
       phaseNumber: 1 as const,
       label: 'Phase 1: Substructure & Foundation',
-      scopeHint:
-        input.soilCode === 'black-cotton'
-          ? 'Deep excavation, hardcore, DPC & reinforced footings'
-          : 'Strip excavation, concrete blinding, foundation walling & slab',
+      scopeHint: soilConfig.description,
       amountKsh: phase1Ksh,
     },
     {
       phaseNumber: 2 as const,
       label: 'Phase 2: Walling, Ring Beam & Superstructure',
-      scopeHint:
-        input.houseType === 'maisonette'
-          ? 'Ground & upper walling, columns, suspended slab & lintels'
-          : 'Machine-cut stone walling, hoop iron & ring beam',
+      scopeHint: phase2Scope,
       amountKsh: phase2Ksh,
     },
     {
       phaseNumber: 3 as const,
       label: 'Phase 3: Roofing & Openings',
-      scopeHint: 'Roof trusses, sheets/tiles, windows, external doors & grilles',
+      scopeHint: phase3Scope,
       amountKsh: phase3Ksh,
     },
     {
@@ -116,16 +123,12 @@ export function calculate4PhaseCashflow(
     },
   ];
 
-  // Ensure exact integer percentages sum cleanly to 100%
-  const rawPcts = rawItems.map((it) => Math.round((it.amountKsh / grandTotal) * 100));
-  const pctDiff = 100 - rawPcts.reduce((sum, p) => sum + p, 0);
-  if (pctDiff !== 0) {
-    let largestIdx = 0;
-    for (let i = 1; i < rawItems.length; i++) {
-      if (rawItems[i].amountKsh > rawItems[largestIdx].amountKsh) largestIdx = i;
-    }
-    rawPcts[largestIdx] = Math.max(1, rawPcts[largestIdx] + pctDiff);
-  }
+  // Dynamic percentage badges: Math.round((phaseCost / grandTotal) * 100), adjust Phase 4 by remainder
+  const p1Pct = Math.round((phase1Ksh / grandTotal) * 100);
+  const p2Pct = Math.round((phase2Ksh / grandTotal) * 100);
+  const p3Pct = Math.round((phase3Ksh / grandTotal) * 100);
+  const p4Pct = Math.max(0, 100 - p1Pct - p2Pct - p3Pct);
+  const rawPcts = [p1Pct, p2Pct, p3Pct, p4Pct];
 
   return rawItems.map((it, idx) => ({
     ...it,

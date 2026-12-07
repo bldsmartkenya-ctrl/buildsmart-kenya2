@@ -12,7 +12,7 @@ export interface LeadSnapshotPayload {
   bathrooms: number;
   livingSize: 'compact' | 'standard' | 'spacious';
   soilCode: 'red-firm' | 'black-cotton' | 'sloped-rocky';
-  roofType: 'pitched-mabati' | 'stone-coated' | 'flat-slab';
+  roofType: 'pitched-mabati' | 'stone-coated' | 'hidden-parapet' | 'flat-slab';
   finishTier: 'economy' | 'standard' | 'premium';
   includeMep: boolean;
   singleTradeQty: number;

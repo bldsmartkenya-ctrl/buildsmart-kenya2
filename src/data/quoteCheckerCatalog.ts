@@ -15,6 +15,37 @@ export interface ExtractedFundiLineItem {
   quotedTotalKsh: number;
 }
 
+export interface AiQuoteRedFlag {
+  severity: 'High' | 'Medium' | 'Low';
+  item_name: string;
+  issue: string;
+  action_tip: string;
+}
+
+export interface AiQuoteLineItem {
+  item: string;
+  qty_unit: string;
+  quoted_price_kes: number;
+  market_benchmark_kes: string;
+  status: 'Fair' | 'High' | 'Check Spec';
+}
+
+export interface AiQuoteAuditResponse {
+  is_valid_quote: boolean;
+  quote_type:
+    | 'Hardware Materials Quote'
+    | 'Fundi Labor Quote'
+    | 'Combined Labor & Materials'
+    | 'Other';
+  verdict: 'Fair Market Quote' | 'Needs Clarification (Vague Specs)' | 'Overpriced / Inflated';
+  verdict_summary: string;
+  quoted_total_kes: number;
+  estimated_fair_total_kes: number;
+  potential_savings_kes: number;
+  red_flags: AiQuoteRedFlag[];
+  line_items: AiQuoteLineItem[];
+}
+
 export interface FundiQuoteApiResponse {
   detectedContext: string;
   items: ExtractedFundiLineItem[];
@@ -386,5 +417,48 @@ export function compareFundiQuoteToBenchmarks(
     checkedItems,
     missingEssentials: combinedMissing,
     notes: raw.notes,
+  };
+}
+
+export function normalizeAiAuditToSummary(
+  ai: AiQuoteAuditResponse,
+  county: CountyInfo
+): FundiQuoteAuditSummary {
+  const checkedItems: CheckedFundiLineItem[] = ai.line_items.map((li) => {
+    const statusMap: Record<string, QuoteAuditStatus> = {
+      Fair: 'Fair',
+      High: 'High / Overpriced',
+      'Check Spec': 'Below Market / Check Quality',
+    };
+    return {
+      itemName: li.item,
+      category: 'material',
+      quantity: 1,
+      unit: li.qty_unit,
+      quotedUnitPriceKsh: li.quoted_price_kes,
+      quotedTotalKsh: li.quoted_price_kes,
+      benchmarkName: li.market_benchmark_kes,
+      benchmarkUnit: null,
+      benchmarkUnitPriceKsh: null,
+      variancePct: null,
+      potentialOverchargeKsh: li.status === 'High' ? Math.round(li.quoted_price_kes * 0.15) : 0,
+      status: statusMap[li.status] || 'Fair',
+      guidanceNote: li.market_benchmark_kes,
+    };
+  });
+
+  return {
+    detectedContext: ai.quote_type,
+    countyName: county.name,
+    countyMultiplier: county.multiplier,
+    totalQuotedKsh: ai.quoted_total_kes,
+    totalBenchmarkMatchedKsh: ai.estimated_fair_total_kes,
+    totalOverchargeKsh: ai.potential_savings_kes,
+    overpricedCount: ai.line_items.filter((l) => l.status === 'High').length,
+    belowMarketCount: ai.line_items.filter((l) => l.status === 'Check Spec').length,
+    fairCount: ai.line_items.filter((l) => l.status === 'Fair').length,
+    checkedItems,
+    missingEssentials: ai.red_flags.map((rf) => `${rf.item_name}: ${rf.issue}`),
+    notes: ai.verdict_summary,
   };
 }

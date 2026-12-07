@@ -21,8 +21,7 @@ export type ViewId =
 
 export type HouseTypeId = 'bungalow' | 'maisonette' | 'bedsitter';
 export type LivingSizeId = 'compact' | 'standard' | 'spacious';
-export type SoilCodeId = 'red-firm' | 'black-cotton' | 'sloped-rocky';
-export type RoofTypeId = 'pitched-mabati' | 'stone-coated' | 'flat-slab';
+export type RoofTypeId = 'pitched-mabati' | 'stone-coated' | 'hidden-parapet' | 'flat-slab';
 export type FinishTierId = 'economy' | 'standard' | 'premium';
 export type ProductId =
   | 'single-quote'
@@ -68,18 +67,135 @@ export interface BuilderGuide {
   };
 }
 
+export type SoilCodeId =
+  | 'red-firm'
+  | 'rocky-ground'
+  | 'sandy-coastal'
+  | 'shallow-black-cotton'
+  | 'deep-black-cotton'
+  | 'black-cotton'
+  | 'sloped-rocky';
+
+export interface RoofStyleConfig {
+  id: RoofTypeId;
+  label: string;
+  totalMultiplier: number;
+  weights: {
+    phase1: number;
+    phase2: number;
+    phase3: number;
+    phase4: number;
+  };
+  phase2Subtitle?: string;
+  phase3Subtitle?: string;
+}
+
+export interface SoilConfig {
+  id: SoilCodeId;
+  label: string;
+  substructureMultiplier: number;
+  description: string;
+  shortLabel: string;
+}
+
 export const COUNTIES: CountyInfo[] = KENYA_47_COUNTIES as unknown as CountyInfo[];
 
-export const SOIL_MAP: Record<SoilCodeId, { label: string; mult: number }> = {
-  'red-firm': { label: 'Red / Firm Soil', mult: 1.0 },
-  'black-cotton': { label: 'Black Cotton Soil', mult: 1.28 },
-  'sloped-rocky': { label: 'Sloped / Rocky', mult: 1.18 },
+export const ROOF_STYLE_CONFIGS: Record<RoofTypeId, RoofStyleConfig> = {
+  'pitched-mabati': {
+    id: 'pitched-mabati',
+    label: 'Pitched Mabati (1.00×)',
+    totalMultiplier: 1.00,
+    weights: { phase1: 0.195, phase2: 0.310, phase3: 0.165, phase4: 0.330 },
+  },
+  'stone-coated': {
+    id: 'stone-coated',
+    label: 'Stone-Coated Tiles (1.06×)',
+    totalMultiplier: 1.06,
+    weights: { phase1: 0.195, phase2: 0.310, phase3: 0.210, phase4: 0.285 },
+  },
+  'hidden-parapet': {
+    id: 'hidden-parapet',
+    label: 'Hidden / Parapet Roof (1.08×)',
+    totalMultiplier: 1.08,
+    weights: { phase1: 0.195, phase2: 0.340, phase3: 0.165, phase4: 0.300 },
+  },
+  'flat-slab': {
+    id: 'flat-slab',
+    label: 'Flat Concrete Slab (1.15×)',
+    totalMultiplier: 1.15,
+    weights: { phase1: 0.200, phase2: 0.380, phase3: 0.110, phase4: 0.310 },
+    phase2Subtitle: 'Ground & upper walling, columns, reinforced concrete roof slab & parapet',
+    phase3Subtitle: 'Slab waterproofing (APP membrane/screed), windows, external doors & grilles',
+  },
 };
 
 export const ROOF_MAP: Record<RoofTypeId, { label: string; mult: number }> = {
-  'pitched-mabati': { label: 'Pitched Mabati (1.00×)', mult: 1.0 },
+  'pitched-mabati': { label: 'Pitched Mabati (1.00×)', mult: 1.00 },
   'stone-coated': { label: 'Stone-Coated Tiles (1.06×)', mult: 1.06 },
-  'flat-slab': { label: 'Flat Concrete Slab (1.12×)', mult: 1.12 },
+  'hidden-parapet': { label: 'Hidden / Parapet Roof (1.08×)', mult: 1.08 },
+  'flat-slab': { label: 'Flat Concrete Slab (1.15×)', mult: 1.15 },
+};
+
+export const SOIL_CONFIGS: Record<string, SoilConfig> = {
+  'red-firm': {
+    id: 'red-firm',
+    label: 'Red Soil / Firm Murram (1.00×)',
+    substructureMultiplier: 1.00,
+    description: 'Strip excavation, concrete blinding, foundation walling & slab',
+    shortLabel: 'Red Soil · 1.00×',
+  },
+  'rocky-ground': {
+    id: 'rocky-ground',
+    label: 'Rocky Ground (1.15×)',
+    substructureMultiplier: 1.15,
+    description: 'Mechanical rock breaking, shallow strip footings & ground slab',
+    shortLabel: 'Rocky Ground · 1.15×',
+  },
+  'sandy-coastal': {
+    id: 'sandy-coastal',
+    label: 'Sandy / Coastal Soil (1.25×)',
+    substructureMultiplier: 1.25,
+    description: 'Wide reinforced strip footings, anti-termite treatment & slab',
+    shortLabel: 'Sandy / Coastal · 1.25×',
+  },
+  'shallow-black-cotton': {
+    id: 'shallow-black-cotton',
+    label: 'Shallow Black Cotton <1.5m (1.40×)',
+    substructureMultiplier: 1.40,
+    description: 'Full black cotton excavation, cart-away, deep hardcore fill & strip footing',
+    shortLabel: 'Shallow Black Cotton · 1.40×',
+  },
+  'deep-black-cotton': {
+    id: 'deep-black-cotton',
+    label: 'Deep Black Cotton >1.5m (1.65×)',
+    substructureMultiplier: 1.65,
+    description: 'Deep pad/column foundations or reinforced raft slab (Y12/Y16 steel)',
+    shortLabel: 'Deep Black Cotton · 1.65×',
+  },
+  'black-cotton': {
+    id: 'shallow-black-cotton',
+    label: 'Shallow Black Cotton <1.5m (1.40×)',
+    substructureMultiplier: 1.40,
+    description: 'Full black cotton excavation, cart-away, deep hardcore fill & strip footing',
+    shortLabel: 'Shallow Black Cotton · 1.40×',
+  },
+  'sloped-rocky': {
+    id: 'rocky-ground',
+    label: 'Rocky Ground (1.15×)',
+    substructureMultiplier: 1.15,
+    description: 'Mechanical rock breaking, shallow strip footings & ground slab',
+    shortLabel: 'Rocky Ground · 1.15×',
+  },
+};
+
+export const SOIL_MAP: Record<SoilCodeId, { label: string; mult: number }> = {
+  'red-firm': { label: 'Red Soil / Firm Murram (1.00×)', mult: 1.00 },
+  'rocky-ground': { label: 'Rocky Ground (1.15×)', mult: 1.15 },
+  'sandy-coastal': { label: 'Sandy / Coastal Soil (1.25×)', mult: 1.25 },
+  'shallow-black-cotton': { label: 'Shallow Black Cotton <1.5m (1.40×)', mult: 1.40 },
+  'deep-black-cotton': { label: 'Deep Black Cotton >1.5m (1.65×)', mult: 1.65 },
+  'black-cotton': { label: 'Shallow Black Cotton <1.5m (1.40×)', mult: 1.40 },
+  'sloped-rocky': { label: 'Rocky Ground (1.15×)', mult: 1.15 },
 };
 
 export const FINISH_TIER_MAP: Record<FinishTierId, { label: string; ratePerSqm: number }> = {
@@ -338,7 +454,7 @@ export function calculateEstimate(
   liveRates: LiveRatesMap | null = null
 ): EstimateOutput {
   const county = COUNTIES.find((c) => c.code === input.countyCode) || COUNTIES[0];
-  const isSpaceBuilder = input.mode === 'space-builder';
+  const isSpaceBuilder = input.mode === 'space-builder' || input.mode === 'ai-floorplan-scan';
 
   if (isSpaceBuilder) {
     const beds = Math.max(1, Math.min(8, Number(input.bedrooms) || 3));
@@ -360,17 +476,25 @@ export function calculateEstimate(
       FINISH_TIER_MAP[input.finishTier].ratePerSqm,
       liveRates
     );
-    const roofMult = ROOF_MAP[input.roofType].mult;
-    const soilMult = SOIL_MAP[input.soilCode].mult;
+    const roofConfig = ROOF_STYLE_CONFIGS[input.roofType] || ROOF_STYLE_CONFIGS['pitched-mabati'];
+    const soilConfig = SOIL_CONFIGS[input.soilCode] || SOIL_CONFIGS['red-firm'];
 
-    const nairobiShell = Math.round(sqm * tierRate * roofMult);
-    const subBase = Math.round(nairobiShell * 0.22);
-    const supBase = nairobiShell - subBase;
-    const substructureKsh = Math.round(subBase * soilMult * county.multiplier);
-    const superstructureKsh = Math.round(supBase * county.multiplier);
-    const adjBase = substructureKsh + superstructureKsh;
-    const mepKsh = input.includeMep ? Math.round(adjBase * 0.13) : 0;
-    const grandTotalKsh = adjBase + mepKsh;
+    // 1. Calculate baseline total using area, regional rate, and roof style multiplier
+    const regionalRate = tierRate * county.multiplier;
+    const baselineTotal = Math.round(sqm * regionalRate * roofConfig.totalMultiplier);
+
+    // 2. Baseline phase amounts using roof style weights
+    const phase1Baseline = baselineTotal * roofConfig.weights.phase1;
+    // 3. Multiply ONLY phase1Cost by soilType.substructureMultiplier (rounded to nearest KSh 500)
+    const phase1Cost = Math.round((phase1Baseline * soilConfig.substructureMultiplier) / 500) * 500;
+    const phase2Cost = Math.round(baselineTotal * roofConfig.weights.phase2);
+    const phase3Cost = Math.round(baselineTotal * roofConfig.weights.phase3);
+    const phase4Cost = Math.round(baselineTotal * roofConfig.weights.phase4);
+
+    const substructureKsh = phase1Cost;
+    const superstructureKsh = phase2Cost + phase3Cost;
+    const mepKsh = phase4Cost;
+    const grandTotalKsh = phase1Cost + phase2Cost + phase3Cost + phase4Cost;
 
     return {
       county,

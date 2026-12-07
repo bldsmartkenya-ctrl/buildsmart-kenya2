@@ -76,7 +76,15 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
                 {
                   text: `You are an expert Kenyan Quantity Surveyor inspecting an architectural floor plan (${
                     body.fileName || 'drawing'
-                  }). Extract house typology (bungalow, maisonette, or bedsitter), number of bedrooms, number of bathrooms, living & kitchen size class (compact, standard, or spacious), roof type (pitched-mabati, stone-coated, or flat-slab), finish tier (economy, standard, or premium), estimated area in sqm, extraction confidence (High, Medium, or Low), and concise structural notes.`,
+                  }). Extract layout details matching the required JSON schema:
+- summary_note: 1-sentence summary of the layout and area calculation.
+- overall_confidence: "High", "Medium", or "Low".
+- house_type: "Bungalow", "Maisonette", "Apartment", "Townhouse", or "Commercial".
+- floor_area_sqm: Integer area converted to square meters (1 sq ft = 0.0929 sqm).
+- bedrooms: Strict count of labeled bedrooms and DSQs ONLY (do NOT count studies, offices, or lounges).
+- bathrooms: Number of bathrooms.
+- roof_style: Exact option value: "Pitched Mabati (1.00×)", "Stone-Coated Tiles", "Hidden / Parapet Roof", or "Flat Concrete Slab".
+- roof_inferred: true if roof style was guessed because only a 2D floor plan was uploaded; false if explicitly visible or labeled.`,
                 },
               ],
             },
@@ -86,26 +94,32 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
             responseSchema: {
               type: 'OBJECT',
               properties: {
-                houseType: { type: 'STRING' },
+                summary_note: { type: 'STRING' },
+                overall_confidence: { type: 'STRING', enum: ['High', 'Medium', 'Low'] },
+                house_type: { type: 'STRING', enum: ['Bungalow', 'Maisonette', 'Apartment', 'Townhouse', 'Commercial'] },
+                floor_area_sqm: { type: 'INTEGER' },
                 bedrooms: { type: 'INTEGER' },
-                bathrooms: { type: 'INTEGER' },
-                livingSize: { type: 'STRING' },
-                roofType: { type: 'STRING' },
-                finishTier: { type: 'STRING' },
-                estimatedAreaSqm: { type: 'NUMBER' },
-                confidence: { type: 'STRING' },
-                structuralNotes: { type: 'STRING' },
+                bathrooms: { type: 'NUMBER' },
+                roof_style: {
+                  type: 'STRING',
+                  enum: [
+                    'Pitched Mabati (1.00×)',
+                    'Stone-Coated Tiles',
+                    'Hidden / Parapet Roof',
+                    'Flat Concrete Slab'
+                  ]
+                },
+                roof_inferred: { type: 'BOOLEAN' }
               },
               required: [
-                'houseType',
+                'summary_note',
+                'overall_confidence',
+                'house_type',
+                'floor_area_sqm',
                 'bedrooms',
                 'bathrooms',
-                'livingSize',
-                'roofType',
-                'finishTier',
-                'estimatedAreaSqm',
-                'confidence',
-                'structuralNotes',
+                'roof_style',
+                'roof_inferred'
               ],
             },
           },
@@ -128,26 +142,37 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
     const rawText = geminiJson.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
     const parsed = JSON.parse(rawText.trim());
 
-    const validHouse = ['bungalow', 'maisonette', 'bedsitter'];
-    const validLiving = ['compact', 'standard', 'spacious'];
-    const validRoof = ['pitched-mabati', 'stone-coated', 'flat-slab'];
-    const validFinish = ['economy', 'standard', 'premium'];
-    const validConfidence = ['High', 'Medium', 'Low'];
+    const rawHouse = String(parsed.house_type || 'Bungalow').toLowerCase();
+    const houseType = rawHouse.includes('maisonette')
+      ? 'maisonette'
+      : rawHouse.includes('apartment') || rawHouse.includes('commercial')
+      ? 'bedsitter'
+      : 'bungalow';
+
+    const roofMap: Record<string, 'pitched-mabati' | 'stone-coated' | 'hidden-parapet' | 'flat-slab'> = {
+      'Pitched Mabati (1.00×)': 'pitched-mabati',
+      'Stone-Coated Tiles': 'stone-coated',
+      'Hidden / Parapet Roof': 'hidden-parapet',
+      'Flat Concrete Slab': 'flat-slab',
+    };
+    const roofType = roofMap[parsed.roof_style] || 'pitched-mabati';
+    const roofInferred = Boolean(parsed.roof_inferred);
+    const confidence = ['High', 'Medium', 'Low'].includes(parsed.overall_confidence)
+      ? parsed.overall_confidence
+      : 'Medium';
 
     return jsonResponse({
-      houseType: validHouse.includes(parsed.houseType) ? parsed.houseType : 'bungalow',
+      houseType,
       bedrooms: Math.max(1, Math.min(8, Math.round(Number(parsed.bedrooms) || 3))),
-      bathrooms: Math.max(1, Math.min(6, Math.round(Number(parsed.bathrooms) || 2))),
-      livingSize: validLiving.includes(parsed.livingSize) ? parsed.livingSize : 'standard',
-      roofType: validRoof.includes(parsed.roofType) ? parsed.roofType : 'pitched-mabati',
-      finishTier: validFinish.includes(parsed.finishTier) ? parsed.finishTier : 'standard',
-      estimatedAreaSqm: Math.max(
-        30,
-        Math.min(1200, Math.round(Number(parsed.estimatedAreaSqm) || 124))
-      ),
-      confidence: validConfidence.includes(parsed.confidence) ? parsed.confidence : 'Medium',
+      bathrooms: Math.max(0.5, Math.min(6, Number(parsed.bathrooms) || 2)),
+      livingSize: 'standard',
+      roofType,
+      roofInferred,
+      finishTier: 'standard',
+      estimatedAreaSqm: Math.max(30, Math.min(1200, Math.round(Number(parsed.floor_area_sqm) || 124))),
+      confidence,
       structuralNotes: String(
-        parsed.structuralNotes || 'Extracted room layout ready for Space Builder.'
+        parsed.summary_note || 'Extracted room layout ready for Space Builder.'
       ).slice(0, 320),
     });
   } catch (err) {
