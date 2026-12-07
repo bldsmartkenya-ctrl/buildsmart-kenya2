@@ -205,18 +205,18 @@ export const FINISH_TIER_MAP: Record<FinishTierId, { label: string; ratePerSqm: 
 };
 
 export const TRADES: TradeItem[] = [
-  { id: 'form01', group: 'structural', name: '01. Roofing (Mabati & Timber)', unit: 'm²', baseRate: 2300, defaultQty: 140 },
-  { id: 'form02', group: 'structural', name: '02. Foundation & Walling', unit: 'm²', baseRate: 7800, defaultQty: 120 },
-  { id: 'form03', group: 'structural', name: '03. Cabro Paving & Driveways', unit: 'm²', baseRate: 1550, defaultQty: 80 },
-  { id: 'form04', group: 'structural', name: '04. Septic Tank & Biodigester', unit: 'unit', baseRate: 72000, defaultQty: 1 },
+  { id: 'form01', group: 'structural', name: '01. Roofing & Mabati', unit: 'm²', baseRate: 2300, defaultQty: 140 },
+  { id: 'form02', group: 'structural', name: '02. Foundation & Stone Walls', unit: 'm²', baseRate: 7800, defaultQty: 120 },
+  { id: 'form03', group: 'structural', name: '03. Compound Paving & Driveway', unit: 'm²', baseRate: 1550, defaultQty: 80 },
+  { id: 'form04', group: 'structural', name: '04. Septic Tank & Drainage', unit: 'unit', baseRate: 72000, defaultQty: 1 },
   { id: 'form05', group: 'structural', name: '05. House Painting', unit: 'm²', baseRate: 390, defaultQty: 320 },
-  { id: 'form06', group: 'structural', name: '06. Windows & Doors', unit: 'opening', baseRate: 11800, defaultQty: 14 },
-  { id: 'form07', group: 'structural', name: '07. Full House Construction', unit: 'm²', baseRate: 39500, defaultQty: 124 },
-  { id: 'form08', group: 'interior', name: '08. Tiling & Flooring', unit: 'm²', baseRate: 1550, defaultQty: 110 },
-  { id: 'form09', group: 'interior', name: '09. Gypsum & Ceiling', unit: 'm²', baseRate: 1800, defaultQty: 110 },
-  { id: 'form10', group: 'interior', name: '10. Kitchen & Cabinetry', unit: 'linear m', baseRate: 17500, defaultQty: 6 },
-  { id: 'form11', group: 'interior', name: '11. Plumbing & Sanitary Ware', unit: 'point', baseRate: 10500, defaultQty: 10 },
-  { id: 'form12', group: 'interior', name: '12. Electrical & Lighting', unit: 'point', baseRate: 2100, defaultQty: 36 },
+  { id: 'form06', group: 'structural', name: '06. Doors & Windows', unit: 'opening', baseRate: 11800, defaultQty: 14 },
+  { id: 'form07', group: 'structural', name: '07. Complete House Build', unit: 'm²', baseRate: 39500, defaultQty: 124 },
+  { id: 'form08', group: 'interior', name: '08. Floor & Wall Tiling', unit: 'm²', baseRate: 1550, defaultQty: 110 },
+  { id: 'form09', group: 'interior', name: '09. Ceiling & Gypsum', unit: 'm²', baseRate: 1800, defaultQty: 110 },
+  { id: 'form10', group: 'interior', name: '10. Kitchen Cabinets', unit: 'linear m', baseRate: 17500, defaultQty: 6 },
+  { id: 'form11', group: 'interior', name: '11. Plumbing & Bathrooms', unit: 'point', baseRate: 10500, defaultQty: 10 },
+  { id: 'form12', group: 'interior', name: '12. House Wiring & Lights', unit: 'point', baseRate: 2100, defaultQty: 36 },
 ];
 
 export const BENCHMARKS: BenchmarkMaterial[] = [

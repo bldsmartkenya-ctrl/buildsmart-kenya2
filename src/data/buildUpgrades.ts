@@ -127,25 +127,25 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form01: [
     {
       id: 'form01-save-28g-box',
-      title: 'Switch to 28-Gauge Box Profile Mabati (vs. Stone-Coated Tiles)',
+      title: 'Use Standard 28-Gauge Box Profile Mabati (Save on Tiles)',
       description:
-        'Use KEBS-certified 28G colored box-profile sheets on treated cypress trusses to cut material & labor outlay while keeping a 25+ year lifespan.',
+        'Use quality colored box-profile iron sheets on treated timber roof frames to cut material and fundi labor costs while lasting 25+ years.',
       kind: 'savings',
       pct: 0.24,
     },
     {
       id: 'form01-save-roof-pitch',
-      title: 'Optimize Roof Pitch & Overhang Geometry',
+      title: 'Simple Roof Slope & Standard Overhangs',
       description:
-        'Reduce truss timber wastage by adopting a clean gable/simple hip design with 600mm eaves.',
+        'Avoid complex roof designs to cut timber wastage and save money on roofing labor.',
       kind: 'savings',
       pct: 0.11,
     },
     {
       id: 'form01-risk-tanalith-flashing',
-      title: 'Add Full Tanalith Timber Treatment & Heavy Gauge Flashing',
+      title: 'Treat Roof Timber Against Termites & Stop Leaks',
       description:
-        'Prevents borers/termites in cypress trusses and eliminates valley/ridge leakage during heavy rains.',
+        'Apply anti-termite treatment on timber trusses and fit proper flashing to stop roof leaks during heavy rains.',
       kind: 'risk',
       pct: 0.08,
       riskVerb: 'Protect Roof',
@@ -154,26 +154,26 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form02: [
     {
       id: 'form02-save-machine-cut',
-      title: 'Use Quarry-Dressed Machine-Cut Stones (6×9) with Reinforced Ring Beam',
+      title: 'Use Standard Machine-Cut Building Stones (6x9)',
       description:
-        'Standardize stone dimensions to reduce mortar thickness and plaster leveling costs later.',
+        'Use evenly sized machine-cut stones to save on mortar and make wall plastering much cheaper later.',
       kind: 'savings',
       pct: 0.14,
     },
     {
       id: 'form02-risk-black-cotton',
-      title: 'Upgrade Substructure for Black Cotton / Expansive Soil',
+      title: 'Extra Foundation Support for Black Cotton Soil',
       description:
-        'Deepen strip excavation to firm murram with Y12 reinforcement and hardcore fill to stop differential settlement.',
+        'Dig deeper to firm ground, add hardcore fill and strong steel reinforcement to prevent future wall cracks.',
       kind: 'risk',
       pct: 0.25,
       riskVerb: 'Prevent Cracks',
     },
     {
       id: 'form02-risk-dpm-dpc',
-      title: 'Include Heavy-Duty 1000-Gauge DPM & Bituminous DPC',
+      title: 'Add Heavy Damp-Proof Plastic & DPC Layer',
       description:
-        'Blocks rising damp from damaging lower wall plaster and paint.',
+        'Stops ground moisture from rising up into your walls and peeling off paint.',
       kind: 'risk',
       pct: 0.05,
       riskVerb: 'Moisture Shield',
@@ -182,25 +182,25 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form03: [
     {
       id: 'form03-save-60mm-blocks',
-      title: 'Use 60mm Heavy-Duty Interlocking Blocks (vs. 80mm Commercial)',
+      title: 'Use 60mm Paving Blocks for Parking & Driveway',
       description:
-        '60mm blocks on compacted quarry dust and hardcore handle standard residential cars and SUVs at lower cost.',
+        'Strong 60mm blocks laid on compacted quarry dust easily handle cars and SUVs at a lower cost.',
       kind: 'savings',
       pct: 0.16,
     },
     {
       id: 'form03-save-phase-backyard',
-      title: 'Phase Backyard & Side-Path Paving to Post-Move-In',
+      title: 'Pave Driveway First; Do Backyard Walkways Later',
       description:
-        'Pave the main driveway and parking apron first; defer perimeter walkways until after occupation.',
+        'Pave the main parking area now and pave side walkways after you move in.',
       kind: 'savings',
       pct: 0.28,
     },
     {
       id: 'form03-risk-kerbs-drainage',
-      title: 'Add Concrete Edge Kerbs & Storm-Water Drainage Channels',
+      title: 'Add Concrete Edge Kerbs & Drainage Channels',
       description:
-        'Locks outer cabro blocks in place so edges do not spread or sink during rainy seasons.',
+        'Locks paving blocks firmly in place so edges do not loosen or sink when it rains.',
       kind: 'risk',
       pct: 0.1,
       riskVerb: 'Prevent Shifting',
@@ -209,25 +209,25 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form04: [
     {
       id: 'form04-save-precast-biodigester',
-      title: 'Install Precast Anaerobic Biodigester (vs. Full Masonry Septic + Soakpit)',
+      title: 'Install Modern Bio-Digester (vs. Big Masonry Tank)',
       description:
-        'Requires a smaller footprint, faster 2-day installation, and eliminates recurring exhauster costs.',
+        'Fast 2-day installation that takes up less space and saves you from paying exhauster trucks later.',
       kind: 'savings',
       pct: 0.22,
     },
     {
       id: 'form04-save-baffle-walls',
-      title: 'Use Concrete Block Baffle Walls with Waterproof Plaster',
+      title: 'Use Standard Concrete Block Dividing Walls',
       description:
-        'Cuts formwork and curing time while maintaining structural watertight integrity.',
+        'Saves construction time while keeping the tank strong and watertight.',
       kind: 'savings',
       pct: 0.12,
     },
     {
       id: 'form04-risk-vehicle-slab',
-      title: 'Add Heavy-Duty Reinforced Top Slab (Vehicle-Load Rated)',
+      title: 'Reinforce Top Slab for Car Parking Weight',
       description:
-        'Essential if the tank sits near a parking area or driveway to prevent slab collapse.',
+        'Essential if your tank is near the driveway so cars driving over it will not crack it.',
       kind: 'risk',
       pct: 0.14,
       riskVerb: 'Driveway Safe',
@@ -236,25 +236,25 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form05: [
     {
       id: 'form05-save-vinyl-matt',
-      title: 'Use Washable Vinyl Matt Interior + Weatherguard Exterior (2-Coat System)',
+      title: 'Use Washable Matt Paint Inside & Weatherguard Outside',
       description:
-        'Skip expensive textured/decorative finishes on secondary rooms while keeping durable weather protection outside.',
+        'Keep costs down with durable, easy-to-clean paint that handles everyday family life well.',
       kind: 'savings',
       pct: 0.15,
     },
     {
       id: 'form05-save-feature-gypsum-skim',
-      title: 'Apply Gypsum Skimming Only on Feature & Living Room Walls',
+      title: 'Smooth Plaster in Bedrooms; Gypsum Skim in Living Room',
       description:
-        'Use smooth sand-cement plaster finish with quality undercoat in bedrooms and corridors.',
+        'Use smooth sand-cement plaster in bedrooms and corridors while giving your sitting room a neat gypsum finish.',
       kind: 'savings',
       pct: 0.18,
     },
     {
       id: 'form05-risk-alkali-primer',
-      title: 'Add Alkali-Resistant Primer & Anti-Fungal Exterior Undercoat',
+      title: 'Apply Primer Undercoat Before Painting',
       description:
-        'Prevents fresh cement plaster lime-burn and coastal/highland damp blistering.',
+        'Stops fresh wall plaster from peeling or bubbling off later.',
       kind: 'risk',
       pct: 0.09,
       riskVerb: 'Stop Peeling',
@@ -263,25 +263,25 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form06: [
     {
       id: 'form06-save-alu-flush',
-      title: 'Use Standard Powder-Coated Aluminium Casements + Flush Interior Doors',
+      title: 'Standard Aluminum Windows & Flush Timber Doors',
       description:
-        'Keep solid mahogany/steel security doors for main entrances while using durable flush doors internally.',
+        'Keep secure steel or mahogany doors at the main entrance while using affordable timber flush doors inside.',
       kind: 'savings',
       pct: 0.24,
     },
     {
       id: 'form06-save-standard-sizes',
-      title: 'Standardize Window Sizes (1500×1200mm & 1200×1200mm)',
+      title: 'Use Standard Window Sizes',
       description:
-        'Eliminates custom fabrication surcharges and cuts glass off-cut waste.',
+        'Avoid custom-made window sizes to eliminate extra fabrication costs and glass wastage.',
       kind: 'savings',
       pct: 0.12,
     },
     {
       id: 'form06-risk-security-glazing',
-      title: 'Upgrade to 6mm Laminated Security Glass & Heavy-Duty Burglar Grilles',
+      title: 'Add Strong Burglar Grilles & Secure Window Locks',
       description:
-        'Strengthens ground-floor security and reduces acoustic street noise.',
+        'Improves ground-floor security and keeps your family safe.',
       kind: 'risk',
       pct: 0.15,
       riskVerb: 'Security Upgrade',
@@ -290,25 +290,25 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form08: [
     {
       id: 'form08-save-local-ceramic',
-      title: 'Use Local Ceramic Floor & Wall Tiles (vs. Imported Porcelain)',
+      title: 'Use Quality Local Ceramic Tiles (vs. Expensive Imported)',
       description:
-        'Use quality Kenyan/East African ceramic tiles in bedrooms and living areas while reserving porcelain for heavy-traffic foyers.',
+        'Use beautiful local ceramic tiles for bedrooms and living areas to save money without sacrificing looks.',
       kind: 'savings',
       pct: 0.26,
     },
     {
       id: 'form08-save-screed-utility',
-      title: 'Use Cement Screed / Terrazzo Finish in Utility, Store & DSQ Areas',
+      title: 'Plain Cement Floor Finish in Stores & Utility Areas',
       description:
-        'Reduces tile square meterage, adhesive bags, and tiling labor in back-of-house zones.',
+        'Saves money on tiles and fundi labor in back-of-house rooms.',
       kind: 'savings',
       pct: 0.14,
     },
     {
       id: 'form08-risk-waterproof-tanking',
-      title: 'Add Waterproof Tanking Membrane in All Wet Areas',
+      title: 'Waterproof Shower Areas & Balconies',
       description:
-        'Prevents shower and balcony moisture from seeping into adjacent bedroom walls and downstairs ceilings.',
+        'Stops bathroom water from leaking through walls or downstairs ceilings.',
       kind: 'risk',
       pct: 0.08,
       riskVerb: 'Stop Leaks',
@@ -317,25 +317,25 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form09: [
     {
       id: 'form09-save-flat-gypsum',
-      title: 'Flat Gypsum Board Ceiling with Simple Cornice (vs. Multi-Level Bulkheads)',
+      title: 'Clean Flat Gypsum Ceiling (vs. Complex Multi-Level Designs)',
       description:
-        'Clean flat ceilings dramatically cut steel stud framing, LED cove wastage, and artisan skimming days.',
+        'Simple flat ceilings are faster to install, use less metal framework, and look neat and modern.',
       kind: 'savings',
       pct: 0.28,
     },
     {
       id: 'form09-save-pvc-wet-zones',
-      title: 'Use Treated T&G / PVC Ceiling in Verandahs, Bathrooms & Store',
+      title: 'Use PVC Ceiling Panels in Bathrooms & Verandah',
       description:
-        'Faster installation and zero gypsum moisture damage in humid areas.',
+        'Waterproof panels that never stain or get damaged by steam and moisture.',
       kind: 'savings',
       pct: 0.12,
     },
     {
       id: 'form09-risk-green-gypsum',
-      title: 'Upgrade to Moisture-Resistant (Green) Gypsum & Heavy Gauge Furring',
+      title: 'Use Moisture-Resistant Ceiling Boards in Wet Areas',
       description:
-        'Prevents ceiling bowing and mold spots near roofs and damp bathrooms.',
+        'Stops bathroom ceilings from sagging or developing mold spots.',
       kind: 'risk',
       pct: 0.1,
       riskVerb: 'Prevent Sagging',
@@ -344,25 +344,25 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form10: [
     {
       id: 'form10-save-melamine-granite',
-      title: 'Use High-Density Melamine MDF Carcass + Granite Worktop (vs. Solid Hardwood)',
+      title: 'Modern MDF Cabinets with Granite Worktop',
       description:
-        'Delivers a sleek modern finish with durable local granite tops at a fraction of mahogany joinery cost.',
+        'Gives you a gorgeous, easy-to-clean kitchen at a much lower cost than solid mahogany wood.',
       kind: 'savings',
       pct: 0.27,
     },
     {
       id: 'form10-save-base-first',
-      title: 'Install Base Cabinets & Worktop First; Defer Overhead Wall Units',
+      title: 'Install Lower Kitchen Cabinets First; Add Upper Cabinets Later',
       description:
-        'Get a fully functional kitchen on move-in day and add upper cabinets later from monthly cashflow.',
+        'Get a working kitchen ready when you move in, and add top cabinets later when cashflow allows.',
       kind: 'savings',
       pct: 0.22,
     },
     {
       id: 'form10-risk-marine-sink-hinges',
-      title: 'Add Marine-Board Sink Base & Soft-Close Heavy-Duty Hinges',
+      title: 'Use Waterproof Sink Base Board & Soft-Close Hinges',
       description:
-        'Prevents particle-board swelling from plumbing drips and stops cabinet door alignment sag.',
+        'Stops water leaks from swelling your sink cabinet wood.',
       kind: 'risk',
       pct: 0.09,
       riskVerb: 'Waterproof Sink',
@@ -371,45 +371,44 @@ const SINGLE_TRADE_SWAP_CATALOG: Record<string, SingleTradeSwapSpec[]> = {
   form11: [
     {
       id: 'form11-save-kebs-ppr',
-      title: 'Use KEBS-Certified PPR Piping + Standard Local Sanitary Ware',
+      title: 'Use Certified PPR Water Pipes',
       description:
-        'Skip imported designer cisterns while keeping leak-free heat-welded PPR hot/cold supply lines.',
+        'Reliable heat-welded pipes for hot and cold water that never leak or burst.',
       kind: 'savings',
       pct: 0.24,
     },
     {
       id: 'form11-save-back-to-back-wet',
-      title: 'Group Wet Areas (Back-to-Back Kitchen & Bathrooms)',
+      title: 'Place Kitchen & Bathrooms Close Together',
       description:
-        'Shortens drainage runs, soil stacks, and hot-water waiting time while cutting pipework wastage.',
+        'Saves money on drainage pipes and reduces water heating wait times.',
       kind: 'savings',
       pct: 0.13,
     },
     {
       id: 'form11-risk-elevated-tank-pump',
-      title: 'Add 1,000L–2,000L Elevated Water Tank, Pressure Pump & Non-Return Valves',
+      title: 'Add Roof Water Tank & Booster Pump',
       description:
-        'Protects household supply during municipal rationing and prevents backflow contamination.',
+        'Ensures constant water flow in your taps even when municipal water is rationed.',
       kind: 'risk',
       pct: 0.16,
       riskVerb: 'Water Security',
     },
   ],
-  // Trade 12 (Electrical & Lighting) strictly uses only the 2 Save Swaps specified
   form12: [
     {
       id: 'form12-save-led-battens',
-      title: 'Standardize Conduit Points + LED Battens/Downlights (Defer Chandeliers)',
+      title: 'Install Quality LED Bulbs & Panel Lights',
       description:
-        'Complete all concealed first-fix wiring and MCB boards properly now; fit designer pendants later.',
+        'Wire all rooms properly now with bright energy-saving LED lights while saving luxury chandeliers for later.',
       kind: 'savings',
       pct: 0.21,
     },
     {
       id: 'form12-save-optimize-sockets',
-      title: 'Optimize Socket & Two-Way Switch Count per Room',
+      title: 'Smart Placement of Sockets & Switches',
       description:
-        'Avoid redundant switch drops and excess twin sockets while keeping dedicated cooker & shower isolator circuits.',
+        'Puts power points exactly where you need them without wasting money on excess wiring.',
       kind: 'savings',
       pct: 0.11,
     },

@@ -94,8 +94,14 @@
         <!-- Brand & Active Kenyan Car Summary -->
         <div class="flex flex-wrap items-center gap-3">
           <button type="button" onclick="switchTab('start')" class="flex items-center gap-2.5 text-left cursor-pointer group">
-            <div class="w-9 h-9 rounded-xl bg-emerald-600 group-hover:bg-emerald-500 flex items-center justify-center font-extrabold text-white shadow-xs transition shrink-0">
-              GS
+            <div class="w-9 h-9 rounded-xl bg-emerald-600 group-hover:bg-emerald-500 flex items-center justify-center text-white shadow-xs transition shrink-0">
+              <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M12 3v6"></path>
+                <path d="M5.6 15.6l5.2-3"></path>
+                <path d="M18.4 15.6l-5.2-3"></path>
+              </svg>
             </div>
             <div>
               <div class="flex items-center gap-1.5">
@@ -178,7 +184,7 @@
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
     <!-- ===================================================================== -->
-    <!-- HIDDEN PRIVATE OWNER AREA (ONLY OPENED WITH ?admin=1 OR CTRL+SHIFT+A) -->
+    <!-- HIDDEN PRIVATE OWNER AREA (ONLY OPENED WITH owner OR CTRL+SHIFT+A) -->
     <!-- AND LOCKED BEHIND GARISMART_SETTINGS.ownerPasscode                    -->
     <!-- ===================================================================== -->
     <section id="privateOwnerCrmSection" class="hidden bg-slate-900 text-white rounded-2xl border-2 border-amber-400/70 shadow-xl p-5 sm:p-6 space-y-5">
@@ -221,7 +227,7 @@
               GariSmart Sales, Partner Links &amp; Customer Requests
             </h2>
             <p class="text-xs text-slate-400">
-              Opened via <code>?admin=1</code> or <code>Ctrl+Shift+A</code> / <code>Cmd+Shift+A</code>.
+              Opened via <code>owner</code> or <code>Ctrl+Shift+A</code> / <code>Cmd+Shift+A</code>.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -1421,7 +1427,7 @@
     // OWNER SETTINGS — UPDATE PASSCODE & PAYSTACK BUNDLE LINK BEFORE PUBLISHING
     // =========================================================================
     const GARISMART_SETTINGS = {
-      // 1. Secret passcode to unlock the hidden Owner Area (?admin=1 or Ctrl+Shift+A)
+      // 1. Secret passcode to unlock the hidden Owner Area (owner or Ctrl+Shift+A)
       ownerPasscode: 'GARISMART2026',
       // 2. Owner Google accounts allowed to read all customer leads/orders in Firestore
       ownerEmails: ['mainaterry29@gmail.com', 'bldsmartkenya@gmail.com'],
@@ -1478,13 +1484,8 @@
         ownerXlsx: false,
         bundle: false
       },
-      leads: [
-        { id: 'ld-1', service: 'Pre-Buy Car Inspection', car: '2018 Subaru Forester (Sample)', contact: 'Sample Driver — 0700 000 001', partner: 'DIRECT', date: getPastDate(1) },
-        { id: 'ld-2', service: 'Licensed Mombasa Clearing Agent', car: '2019 Mazda CX-5 (Sample)', contact: 'Sample Importer — 0700 000 002', partner: 'KIAMBU-ROAD-MOTORS', date: getPastDate(2) }
-      ],
-      orders: [
-        { id: 'ord-1', receipt: 'SAMPLE-1950', plan: 'Complete Owner & Yard Bundle (Sample)', amount: 1950, contact: 'sample@garismart.co.ke', partner: 'STIMA-SACCO', date: getPastDate(2) }
-      ],
+      leads: [],
+      orders: [],
       vehicles: [
         {
           id: 'veh-fielder',
