@@ -88,7 +88,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
             Toolkits &amp; 1-Time Builder Bundle
           </h1>
           <p className="text-sm text-[#57534E]">
-            Unlock preliminary PDF quotes, AI floor-plan scans, and offline Excel trackers via
+            Unlock preliminary PDF quotes, floor-plan scans, and offline Excel trackers via
             M-Pesa or Card—no subscriptions.
           </p>
         </div>
@@ -115,7 +115,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
 
       {/* Top Row: 2 Side-by-Side Hero Cards Above the Fold */}
       <div className="grid gap-5 md:grid-cols-2 items-stretch">
-        {/* Left Card: Single Quote / AI PDF Download — KSh 350 */}
+        {/* Left Card: Single Quote PDF Download — KSh 350 */}
         <div className="flex flex-col justify-between rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md hover:bg-[#F7F3EB] hover:border-[#C5BBA9] transition p-6 shadow-md space-y-5">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -125,16 +125,16 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenQuoteStudio({ trial: true })}
-                className="font-semibold text-amber-800 underline hover:text-amber-900 whitespace-nowrap"
+                className="font-bold text-amber-900 underline hover:text-amber-950 whitespace-nowrap"
               >
                 Try 1 Free Quote →
               </button>
             </div>
             <h2 className="text-xl font-bold text-[#1C1917] headline-balance">
-              Single Quote / AI PDF Download —{' '}
+              Single Quote PDF Download —{' '}
               <span className="text-amber-800 font-mono-nums">KSh 350</span>
             </h2>
-            <ul className="space-y-2 text-sm text-[#57534E] list-disc pl-5">
+            <ul className="space-y-2 text-sm text-[#44403C] font-medium list-disc pl-5">
               <li>1 clean preliminary estimate PDF adjusted for your county &amp; soil</li>
               <li>Covers Full-House Space Builder or any single trade (01–12)</li>
               <li>Includes 4-phase cashflow split &amp; instant M-Pesa/Card unlock</li>
@@ -187,7 +187,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
               <span className="text-sm font-semibold text-[#57534E]">(1-Time)</span>
             </h2>
             <ul className="space-y-2 text-sm text-[#57534E] list-disc pl-5">
-              <li>Unlimited Quote Studio PDFs, AI floor-plan scans &amp; all 12 trades</li>
+              <li>Unlimited Quote Studio PDFs, floor-plan scans &amp; all 12 trades</li>
               <li>
                 Includes <strong className="text-[#1C1917]">both offline Excel (.xlsx)</strong>{' '}
                 trackers (Budget Tracker + 6-in-1 Calculator)

@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
-  CreditCard,
   Download,
   ExternalLink,
   Loader2,
   ShieldCheck,
-  Smartphone,
   X,
 } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
@@ -172,8 +170,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         body: JSON.stringify({
           productId,
           email: cleanEmail,
-          phone: channel === 'mpesa' && phone.trim() ? phone.trim() : undefined,
-          channel,
+          channel: 'all',
           partnerRef: partnerRef || undefined,
           flow: 'inline',
         }),
@@ -201,12 +198,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           amount: Math.round(product.priceKsh * 100),
           currency: 'KES',
           ref: data.reference,
-          channels:
-            data.channels && data.channels.length > 0
-              ? data.channels
-              : channel === 'mpesa'
-              ? ['mobile_money']
-              : ['card'],
+          channels: ['mobile_money', 'card'],
           metadata: {
             productId,
             productTitle: product.title,
@@ -267,12 +259,12 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
             <h3 id="checkout-modal-title" className="text-base font-bold text-[#1C1917]">
               {confirmedReceipt
                 ? 'Payment Verified & Unlocked'
-                : 'Paystack On-Site Checkout (M-Pesa / Card · KES)'}
+                : 'Pay with Paystack'}
             </h3>
             <p className="text-xs text-[#57534E]">
               {confirmedReceipt
                 ? 'Your file is unlocked on screen and your receipt is saved.'
-                : 'Complete payment right inside this window without leaving your quote.'}
+                : `${product.title} — ${fmtKsh(product.priceKsh)} (M-Pesa or Card)`}
             </p>
           </div>
           <button
@@ -346,55 +338,6 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           </div>
         ) : (
           <>
-            {/* Item Summary */}
-            <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3.5 space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
-                Selected Item
-              </div>
-              <div className="text-sm font-bold text-[#1C1917]">{product.title}</div>
-              <div className="text-base font-extrabold text-amber-800 font-mono-nums tabular-nums">
-                {fmtKsh(product.priceKsh)}
-              </div>
-            </div>
-
-            {/* Channel Tabs */}
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#E3DAC9] p-1 border border-[#D6CEC0]">
-              <button
-                type="button"
-                disabled={loading || verifying}
-                onClick={() => {
-                  setChannel('mpesa');
-                  setPreviewSession(null);
-                  setError(null);
-                }}
-                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition ${
-                  channel === 'mpesa'
-                    ? 'bg-[#F4EFE6] text-[#1C1917] shadow-xs'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
-                }`}
-              >
-                <Smartphone className="h-3.5 w-3.5 text-emerald-700" />
-                M-Pesa Mobile Money
-              </button>
-              <button
-                type="button"
-                disabled={loading || verifying}
-                onClick={() => {
-                  setChannel('card');
-                  setPreviewSession(null);
-                  setError(null);
-                }}
-                className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition ${
-                  channel === 'card'
-                    ? 'bg-[#F4EFE6] text-[#1C1917] shadow-xs'
-                    : 'text-[#57534E] hover:text-[#1C1917]'
-                }`}
-              >
-                <CreditCard className="h-3.5 w-3.5 text-amber-800" />
-                Card Checkout
-              </button>
-            </div>
-
             {error && (
               <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3.5 py-2.5 text-xs font-medium text-rose-800">
                 {error}
@@ -409,38 +352,10 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
             )}
 
             {!previewSession ? (
-              <form onSubmit={handlePaySubmit} className="space-y-3.5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#57534E] mb-1">
-                      Full Name (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="e.g. Jane Wanjiku"
-                      className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#57534E] mb-1">
-                      {channel === 'mpesa' ? 'Safaricom M-Pesa Phone' : 'Phone Number (Optional)'}
-                    </label>
-                    <input
-                      type="tel"
-                      required={channel === 'mpesa'}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="0712 345 678"
-                      className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm font-mono-nums text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
+              <form onSubmit={handlePaySubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#57534E] mb-1">
-                    Receipt Email (for Paystack &amp; Workspace recovery)
+                  <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
+                    Receipt Email (for your download link &amp; receipt)
                   </label>
                   <input
                     type="email"
@@ -448,19 +363,17 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                    className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading || verifying}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F59E0B] px-4 py-2.5 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-60 transition"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-3 text-base font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-60 transition shadow-md"
                 >
-                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {runtimePublicKey
-                    ? `Pay ${fmtKsh(product.priceKsh)} with Paystack Popup →`
-                    : `Continue (${fmtKsh(product.priceKsh)}) →`}
+                  {loading && <Loader2 className="h-5 w-5 animate-spin" />}
+                  <span>Pay with Paystack</span>
                 </button>
               </form>
             ) : (
@@ -509,11 +422,9 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           </>
         )}
 
-        <div className="flex items-center gap-2 border-t border-[#D6CEC0] pt-3 text-[11px] text-[#78716C]">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-          <span>
-            Verified on-site via Paystack Inline &amp; `/api/paystack/verify`.
-          </span>
+        <div className="flex items-center justify-center gap-1.5 border-t border-[#D6CEC0] pt-3 text-xs font-medium text-[#57534E]">
+          <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+          <span>Secured by Paystack · Accepts M-Pesa &amp; Card</span>
         </div>
       </div>
     </div>

@@ -34,7 +34,7 @@ export const ROUTE_SEO_META: Record<SeoRouteKey, RouteSeoMeta> = {
     path: '/portal',
     title: 'Quote Studio — Kenya County BOQ & Trade Estimator | BuildSmart Kenya',
     description:
-      'Estimate full Kenyan residential builds or 12 individual construction trades across Kenya with soil adjustments, AI floor plan scans, and instant M-Pesa PDFs.',
+      'Estimate full Kenyan residential builds or 12 individual construction trades across Kenya with soil adjustments, floor plan scans, and instant M-Pesa PDFs.',
   },
   trades: {
     path: '/trades',

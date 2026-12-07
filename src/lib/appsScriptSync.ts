@@ -44,14 +44,14 @@ export interface AppsScriptLeadPayload {
 
 function buildDefaultSeedRates(): Record<string, number> {
   const seed: Record<string, number> = {
-    economy: 35000,
-    standard: 50000,
-    premium: 75000,
-    cementBag: 850,
-    rebarD12: 1350,
-    sandTonne: 2200,
-    ballastTonne: 2500,
-    mabatiM: 450,
+    economy: 29500,
+    standard: 39500,
+    premium: 56000,
+    cementBag: 680,
+    rebarD12: 1100,
+    sandTonne: 1750,
+    ballastTonne: 1550,
+    mabatiM: 490,
   };
 
   for (const items of Object.values(STRUCTURAL_LIVE_RATES)) {

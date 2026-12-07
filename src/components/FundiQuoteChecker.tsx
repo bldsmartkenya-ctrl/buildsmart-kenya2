@@ -123,7 +123,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
   const handleRunCheck = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isOnline) {
-      setError('Online connection required for AI scan/quote check.');
+      setError('Online connection required for quote check / scan.');
       return;
     }
     if (!quoteText.trim() && !selectedFile) {
@@ -145,9 +145,15 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
           countyName: county.name,
         }),
       });
-      const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data.error || 'Could not analyze quotation.');
+      const rawText = await resp.text();
+      let data: any = null;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        // non-JSON response
+      }
+      if (!resp.ok || !data) {
+        throw new Error(data?.error || 'Could not analyze quotation. Check network or try sample quote.');
       }
       onAuditComplete(data as FundiQuoteApiResponse);
     } catch (err) {
@@ -167,26 +173,26 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D6CEC0] pb-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>AI Anti-Overcharge Audit · Free Unlimited Checks</span>
+              <span>Anti-Overcharge Audit · Free Unlimited Checks</span>
             </div>
             <h2 className="text-lg font-bold text-[#1C1917]">
               Check a Fundi or Hardware Quote Against 2026 {county.name} Benchmarks
             </h2>
-            <p className="text-xs text-[#57534E]">
+            <p className="text-sm text-[#44403C] font-medium leading-relaxed">
               Paste a WhatsApp material list or upload a photo/PDF quote to catch overpricing,
               suspicious lowball rates, and missing Kenyan essentials.
             </p>
           </div>
           <div className="w-full sm:w-56">
-            <label className="block text-[11px] font-semibold text-[#57534E] mb-1">
+            <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
               Target County ({county.multiplier.toFixed(2)}×)
             </label>
             <select
               value={county.code}
               onChange={(e) => onCountyChange(e.target.value)}
-              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-xs font-semibold text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm font-semibold text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
             >
               {COUNTIES.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -200,20 +206,20 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
         {!isOnline && (
           <div className="flex items-center gap-2 rounded-xl border border-amber-700/25 bg-amber-500/12 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
             <WifiOff className="h-4 w-4 shrink-0 text-amber-800" />
-            <span>Online connection required for AI scan/quote check</span>
+            <span>Online connection required for quote check / scan</span>
           </div>
         )}
 
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-[#1C1917]">
+              <label className="text-sm font-bold text-[#1C1917]">
                 Paste WhatsApp Quote or Material List
               </label>
               <button
                 type="button"
                 onClick={() => setQuoteText(SAMPLE_WHATSAPP_QUOTE)}
-                className="text-[11px] font-semibold text-amber-800 hover:text-amber-900 underline"
+                className="text-xs font-bold text-amber-900 hover:text-amber-950 underline"
               >
                 Load Sample WhatsApp Quote
               </button>
@@ -223,20 +229,20 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
               value={quoteText}
               onChange={(e) => setQuoteText(e.target.value)}
               placeholder='e.g. "180 bags cement @ 920, 40 bars D12 @ 1550, 12t river sand @ 2450, labour 480k"'
-              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-xs sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
             />
           </div>
 
           <div className="lg:col-span-5 flex flex-col justify-between space-y-2">
-            <span className="text-xs font-semibold text-[#1C1917]">
+            <span className="text-sm font-bold text-[#1C1917]">
               Or Upload Handwritten / Hardware Quote (Photo or PDF)
             </span>
             <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#C8BFAF] bg-[#EAE2D3] p-4 text-center hover:border-[#D97706] hover:bg-[#E3DAC9] transition">
               <FileUp className="h-6 w-6 text-amber-800 mb-1.5" />
-              <span className="text-xs font-bold text-[#1C1917]">
+              <span className="text-sm font-bold text-[#1C1917]">
                 {selectedFile ? selectedFile.name : 'Choose Photo or PDF (Max 5 MB)'}
               </span>
-              <span className="text-[11px] text-[#78716C] mt-0.5">
+              <span className="text-xs text-[#78716C] mt-0.5">
                 PNG, JPG, WEBP, or PDF
               </span>
               <input
@@ -250,7 +256,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedFile(null)}
-                className="self-end text-[11px] text-[#57534E] hover:text-[#1C1917] underline"
+                className="self-end text-xs text-[#57534E] hover:text-[#1C1917] underline"
               >
                 Remove attachment
               </button>
@@ -265,13 +271,13 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <p className="text-[11px] text-[#57534E]">
-            Free to run AI checks · Pay only if you export a PDF or Google Sheet (1st PDF free).
+          <p className="text-xs text-[#57534E]">
+            Free to run quote checks · Pay only if you export a PDF or Google Sheet (1st PDF free).
           </p>
           <button
             type="submit"
             disabled={loading || !isOnline}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-50 transition"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-2.5 text-sm sm:text-base font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-50 transition shadow-sm"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? 'Auditing Quote...' : 'Audit Quote Against 2026 Rates →'}

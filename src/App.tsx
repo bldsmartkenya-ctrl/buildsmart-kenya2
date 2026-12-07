@@ -224,7 +224,6 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalKind>(null);
-  const [heroVideoMuted, setHeroVideoMuted] = useState(true);
   const [copiedPartnerBtn, setCopiedPartnerBtn] = useState<'link' | 'whatsapp' | null>(null);
 
   // Quote Studio state
@@ -1122,7 +1121,7 @@ export default function App() {
       overrideSqm: specs.estimatedAreaSqm,
     }));
     showToast(
-      `AI Floor Plan applied (${specs.confidence} confidence): ${specs.bedrooms}-Bed ${specs.houseType} (~${specs.estimatedAreaSqm} m²). Confirm missing site details.`
+      `Floor Plan applied (${specs.confidence} confidence): ${specs.bedrooms}-Bed ${specs.houseType} (~${specs.estimatedAreaSqm} m²). Confirm missing site details.`
     );
   };
 
@@ -1399,44 +1398,25 @@ export default function App() {
                 {!isOnline && (
                   <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
                     <WifiOff className="h-3.5 w-3.5" />
-                    <span>Online connection required for AI scan/quote check</span>
+                    <span>Online connection required for floor plan scan / quote check</span>
                   </div>
                 )}
               </div>
 
               <div className="lg:col-span-5">
                 <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 text-[#1C1917]">
-                  <div className="relative overflow-hidden rounded-lg border border-[#D6CEC0] bg-[#1C1917] flex items-center justify-center">
+                  <div className="overflow-hidden rounded-lg border border-[#D6CEC0] bg-[#1C1917] flex items-center justify-center">
                     <div className="aspect-[9/16] max-h-[340px] w-full flex items-center justify-center bg-[#1C1917]">
                       <video
                         src="/assets/aistudio/BuildSmart-Kenya-Promo_e2400572.mp4"
                         autoPlay
                         loop
-                        muted={heroVideoMuted}
                         playsInline
                         preload="metadata"
                         aria-label="BuildSmart Kenya promo walkthrough video"
                         className="h-full w-full object-contain"
                       />
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setHeroVideoMuted((m) => !m)}
-                      className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-lg border border-[#D6CEC0] bg-[#F4EFE6]/92 backdrop-blur-md px-2.5 py-1.5 text-[11px] font-semibold text-[#1C1917] shadow-sm transition hover:bg-[#F4EFE6]"
-                      aria-label={heroVideoMuted ? 'Turn video sound on' : 'Mute video sound'}
-                    >
-                      {heroVideoMuted ? (
-                        <>
-                          <VolumeX className="h-3.5 w-3.5 text-amber-700" />
-                          <span>Sound Off</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
-                          <span>Sound On</span>
-                        </>
-                      )}
-                    </button>
                   </div>
                 </div>
               </div>
@@ -1445,8 +1425,8 @@ export default function App() {
 
           {/* 3-Card Role Path Selector */}
           <section className="space-y-3">
-            <div className="inline-flex items-center rounded-xl border border-[#D6CEC0] bg-[#F4EFE6]/92 backdrop-blur-md px-3.5 py-1.5 shadow-sm">
-              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#1C1917]">
+            <div className="rounded-2xl border-2 border-[#D6CEC0] bg-[#F4EFE6] px-6 py-4 shadow-md">
+              <h2 className="text-lg sm:text-xl font-black text-[#1C1917] tracking-tight">
                 Who Are You? Choose Your Path
               </h2>
             </div>
@@ -1457,18 +1437,18 @@ export default function App() {
                   setStudioTab('estimate');
                   navigate('quote');
                 }}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-emerald-600/12 border border-emerald-700/25 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="rounded-lg bg-emerald-600/15 border border-emerald-700/30 px-3 py-1.5 text-sm sm:text-base font-black text-emerald-950">
                     Homeowner &amp; Diaspora
                   </span>
-                  <span className="text-xs font-semibold text-amber-800 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs sm:text-sm font-extrabold text-amber-950 group-hover:translate-x-0.5 transition">
                     Start Free →
                   </span>
                 </div>
-                <div className="text-base font-bold text-[#1C1917]">Plan &amp; Track Your Build</div>
-                <p className="mt-1 text-xs text-[#57534E]">
+                <div className="text-lg sm:text-xl font-black text-[#1C1917]">Plan &amp; Track Your Build</div>
+                <p className="mt-1.5 text-xs sm:text-sm text-[#44403C] font-semibold leading-relaxed">
                   Estimate rooms, county &amp; soil cost in 60 seconds, check fundi quotes, and
                   track M-Pesa site spend offline.
                 </p>
@@ -1477,20 +1457,20 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate('trades')}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="rounded-lg bg-amber-500/20 border border-amber-700/30 px-3 py-1.5 text-sm sm:text-base font-black text-amber-950">
                     Fundi &amp; Contractor
                   </span>
-                  <span className="text-xs font-semibold text-amber-800 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs sm:text-sm font-extrabold text-amber-950 group-hover:translate-x-0.5 transition">
                     Open Tools →
                   </span>
                 </div>
-                <div className="text-base font-bold text-[#1C1917]">
+                <div className="text-lg sm:text-xl font-black text-[#1C1917]">
                   Quote Clients &amp; Count Materials
                 </div>
-                <p className="mt-1 text-xs text-[#57534E]">
+                <p className="mt-1.5 text-xs sm:text-sm text-[#44403C] font-semibold leading-relaxed">
                   Use all 12 trade calculators, the offline 6-in-1 Excel sheet, and your partner
                   referral link.
                 </p>
@@ -1499,20 +1479,20 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate('partners')}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-[#EAE2D3] border border-[#D6CEC0] px-2.5 py-0.5 text-[11px] font-bold text-[#1C1917]">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-1.5 text-sm sm:text-base font-black text-[#1C1917]">
                     Hardware Vendor &amp; Supplier
                   </span>
-                  <span className="text-xs font-semibold text-amber-800 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs sm:text-sm font-extrabold text-amber-950 group-hover:translate-x-0.5 transition">
                     Partner Link →
                   </span>
                 </div>
-                <div className="text-base font-bold text-[#1C1917]">
+                <div className="text-lg sm:text-xl font-black text-[#1C1917]">
                   Turn Walk-In Quotes Into Sales
                 </div>
-                <p className="mt-1 text-xs text-[#57534E]">
+                <p className="mt-1.5 text-xs sm:text-sm text-[#44403C] font-semibold leading-relaxed">
                   Give builders a free 2026 cost &amp; material estimate link at your counter or on
                   WhatsApp.
                 </p>
@@ -1522,8 +1502,8 @@ export default function App() {
 
           {/* 4-Step Interactive How-To Guide */}
           <section className="space-y-3">
-            <div className="inline-flex items-center rounded-xl border border-[#D6CEC0] bg-[#F4EFE6]/92 backdrop-blur-md px-3.5 py-1.5 shadow-sm">
-              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#1C1917]">
+            <div className="rounded-2xl border-2 border-[#D6CEC0] bg-[#F4EFE6] px-6 py-4 shadow-md">
+              <h2 className="text-lg sm:text-xl font-black text-[#1C1917] tracking-tight">
                 How BuildSmart Kenya Works (Click Any Step to Start)
               </h2>
             </div>
@@ -1534,18 +1514,18 @@ export default function App() {
                   setStudioTab('estimate');
                   navigate('quote');
                 }}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-xs font-extrabold text-amber-900">
+                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-xs font-black text-amber-950">
                     Step 01
                   </span>
-                  <span className="text-xs font-semibold text-amber-800 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs sm:text-sm font-bold text-amber-900 group-hover:translate-x-0.5 transition">
                     Open →
                   </span>
                 </div>
-                <div className="text-sm font-bold text-[#1C1917]">Pick Rooms or Trade</div>
-                <p className="mt-1 text-xs text-[#57534E]">
+                <div className="text-base font-bold text-[#1C1917]">Pick Rooms or Trade</div>
+                <p className="mt-1.5 text-sm text-[#44403C] font-semibold leading-relaxed">
                   Use Space Builder (or pick 1 of 12 trades), select your County, and set Soil
                   Condition.
                 </p>
@@ -1558,19 +1538,19 @@ export default function App() {
                   navigate('quote');
                   setAiUploaderOpen(true);
                 }}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-xs font-extrabold text-amber-900">
+                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-xs font-black text-amber-950">
                     Step 02
                   </span>
-                  <span className="text-xs font-semibold text-amber-800 group-hover:translate-x-0.5 transition">
-                    Try AI →
+                  <span className="text-xs sm:text-sm font-bold text-amber-900 group-hover:translate-x-0.5 transition">
+                    Scan Drawing →
                   </span>
                 </div>
-                <div className="text-sm font-bold text-[#1C1917]">AI Floor-Plan Scan</div>
-                <p className="mt-1 text-xs text-[#57534E]">
-                  Have a drawing? Upload a PDF or WhatsApp photo and AI auto-fills bedrooms, area,
+                <div className="text-base font-bold text-[#1C1917]">Floor-Plan Scan</div>
+                <p className="mt-1.5 text-sm text-[#44403C] font-semibold leading-relaxed">
+                  Have a drawing? Upload a PDF or WhatsApp photo to auto-fill bedrooms, area,
                   and roof specs.
                 </p>
               </button>
@@ -1581,18 +1561,18 @@ export default function App() {
                   setStudioTab('check-quote');
                   navigate('quote');
                 }}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-xs font-extrabold text-amber-900">
+                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-xs font-black text-amber-950">
                     Step 03
                   </span>
-                  <span className="text-xs font-semibold text-amber-800 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs sm:text-sm font-bold text-amber-900 group-hover:translate-x-0.5 transition">
                     Audit Free →
                   </span>
                 </div>
-                <div className="text-sm font-bold text-[#1C1917]">Check Fundi Quotes</div>
-                <p className="mt-1 text-xs text-[#57534E]">
+                <div className="text-base font-bold text-[#1C1917]">Check Fundi Quotes</div>
+                <p className="mt-1.5 text-sm text-[#44403C] font-semibold leading-relaxed">
                   Paste WhatsApp quotes or upload receipts to spot overpricing and missing site
                   essentials.
                 </p>
@@ -1601,18 +1581,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate('workspace')}
-                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+                className="group rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-xs font-extrabold text-amber-900">
+                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-xs font-black text-amber-950">
                     Step 04
                   </span>
-                  <span className="text-xs font-semibold text-amber-800 group-hover:translate-x-0.5 transition">
+                  <span className="text-xs sm:text-sm font-bold text-amber-900 group-hover:translate-x-0.5 transition">
                     Workspace →
                   </span>
                 </div>
-                <div className="text-sm font-bold text-[#1C1917]">Save &amp; Request QS Review</div>
-                <p className="mt-1 text-xs text-[#57534E]">
+                <div className="text-base font-bold text-[#1C1917]">Save &amp; Request QS Review</div>
+                <p className="mt-1.5 text-sm text-[#44403C] font-semibold leading-relaxed">
                   Save your build in Workspace, recover purchases anytime, or request a BORAQS QS
                   review.
                 </p>
@@ -1652,13 +1632,23 @@ export default function App() {
             </div>
           </div>
 
-          {/* Primary Quote Studio Mode Switcher + Hero AI Floor-Plan Entry */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-3 shadow-md">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* 6Ws Trade Guide: prominent directly under Quote Studio header */}
+          <TradeSixWsGuide
+            key={quoteInput.mode}
+            tradeId={estimate.isSpaceBuilder ? 'form07' : quoteInput.mode}
+            countyName={estimate.county.name}
+            countyMultiplier={estimate.county.multiplier}
+            liveRates={liveRates}
+            defaultOpen={false}
+          />
+
+          {/* Primary Quote Studio Mode Switcher + Floor-Plan Entry below 6Ws */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-3.5 shadow-md">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setStudioTab('estimate')}
-                className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition ${
+                className={`rounded-xl px-4 py-2.5 text-sm sm:text-base font-bold transition ${
                   studioTab === 'estimate'
                     ? 'bg-[#F59E0B] text-[#1C1917] shadow-sm hover:bg-[#D97706]'
                     : 'border border-[#D6CEC0] bg-[#EAE2D3] text-[#57534E] hover:bg-[#DFD5C3] hover:text-[#1C1917]'
@@ -1669,7 +1659,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setStudioTab('check-quote')}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm sm:text-base font-bold transition ${
                   studioTab === 'check-quote'
                     ? 'bg-emerald-700 text-[#FAF7F2] shadow-sm hover:bg-emerald-800'
                     : 'bg-emerald-600/12 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-600/20'
@@ -1682,9 +1672,9 @@ export default function App() {
 
             <div className="flex flex-wrap items-center gap-2">
               {!isOnline && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
                   <WifiOff className="h-3.5 w-3.5" />
-                  Online connection required for AI scan/quote check
+                  Online connection required for floor plan scan / quote check
                 </span>
               )}
               <button
@@ -1693,9 +1683,9 @@ export default function App() {
                   setStudioTab('estimate');
                   setAiUploaderOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-2 text-xs font-bold text-[#1C1917] transition hover:bg-[#DFD5C3]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] transition hover:bg-[#DFD5C3]"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-700" />
+                <Sparkles className="h-4 w-4 text-amber-700" />
                 Upload Floor Plan (PDF or WhatsApp Photo)
               </button>
             </div>
@@ -1723,17 +1713,6 @@ export default function App() {
             />
           ) : (
             <div className="space-y-6">
-              {/* Compact 1-Line 6Ws Trade Guide Bar (Collapsed by Default) */}
-              {!estimate.isSpaceBuilder && (
-                <TradeSixWsGuide
-                  key={quoteInput.mode}
-                  tradeId={quoteInput.mode}
-                  countyName={estimate.county.name}
-                  countyMultiplier={estimate.county.multiplier}
-                  liveRates={liveRates}
-                  defaultOpen={false}
-                />
-              )}
 
               {/* Full-Width Input Controls */}
               <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-6 shadow-xl space-y-5">
@@ -1821,14 +1800,14 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Transparent AI Detected Specs + Missing Site Details */}
+                {/* Transparent Detected Specs + Missing Site Details */}
                 {aiExtracted && estimate.isSpaceBuilder && (
                   <div className="space-y-3">
                     <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">
-                            AI Detected Specs
+                            Detected Specs
                           </span>
                           <span
                             className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
@@ -2039,7 +2018,7 @@ export default function App() {
                   <div className="space-y-4">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           House Type
                         </label>
                         <select
@@ -2051,7 +2030,7 @@ export default function App() {
                               overrideSqm: undefined,
                             }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         >
                           <option value="bungalow">Bungalow (Single Storey)</option>
                           <option value="maisonette">Maisonette (2 Storeys)</option>
@@ -2059,7 +2038,7 @@ export default function App() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           County / Delivery Zone
                         </label>
                         <select
@@ -2067,7 +2046,7 @@ export default function App() {
                           onChange={(e) =>
                             setQuoteInput((prev) => ({ ...prev, countyCode: e.target.value }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         >
                           {COUNTIES.map((c) => (
                             <option key={c.code} value={c.code}>
@@ -2080,7 +2059,7 @@ export default function App() {
 
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           Bedrooms
                         </label>
                         <input
@@ -2095,11 +2074,11 @@ export default function App() {
                               overrideSqm: undefined,
                             }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] font-mono-nums focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] font-mono-nums focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           Bathrooms
                         </label>
                         <input
@@ -2114,11 +2093,11 @@ export default function App() {
                               overrideSqm: undefined,
                             }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] font-mono-nums focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] font-mono-nums focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           Living &amp; Kitchen
                         </label>
                         <select
@@ -2141,12 +2120,12 @@ export default function App() {
 
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           Ground / Soil Condition{' '}
                           <button
                             type="button"
                             onClick={() => setModal({ type: 'explainer', key: 'soil' })}
-                            className="ml-1 text-amber-800 underline"
+                            className="ml-1 text-xs font-bold text-amber-900 underline"
                           >
                             Explain
                           </button>
@@ -2159,7 +2138,7 @@ export default function App() {
                               soilCode: e.target.value as SoilCodeId,
                             }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         >
                           <option value="red-firm">Red / Firm Soil (1.00×)</option>
                           <option value="black-cotton">Black Cotton Soil (+28% Substructure)</option>
@@ -2168,12 +2147,12 @@ export default function App() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           Roof Type{' '}
                           <button
                             type="button"
                             onClick={() => setModal({ type: 'explainer', key: 'roof' })}
-                            className="ml-1 text-amber-800 underline"
+                            className="ml-1 text-xs font-bold text-amber-900 underline"
                           >
                             Explain
                           </button>
@@ -2186,7 +2165,7 @@ export default function App() {
                               roofType: e.target.value as RoofTypeId,
                             }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         >
                           {Object.entries(ROOF_MAP).map(([id, info]) => (
                             <option key={id} value={id}>
@@ -2197,7 +2176,7 @@ export default function App() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           Finish Tier
                         </label>
                         <select
@@ -2208,7 +2187,7 @@ export default function App() {
                               finishTier: e.target.value as FinishTierId,
                             }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         >
                           {Object.entries(FINISH_TIER_MAP).map(([id, info]) => {
                             const tierKey = id as FinishTierId;
@@ -2233,12 +2212,12 @@ export default function App() {
                       </div>
                     </div>
 
-                    <label className="flex items-center justify-between rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3 cursor-pointer">
+                    <label className="flex items-center justify-between rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3.5 cursor-pointer">
                       <div>
-                        <span className="block text-sm font-semibold text-[#1C1917]">
+                        <span className="block text-base font-bold text-[#1C1917]">
                           Include Plumbing &amp; Electrical (MEP)
                         </span>
-                        <span className="block text-xs text-[#57534E]">
+                        <span className="block text-xs sm:text-sm text-[#44403C] font-medium">
                           Adds Kenya 13% allowance (7% Plumbing · 6% Electrical)
                         </span>
                       </div>
@@ -2248,25 +2227,25 @@ export default function App() {
                         onChange={(e) =>
                           setQuoteInput((prev) => ({ ...prev, includeMep: e.target.checked }))
                         }
-                        className="h-4 w-4 accent-[#D97706]"
+                        className="h-5 w-5 accent-[#D97706]"
                       />
                     </label>
                   </div>
                 ) : (
                   <div className="space-y-4 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-[#1C1917]">{estimate.tradeName}</h3>
+                      <h3 className="text-base font-bold text-[#1C1917]">{estimate.tradeName}</h3>
                       <button
                         type="button"
                         onClick={() => navigate('trades')}
-                        className="text-xs font-semibold text-amber-800 underline hover:text-amber-900"
+                        className="text-xs sm:text-sm font-bold text-amber-900 underline hover:text-amber-950"
                       >
                         ← All 12 Trades
                       </button>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           Quantity / Size (
                           {TRADES.find((t) => t.id === quoteInput.mode)?.unit || 'unit'})
                         </label>
@@ -2280,11 +2259,11 @@ export default function App() {
                               singleTradeQty: Math.max(1, Number(e.target.value) || 1),
                             }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3 py-2 text-sm text-[#1C1917] font-mono-nums focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3.5 py-2.5 text-sm text-[#1C1917] font-mono-nums focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-[#57534E] mb-1">
+                        <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                           County Multiplier
                         </label>
                         <select
@@ -2292,7 +2271,7 @@ export default function App() {
                           onChange={(e) =>
                             setQuoteInput((prev) => ({ ...prev, countyCode: e.target.value }))
                           }
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3 py-2 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                         >
                           {COUNTIES.map((c) => (
                             <option key={c.code} value={c.code}>
@@ -2592,30 +2571,30 @@ export default function App() {
 
                   <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
                     <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 text-[#1C1917]">
-                    <div className="text-xs text-[#57534E]">
+                    <div className="text-sm font-bold text-[#57534E]">
                       Estimated Total ({estimate.areaLabel})
                     </div>
-                    <div className="text-2xl sm:text-3xl font-extrabold text-amber-800 mt-0.5 font-mono-nums tabular-nums">
+                    <div className="text-2xl sm:text-3xl font-black text-amber-900 mt-0.5 font-mono-nums tabular-nums">
                       {fmtKsh(estimate.grandTotalKsh)}
                     </div>
-                    <div className="mt-2.5 space-y-1 text-xs text-[#57534E] border-t border-[#D6CEC0] pt-2 font-mono-nums tabular-nums">
+                    <div className="mt-3 space-y-1.5 text-sm text-[#44403C] border-t border-[#D6CEC0] pt-2.5 font-mono-nums tabular-nums">
                       {estimate.isSpaceBuilder ? (
                         <>
                           <div className="flex justify-between">
-                            <span className="font-sans">Substructure (Soil-adjusted)</span>
-                            <span className="font-semibold text-[#1C1917]">
+                            <span className="font-sans font-medium">Substructure (Soil-adjusted)</span>
+                            <span className="font-bold text-[#1C1917]">
                               {fmtKsh(estimate.substructureKsh)}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="font-sans">Superstructure &amp; Finishes</span>
-                            <span className="font-semibold text-[#1C1917]">
+                            <span className="font-sans font-medium">Superstructure &amp; Finishes</span>
+                            <span className="font-bold text-[#1C1917]">
                               {fmtKsh(estimate.superstructureKsh)}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="font-sans">Plumbing &amp; Electrical (13% MEP)</span>
-                            <span className="font-semibold text-[#1C1917]">
+                            <span className="font-sans font-medium">Plumbing &amp; Electrical (13% MEP)</span>
+                            <span className="font-bold text-[#1C1917]">
                               {fmtKsh(estimate.mepKsh)}
                             </span>
                           </div>
@@ -2623,14 +2602,14 @@ export default function App() {
                       ) : (
                         <>
                           <div className="flex justify-between">
-                            <span className="font-sans">Estimated Materials</span>
-                            <span className="font-semibold text-[#1C1917]">
+                            <span className="font-sans font-medium">Estimated Materials</span>
+                            <span className="font-bold text-[#1C1917]">
                               {fmtKsh(estimate.materialsKsh)}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="font-sans">Estimated Fundi Labour</span>
-                            <span className="font-semibold text-[#1C1917]">
+                            <span className="font-sans font-medium">Estimated Fundi Labour</span>
+                            <span className="font-bold text-[#1C1917]">
                               {fmtKsh(estimate.labourKsh)}
                             </span>
                           </div>
@@ -2640,34 +2619,34 @@ export default function App() {
 
                     {/* Collapsed 4-Phase Build Cashflow Plan Toggle */}
                     {estimate.isSpaceBuilder && (
-                      <div className="mt-2.5 border-t border-[#D6CEC0] pt-2">
+                      <div className="mt-3 border-t border-[#D6CEC0] pt-2.5">
                         <button
                           type="button"
                           onClick={() => setShowCashflowPlan((v) => !v)}
                           aria-expanded={showCashflowPlan}
-                          className="flex w-full items-center justify-between text-xs font-semibold text-amber-800 hover:text-amber-900"
+                          className="flex w-full items-center justify-between text-sm font-bold text-amber-900 hover:text-amber-950"
                         >
                           <span>4-Phase Build Cashflow Plan</span>
                           <ChevronDown
-                            className={`h-3.5 w-3.5 transition-transform ${
+                            className={`h-4 w-4 transition-transform ${
                               showCashflowPlan ? 'rotate-180' : ''
                             }`}
                           />
                         </button>
                         {showCashflowPlan && (
-                          <div className="mt-2 space-y-2 text-[11px]">
+                          <div className="mt-2.5 space-y-2 text-xs">
                             {phaseCashflow.map((p) => (
                               <div
                                 key={p.phaseNumber}
-                                className="rounded-lg border border-[#D6CEC0] bg-[#F4EFE6] px-2.5 py-2"
+                                className="rounded-lg border border-[#D6CEC0] bg-[#F4EFE6] px-3 py-2"
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-semibold text-[#1C1917]">{p.label}</span>
-                                  <span className="font-mono-nums tabular-nums font-bold text-amber-800 whitespace-nowrap">
+                                  <span className="font-bold text-[#1C1917]">{p.label}</span>
+                                  <span className="font-mono-nums tabular-nums font-bold text-amber-900 whitespace-nowrap">
                                     {p.sharePct}% · {fmtKsh(p.amountKsh)}
                                   </span>
                                 </div>
-                                <div className="text-[10px] text-[#57534E] mt-0.5">
+                                <div className="text-xs text-[#57534E] mt-0.5">
                                   {p.scopeHint}
                                 </div>
                               </div>
@@ -2715,18 +2694,18 @@ export default function App() {
                       </div>
                     ) : (
                       <div className="space-y-2.5">
-                        <div className="rounded-xl border border-[#D6CEC0] bg-[#F4EFE6] px-3 py-2 space-y-1">
-                          <div className="text-xs font-bold text-amber-900">
+                        <div className="rounded-xl border border-[#D6CEC0] bg-[#F4EFE6] px-3.5 py-2.5 space-y-1">
+                          <div className="text-sm font-bold text-amber-900">
                             Free PDF used — keep adjusting estimates for free, or unlock PDF &amp;
                             Excel exports below.
                           </div>
-                          <p className="text-[11px] text-[#57534E] leading-snug">
+                          <p className="text-xs sm:text-sm text-[#44403C] leading-snug">
                             Instant M-Pesa or Card release:{' '}
                             <strong className="text-[#1C1917]">Single PDF (KSh 350)</strong> or{' '}
                             <strong className="text-[#1C1917]">
                               1-Time Builder Bundle (KSh 1,950)
                             </strong>{' '}
-                            with unlimited quotes, AI scans &amp; both Excel trackers.
+                            with unlimited quotes, floor plan scans &amp; both Excel trackers.
                           </p>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-2">
@@ -2735,12 +2714,12 @@ export default function App() {
                             value={checkoutEmail}
                             onChange={(e) => setCheckoutEmail(e.target.value)}
                             placeholder="Your email (for receipt & recovery)"
-                            className="flex-1 rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3 py-2 text-sm text-[#1C1917] placeholder-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                            className="flex-1 rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                           />
                           <button
                             type="button"
                             onClick={() => openCheckout('single-quote', checkoutEmail)}
-                            className="rounded-xl bg-[#F59E0B] px-3.5 py-2 text-xs font-bold text-[#1C1917] transition hover:bg-[#D97706] whitespace-nowrap"
+                            className="rounded-xl bg-[#F59E0B] px-4 py-2.5 text-sm font-bold text-[#1C1917] transition hover:bg-[#D97706] whitespace-nowrap shadow-sm"
                           >
                             Pay KSh 350 (1 PDF)
                           </button>
@@ -2748,7 +2727,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => openCheckout('builder-pass-30d', checkoutEmail)}
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3 py-2.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#E3DAC9]"
+                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-4 py-2.5 text-sm sm:text-base font-bold text-[#1C1917] transition hover:bg-[#E3DAC9] shadow-sm"
                         >
                           Get 1-Time Builder Bundle — KSh 1,950 →
                         </button>
@@ -2774,14 +2753,14 @@ export default function App() {
                       />
                     </div>
 
-                    <div className="flex items-center justify-between pt-1 border-t border-[#D6CEC0] text-[11px]">
-                      <span className="text-[#57534E]">Cap 525 / BORAQS preliminary layout</span>
+                    <div className="flex items-center justify-between pt-2 border-t border-[#D6CEC0] text-xs">
+                      <span className="text-[#57534E] font-medium">Cap 525 / BORAQS preliminary layout</span>
                       <button
                         type="button"
                         onClick={() => setModal({ type: 'sample-pdf' })}
-                        className="inline-flex items-center gap-1 font-semibold text-amber-800 hover:text-amber-900 underline"
+                        className="inline-flex items-center gap-1 font-bold text-amber-900 hover:text-amber-950 underline"
                       >
-                        <FileText className="h-3 w-3" />
+                        <FileText className="h-3.5 w-3.5" />
                         Preview Sample Quote PDF
                       </button>
                     </div>
@@ -2791,18 +2770,18 @@ export default function App() {
 
                 {/* Smart "Save Money" Swap Suggestions */}
                 {smartSwaps.length > 0 && (
-                  <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-4 shadow-lg space-y-3">
+                  <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-5 shadow-lg space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                      <span className="text-sm font-bold uppercase tracking-wider text-amber-900">
                         Smart Save-Money &amp; Risk Swaps
                       </span>
                       {preSwapInput && (
                         <button
                           type="button"
                           onClick={handleUndoSmartSwap}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#C8BFAF] bg-[#EAE2D3] px-2.5 py-1 text-[11px] font-semibold text-[#1C1917] transition hover:bg-[#DFD5C3]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-1.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#DFD5C3]"
                         >
-                          <RotateCcw className="h-3 w-3" />
+                          <RotateCcw className="h-3.5 w-3.5" />
                           Undo Swap
                         </button>
                       )}
@@ -2811,30 +2790,30 @@ export default function App() {
                       {smartSwaps.map((swap) => (
                         <div
                           key={swap.id}
-                          className={`rounded-xl border p-3 space-y-1.5 ${
+                          className={`rounded-xl border p-3.5 space-y-2 ${
                             swap.kind === 'risk'
                               ? 'border-amber-700/25 bg-amber-500/10'
                               : 'border-emerald-700/25 bg-emerald-600/10'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <div className="text-xs font-bold text-[#1C1917]">{swap.title}</div>
+                            <div className="text-sm font-bold text-[#1C1917]">{swap.title}</div>
                             <span
-                              className={`font-mono-nums text-[11px] font-bold whitespace-nowrap ${
-                                swap.kind === 'risk' ? 'text-amber-900' : 'text-emerald-800'
+                              className={`font-mono-nums text-xs font-bold whitespace-nowrap ${
+                                swap.kind === 'risk' ? 'text-amber-950' : 'text-emerald-900'
                               }`}
                             >
                               {swap.impactLabel}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#57534E] leading-snug">
+                          <p className="text-xs sm:text-sm text-[#44403C] font-medium leading-relaxed">
                             {swap.description}
                           </p>
                           {swap.applyPatch && (
                             <button
                               type="button"
                               onClick={() => handleApplySmartSwap(swap)}
-                              className="rounded-lg border border-amber-700/30 bg-[#F4EFE6] px-2.5 py-1 text-[11px] font-bold text-amber-900 transition hover:bg-[#EAE2D3]"
+                              className="rounded-lg border border-amber-700/30 bg-[#F4EFE6] px-3 py-1.5 text-xs font-bold text-amber-950 transition hover:bg-[#EAE2D3]"
                             >
                               Apply Swap →
                             </button>
