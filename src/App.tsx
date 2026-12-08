@@ -44,6 +44,7 @@ import { ToolkitsView } from './components/ToolkitsView';
 import { TradeOptionalSpecs } from './components/TradeOptionalSpecs';
 import { TradeSixWsGuide } from './components/TradeSixWsGuide';
 import { WhatsAppQuoteActions } from './components/WhatsAppQuoteActions';
+import { DiasporaPromoFloatingCard } from './components/DiasporaPromoFloatingCard';
 import { PrivacyTermsPage } from './pages/PrivacyTermsPage';
 import type { PricingPlanSelection } from './types/pricing';
 import {
@@ -5253,6 +5254,19 @@ export default function App() {
 
       <BuilderChatbot context={builderChatContext} isOnline={isOnline} />
       <OfflineIndicator />
+      <DiasporaPromoFloatingCard onOpenCheckout={(productId, promo) => {
+        openCheckout(productId, checkoutEmail, true, {
+          planId: 'homeowner-pass',
+          productId,
+          currency: 'KES',
+          billingCycle: 'one-time',
+          amount: 999,
+          displayAmount: 'KSh 999',
+          kshSettlementAmount: 999,
+          label: 'All-Access Builder Pass (KDHC20 Promo)',
+          subLabel: 'Diaspora Homecoming Convention Special',
+        });
+      }} />
     </div>
   );
 }
