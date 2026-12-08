@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   AlertTriangle,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -110,12 +111,14 @@ import {
   ensureUserProfile,
   getFriendlyFirestoreErrorMessage,
   recordVerifiedPurchase,
+  saveContractorBrandingProfile,
   saveWorkspaceProject,
   signInWithGoogle,
   signOutUser,
   subscribePurchaseReceipts,
   subscribeSavedProjects,
   subscribeUserProfile,
+  updateWorkspaceProjectFolder,
   type PurchaseReceiptDoc,
   type SavedProjectDoc,
   type UserProfileDoc,
@@ -132,9 +135,16 @@ import {
   exportFundiAuditToGoogleSheet,
   type GoogleSheetExportResult,
 } from './lib/googleSheetsExport';
-import { downloadFundiAuditPdf, downloadPreliminaryPdf } from './lib/pdfExport';
+import {
+  downloadFundiAuditPdf,
+  downloadTotalEstimatePdf,
+  downloadDetailedExpensesPdf,
+  downloadPreliminaryPdf,
+  type ContractorBranding,
+} from './lib/pdfExport';
 import { useOnlineStatus } from './lib/pwa';
 import type { QuoteWhatsAppSummary } from './lib/whatsappShare';
+import type { AiScanQuotaInfo } from './types/pricing';
 
 type ModalKind =
   | null
@@ -289,10 +299,22 @@ export default function App() {
     }
   });
   const [localBundleActive, setLocalBundleActive] = useState(false);
+  const [localContractorProActive, setLocalContractorProActive] = useState(false);
   const [unlockedLocalProducts, setUnlockedLocalProducts] = useState<Set<ProductId>>(
     () => new Set()
   );
   const [sessionReceipts, setSessionReceipts] = useState<PurchaseReceiptDoc[]>([]);
+  const [aiQuota, setAiQuota] = useState<AiScanQuotaInfo | null>(null);
+
+  // Contractor / QS Pro branding & multi-client Workspace folders
+  const [brandCompanyName, setBrandCompanyName] = useState('');
+  const [brandCompanySubtitle, setBrandCompanySubtitle] = useState('');
+  const [brandLogoDataUrl, setBrandLogoDataUrl] = useState('');
+  const [savingBranding, setSavingBranding] = useState(false);
+  const [quoteClientFolderInput, setQuoteClientFolderInput] = useState('');
+  const [workspaceFolderFilter, setWorkspaceFolderFilter] = useState<string>('all');
+  const [editingFolderProjectId, setEditingFolderProjectId] = useState<string | null>(null);
+  const [editingFolderDraft, setEditingFolderDraft] = useState('');
 
   // Partner ?partner= (with ?ref= fallback) & generator
   const [partnerRef, setPartnerRef] = useState<string>(() => {
@@ -350,9 +372,6 @@ export default function App() {
       ['bldsmartkenya@gmail.com', 'mainaterry29@gmail.com'].includes(
         currentUser.email.toLowerCase()
       )
-  );
-  const bundleActive = Boolean(
-    userProfile?.bundleActive || localBundleActive || isOwnerAccount
   );
   const { liveRates } = useLiveSheetRates();
 
@@ -486,7 +505,78 @@ export default function App() {
   }, [firestoreReceipts, sessionReceipts]);
 
   const activeReceiptRef =
-    userProfile?.bundleReceiptRef || sessionReceipts[0]?.receiptRef || undefined;
+    userProfile?.bundleReceiptRef ||
+    userProfile?.contractorProReceiptRef ||
+    sessionReceipts[0]?.receiptRef ||
+    allReceipts[0]?.receiptRef ||
+    undefined;
+
+  const priorSingleQuoteRef = useMemo(
+    () => allReceipts.find((r) => r.productId === 'single-quote')?.receiptRef || '',
+    [allReceipts]
+  );
+
+  const contractorProActive = useMemo(() => {
+    if (isOwnerAccount || localContractorProActive) return true;
+    if (
+      userProfile?.contractorProExpiresAt &&
+      new Date(userProfile.contractorProExpiresAt).getTime() > Date.now()
+    ) {
+      return true;
+    }
+    if (
+      aiQuota?.planTier === 'contractor-pro' &&
+      (!aiQuota.proExpiresAt || new Date(aiQuota.proExpiresAt).getTime() > Date.now())
+    ) {
+      return true;
+    }
+    return allReceipts.some((r) => r.productId === 'contractor-pro-30d');
+  }, [isOwnerAccount, localContractorProActive, userProfile?.contractorProExpiresAt, aiQuota, allReceipts]);
+
+  const bundleActive = Boolean(
+    userProfile?.bundleActive ||
+      localBundleActive ||
+      contractorProActive ||
+      isOwnerAccount ||
+      allReceipts.some(
+        (r) =>
+          r.productId === 'builder-pass-30d' ||
+          r.productId === 'builder-pass-upgrade' ||
+          r.productId === 'contractor-pro-30d'
+      )
+  );
+
+  const aiQuotaAccountKey = useMemo(() => {
+    return (
+      currentUser?.email ||
+      checkoutEmail ||
+      allReceipts[0]?.email ||
+      activeReceiptRef ||
+      ''
+    )
+      .trim()
+      .toLowerCase();
+  }, [currentUser?.email, checkoutEmail, allReceipts, activeReceiptRef]);
+
+  const activePdfBranding = useMemo<ContractorBranding | undefined>(() => {
+    if (!contractorProActive) return undefined;
+    const companyName = (brandCompanyName || userProfile?.businessName || '').trim();
+    if (!companyName) return undefined;
+    return {
+      companyName,
+      companySubtitle: (brandCompanySubtitle || userProfile?.companySubtitle || '').trim() || undefined,
+      logoDataUrl: (brandLogoDataUrl || userProfile?.companyLogoDataUrl || '').trim() || undefined,
+    };
+  }, [
+    contractorProActive,
+    brandCompanyName,
+    brandCompanySubtitle,
+    brandLogoDataUrl,
+    userProfile?.businessName,
+    userProfile?.companySubtitle,
+    userProfile?.companyLogoDataUrl,
+  ]);
+
   const currentQuoteRef = useMemo(() => {
     const scopeTag = estimate.isSpaceBuilder
       ? `BLD${quoteInput.bedrooms}`
@@ -629,6 +719,55 @@ export default function App() {
     setSelectedCountyCode(quoteInput.countyCode);
   }, [quoteInput.countyCode]);
 
+  // Hydrate Contractor PDF Branding from Firestore profile or localStorage
+  useEffect(() => {
+    const uidKey = currentUser?.uid || 'guest';
+    let localBrand: { businessName?: string; companySubtitle?: string; companyLogoDataUrl?: string } = {};
+    try {
+      const raw = window.localStorage.getItem(`bsk_contractor_branding_${uidKey}`);
+      if (raw) {
+        localBrand = JSON.parse(raw);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setBrandCompanyName(userProfile?.businessName || localBrand.businessName || '');
+    setBrandCompanySubtitle(userProfile?.companySubtitle || localBrand.companySubtitle || '');
+    setBrandLogoDataUrl(userProfile?.companyLogoDataUrl || localBrand.companyLogoDataUrl || '');
+  }, [
+    currentUser?.uid,
+    userProfile?.businessName,
+    userProfile?.companySubtitle,
+    userProfile?.companyLogoDataUrl,
+  ]);
+
+  // Sync AI Floor-Plan scan quota with server/Edge KV
+  useEffect(() => {
+    if (!aiQuotaAccountKey && allReceipts.length === 0) {
+      setAiQuota(null);
+      return;
+    }
+    let active = true;
+    const refs = allReceipts
+      .map((r) => r.receiptRef)
+      .filter(Boolean)
+      .slice(0, 12)
+      .join(',');
+    const url = `/api/ai-quota?accountKey=${encodeURIComponent(aiQuotaAccountKey)}&refs=${encodeURIComponent(refs)}`;
+    void fetch(url)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { quota?: AiScanQuotaInfo } | null) => {
+        if (!active || !data?.quota) return;
+        setAiQuota(data.quota);
+      })
+      .catch(() => {
+        // ignore network errors when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [aiQuotaAccountKey, allReceipts]);
+
   useEffect(() => {
     const onPopState = () => {
       setView(pathToViewId(window.location.pathname));
@@ -744,6 +883,7 @@ export default function App() {
       rebalancedGrandTotalKsh: hasActiveSwaps ? displayGrandTotalKsh : undefined,
       rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
       rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
+      branding: activePdfBranding,
     });
     void postAppsScriptLead({
       quoteNumber: currentQuoteRef,
@@ -789,8 +929,8 @@ export default function App() {
     showToast('Free preliminary PDF downloaded.');
   };
 
-  const handleDownloadQuotePdf = (receiptRef?: string) => {
-    downloadPreliminaryPdf({
+  const handleDownloadTotalEstimatePdf = (receiptRef?: string) => {
+    downloadTotalEstimatePdf({
       input: quoteInput,
       estimate,
       receiptRef: receiptRef || userProfile?.bundleReceiptRef || 'BSK-BUNDLE',
@@ -799,8 +939,27 @@ export default function App() {
       rebalancedGrandTotalKsh: hasActiveSwaps ? displayGrandTotalKsh : undefined,
       rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
       rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
+      branding: activePdfBranding,
     });
-    showToast('Preliminary Estimate PDF downloaded.');
+    showToast('Total Estimate Summary PDF downloaded.');
+  };
+
+  const handleDownloadQuotePdf = (receiptRef?: string) => {
+    handleDownloadTotalEstimatePdf(receiptRef);
+  };
+
+  const handleDownloadDetailedExpensesPdf = () => {
+    downloadDetailedExpensesPdf({
+      input: quoteInput,
+      estimate,
+      receiptRef: userProfile?.bundleReceiptRef || 'BSK-BUNDLE',
+      appliedSwapsSummary: rebalancedCashflow.appliedSwapNotes,
+      rebalancedGrandTotalKsh: hasActiveSwaps ? displayGrandTotalKsh : undefined,
+      rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
+      rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
+      branding: activePdfBranding,
+    });
+    showToast('Detailed Expenses BOQ PDF downloaded.');
   };
 
   const handleDownloadXlsx = async (kit: 'trade-material-calc' | 'home-builder-tracker') => {
@@ -869,6 +1028,7 @@ export default function App() {
               productTitle: data.productTitle,
               amountKsh: data.amountKsh,
               paymentMethod: data.paymentMethod,
+              quota: data.quota,
             });
           }
         } catch {
@@ -918,10 +1078,6 @@ export default function App() {
   };
 
   const handleSelectPricingPlan = (selection: PricingPlanSelection) => {
-    if (selection.planId === 'starter-free') {
-      setModal({ type: 'role-picker', sourceLabel: 'Starter Free' });
-      return;
-    }
     openCheckout(
       selection.productId || 'single-quote',
       checkoutEmail,
@@ -944,10 +1100,15 @@ export default function App() {
   };
 
   const handlePurchaseComplete = async (receipt: VerifiedPurchaseResult) => {
+    const unlocksAllTools =
+      receipt.productId === 'builder-pass-30d' ||
+      receipt.productId === 'builder-pass-upgrade' ||
+      receipt.productId === 'contractor-pro-30d';
+
     setUnlockedLocalProducts((prev) => {
       const next = new Set(prev);
       next.add(receipt.productId);
-      if (receipt.productId === 'builder-pass-30d') {
+      if (unlocksAllTools) {
         next.add('single-quote');
         next.add('trade-material-calc');
         next.add('home-builder-tracker');
@@ -955,8 +1116,15 @@ export default function App() {
       return next;
     });
 
-    if (receipt.productId === 'builder-pass-30d') {
+    if (unlocksAllTools) {
       setLocalBundleActive(true);
+    }
+    if (receipt.productId === 'contractor-pro-30d') {
+      setLocalContractorProActive(true);
+    }
+
+    if (receipt.quota) {
+      setAiQuota(receipt.quota);
     }
 
     if (receipt.phone) {
@@ -1029,26 +1197,36 @@ export default function App() {
       },
     });
 
-    // Immediate file release
+    // Immediate file release or pass confirmation
     if (receipt.productId === 'single-quote') {
       if (pendingExportMode === 'audit' && auditSummary) {
         downloadFundiAuditPdf({
           audit: auditSummary,
           receiptRef: receipt.receiptRef,
+          branding: activePdfBranding,
         });
         showToast('Verified Fundi Quote Audit PDF downloaded.');
         setPendingExportMode('quote');
       } else {
-        handleDownloadQuotePdf(receipt.receiptRef);
+        handleDownloadTotalEstimatePdf(receipt.receiptRef);
       }
     } else if (receipt.productId === 'trade-material-calc') {
       await handleDownloadXlsx('trade-material-calc');
     } else if (receipt.productId === 'home-builder-tracker') {
       await handleDownloadXlsx('home-builder-tracker');
-    } else if (receipt.productId === 'builder-pass-30d') {
+    } else if (
+      receipt.productId === 'builder-pass-30d' ||
+      receipt.productId === 'builder-pass-upgrade'
+    ) {
       showToast(
-        `1-Time Builder Bundle Active (${receipt.receiptRef})! All PDFs & Excel sheets unlocked.`
+        `All-Access Homeowner Pass Active (${receipt.receiptRef})! Unlimited PDFs, Excel sheets & 20 AI scans unlocked.`
       );
+    } else if (receipt.productId === 'contractor-pro-30d') {
+      showToast(
+        `Contractor / QS Pro Active (${receipt.receiptRef})! Custom PDF branding, client folders & 100 AI scans unlocked.`
+      );
+    } else if (receipt.productId === 'ai-scan-topup-20') {
+      showToast('+20 AI Floor-Plan Scans credited! Upload your floor plan anytime.');
     }
   };
 
@@ -1058,6 +1236,7 @@ export default function App() {
       downloadFundiAuditPdf({
         audit: auditSummary,
         receiptRef: userProfile?.bundleReceiptRef || 'BSK-BUNDLE',
+        branding: activePdfBranding,
       });
       showToast('Fundi Quote Audit PDF downloaded.');
       return;
@@ -1066,6 +1245,7 @@ export default function App() {
       downloadFundiAuditPdf({
         audit: auditSummary,
         isFreeTrial: true,
+        branding: activePdfBranding,
       });
       setFreeUsed(true);
       try {
@@ -1194,6 +1374,7 @@ export default function App() {
 
       const result = await saveWorkspaceProject(effectiveUid, {
         title,
+        clientFolder: quoteClientFolderInput.trim() || undefined,
         mode: quoteInput.mode,
         countyCode: estimate.county.code,
         countyName: estimate.county.name,
@@ -1433,11 +1614,16 @@ export default function App() {
   };
 
   const handleReceiptsRestored = (records: RecoveredPurchaseRecord[]) => {
+    const isAllAccessId = (pid: ProductId) =>
+      pid === 'builder-pass-30d' ||
+      pid === 'builder-pass-upgrade' ||
+      pid === 'contractor-pro-30d';
+
     setUnlockedLocalProducts((prev) => {
       const next = new Set(prev);
       for (const rec of records) {
         next.add(rec.productId);
-        if (rec.productId === 'builder-pass-30d') {
+        if (isAllAccessId(rec.productId)) {
           next.add('single-quote');
           next.add('trade-material-calc');
           next.add('home-builder-tracker');
@@ -1445,8 +1631,11 @@ export default function App() {
       }
       return next;
     });
-    if (records.some((r) => r.productId === 'builder-pass-30d')) {
+    if (records.some((r) => isAllAccessId(r.productId))) {
       setLocalBundleActive(true);
+    }
+    if (records.some((r) => r.productId === 'contractor-pro-30d')) {
+      setLocalContractorProActive(true);
     }
     setSessionReceipts((prev) => {
       const map = new Map<string, PurchaseReceiptDoc>();
@@ -1470,9 +1659,18 @@ export default function App() {
     showToast(`Restored ${records.length} verified purchase${records.length === 1 ? '' : 's'}.`);
   };
 
-  const hasSingleQuoteAccess = bundleActive || unlockedLocalProducts.has('single-quote');
-  const hasCalculatorAccess = bundleActive || unlockedLocalProducts.has('trade-material-calc');
-  const hasTrackerAccess = bundleActive || unlockedLocalProducts.has('home-builder-tracker');
+  const hasSingleQuoteAccess =
+    bundleActive ||
+    unlockedLocalProducts.has('single-quote') ||
+    allReceipts.some((r) => r.productId === 'single-quote');
+  const hasCalculatorAccess =
+    bundleActive ||
+    unlockedLocalProducts.has('trade-material-calc') ||
+    allReceipts.some((r) => r.productId === 'trade-material-calc');
+  const hasTrackerAccess =
+    bundleActive ||
+    unlockedLocalProducts.has('home-builder-tracker') ||
+    allReceipts.some((r) => r.productId === 'home-builder-tracker');
 
   return (
     <div className="relative isolate z-0 min-h-screen text-[#1C1917] pt-[148px] sm:pt-[122px] pb-20 md:pb-0">
@@ -1708,33 +1906,33 @@ export default function App() {
 
       {/* VIEW: HOME */}
       {view === 'home' && (
-        <main className="mx-auto max-w-6xl px-4 py-8 space-y-8">
+        <main className="mx-auto max-w-6xl px-4 py-5 space-y-6">
           {/* Stacked Centered Hero Section */}
-          <section className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/96 backdrop-blur-md p-6 sm:p-10 shadow-xl space-y-8">
-            <div className="mx-auto max-w-3xl text-center space-y-4">
-              <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#B45309]">
+          <section className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/96 backdrop-blur-md p-5 sm:p-7 shadow-lg space-y-5">
+            <div className="mx-auto max-w-2xl text-center space-y-3">
+              <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.12em] text-[#B45309]">
                 KENYA&apos;S INSTANT CONSTRUCTION QUOTATION ENGINE
               </p>
-              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#1C1917] leading-[1.1] headline-balance">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1C1917] leading-tight headline-balance">
                 Instant Construction Quotations in 60 Seconds.
               </h1>
-              <p className="mx-auto max-w-2xl text-base sm:text-lg text-[#57534E] leading-relaxed">
+              <p className="mx-auto max-w-xl text-xs sm:text-sm text-[#57534E] leading-relaxed">
                 Scan any architectural floor plan, check a fundi quote against 2026 county rates, or
                 launch Quote Studio across all 12 Kenyan trades—your first quote PDF is free.
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setModal({ type: 'role-picker', sourceLabel: 'Create Quotation' })}
-                  className="rounded-xl bg-[#1C1917] px-5 py-3 text-sm sm:text-base font-bold text-[#F5F2EB] shadow-md transition hover:bg-[#33302E] whitespace-nowrap"
+                  className="rounded-xl bg-[#1C1917] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#F5F2EB] shadow-md transition hover:bg-[#33302E] whitespace-nowrap"
                 >
                   Create Free Quotation →
                 </button>
                 <button
                   type="button"
                   onClick={() => setModal({ type: 'sample-pdf' })}
-                  className="rounded-xl border border-[#1C1917]/35 bg-[#FAF7F2] px-5 py-3 text-sm sm:text-base font-semibold text-[#1C1917] transition hover:bg-[#EAE2D3] whitespace-nowrap"
+                  className="rounded-xl border border-[#1C1917]/35 bg-[#FAF7F2] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#1C1917] transition hover:bg-[#EAE2D3] whitespace-nowrap"
                 >
                   View 120 m² Sample PDF
                 </button>
@@ -1749,11 +1947,11 @@ export default function App() {
             </div>
 
             {/* Centered Preview Card Below CTA Buttons */}
-            <div className="mx-auto max-w-4xl rounded-2xl border border-[#D6CEC0] bg-[#FAF7F2] p-5 sm:p-6 shadow-md">
-              <div className="grid gap-6 md:grid-cols-12 md:items-center">
+            <div className="mx-auto max-w-3xl rounded-xl border border-[#D6CEC0] bg-[#FAF7F2] p-4 sm:p-5 shadow-sm">
+              <div className="grid gap-5 md:grid-cols-12 md:items-center">
                 <div className="md:col-span-5">
                   <div className="overflow-hidden rounded-xl border border-[#D6CEC0] bg-[#1C1917]">
-                    <div className="aspect-[9/16] max-h-[320px] w-full flex items-center justify-center bg-[#1C1917]">
+                    <div className="aspect-[9/16] max-h-[220px] w-full flex items-center justify-center bg-[#1C1917]">
                       <video
                         src="/assets/aistudio/BuildSmart-Kenya-Promo_e2400572.mp4"
                         autoPlay
@@ -1769,65 +1967,65 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="md:col-span-7 space-y-4">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#B45309]">
+                <div className="md:col-span-7 space-y-3">
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B45309]">
                       Live BoQ Preview
                     </span>
-                    <h2 className="text-xl sm:text-2xl font-extrabold text-[#1C1917] tracking-tight">
+                    <h2 className="text-base sm:text-lg font-bold text-[#1C1917] tracking-tight">
                       Building in Kenya?
                     </h2>
-                    <p className="text-sm text-[#57534E] leading-relaxed">
+                    <p className="text-xs text-[#57534E] leading-relaxed">
                       Sample 120 m² 3-Bedroom Bungalow breakdown calibrated to 2026 Nairobi county
                       rates and red firm soil.
                     </p>
                   </div>
 
-                  <div className="space-y-3 rounded-xl border border-[#E7E0D5] bg-[#FFFFFF] p-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-sm font-bold text-[#1C1917]">
+                  <div className="space-y-2 rounded-xl border border-[#E7E0D5] bg-[#FFFFFF] p-3 sm:p-3.5">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
                         <span>Materials (62%)</span>
                         <span className="font-mono-nums tabular-nums">KSh 4,035,456</span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
                         <div className="h-full w-[62%] rounded-full bg-[#1C1917]" />
                       </div>
-                      <p className="text-xs text-[#57534E]">
+                      <p className="text-[11px] text-[#57534E]">
                         Cement, rebar steel, machine-cut stone, ballast, timber &amp; mabati sheets
                       </p>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-sm font-bold text-[#1C1917]">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
                         <span>Fundi Labour (25%)</span>
                         <span className="font-mono-nums tabular-nums">KSh 1,627,200</span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
                         <div className="h-full w-[25%] rounded-full bg-[#F59E0B]" />
                       </div>
-                      <p className="text-xs text-[#57534E]">
+                      <p className="text-[11px] text-[#57534E]">
                         Skilled masons, carpenters, steel fixers, roofers &amp; site supervision
                       </p>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-sm font-bold text-[#1C1917]">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
                         <span>Other Costs — MEP &amp; Prelims (13%)</span>
                         <span className="font-mono-nums tabular-nums">KSh 846,144</span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
                         <div className="h-full w-[13%] rounded-full bg-emerald-700" />
                       </div>
-                      <p className="text-xs text-[#57534E]">
+                      <p className="text-[11px] text-[#57534E]">
                         Electrical wiring, plumbing rough-in, site mobilization &amp; contingencies
                       </p>
                     </div>
 
-                    <div className="border-t border-[#E7E0D5] pt-3 flex items-center justify-between gap-2">
-                      <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#57534E]">
+                    <div className="border-t border-[#E7E0D5] pt-2 flex items-center justify-between gap-2">
+                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#57534E]">
                         Estimated Total (120 m²)
                       </span>
-                      <span className="text-lg sm:text-xl font-extrabold text-[#B45309] font-mono-nums tabular-nums">
+                      <span className="text-base sm:text-lg font-bold text-[#B45309] font-mono-nums tabular-nums">
                         KSh 6,508,800
                       </span>
                     </div>
@@ -1838,38 +2036,38 @@ export default function App() {
           </section>
 
           {/* 3-Card Role Path Selector */}
-          <section className="space-y-4">
-            <div className="rounded-xl bg-gradient-to-r from-stone-950/75 via-stone-950/50 to-transparent px-4 py-2.5">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-[#FAF7F2] tracking-tight [text-shadow:0_1px_6px_rgba(12,10,9,0.75)]">
+          <section className="space-y-3">
+            <div className="rounded-xl bg-gradient-to-r from-stone-950/75 via-stone-950/50 to-transparent px-4 py-2">
+              <h2 className="text-base sm:text-lg font-bold text-[#FAF7F2] tracking-tight [text-shadow:0_1px_4px_rgba(12,10,9,0.75)]">
                 Who Are You? Choose Your Path
               </h2>
             </div>
-            <div className="grid gap-5 md:grid-cols-3 items-stretch">
+            <div className="grid gap-3.5 md:grid-cols-3 items-stretch">
               <button
                 type="button"
                 onClick={() => {
                   setActiveTool('estimator');
                   navigate('quote');
                 }}
-                className="group flex flex-col h-full w-full text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
+                className="group flex flex-col h-full w-full text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
               >
-                <div className="mb-2.5 flex w-full items-center justify-between rounded-xl bg-emerald-800 border border-emerald-950/30 px-4 py-3 shadow-md transition group-hover:bg-emerald-900">
-                  <span className="text-base md:text-[15px] lg:text-lg font-extrabold tracking-tight text-[#FAF7F2] leading-snug">
+                <div className="mb-2 flex w-full items-center justify-between rounded-lg bg-emerald-800 border border-emerald-950/30 px-3.5 py-2 shadow-xs transition group-hover:bg-emerald-900">
+                  <span className="text-sm sm:text-[15px] font-bold tracking-tight text-[#FAF7F2] leading-snug">
                     Homeowner &amp; Diaspora
                   </span>
                 </div>
-                <div className="flex flex-1 flex-col justify-between w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 shadow-md transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
+                <div className="flex flex-1 flex-col justify-between w-full rounded-xl border border-[#D6CEC0] bg-[#F4EFE6] p-4 shadow-xs transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
                   <div>
-                    <div className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                    <div className="text-sm sm:text-base font-bold text-[#1C1917] leading-snug">
                       Plan &amp; Track Your Build
                     </div>
-                    <p className="mt-2 text-[13px] sm:text-sm text-[#57534E] font-normal leading-relaxed">
+                    <p className="mt-1.5 text-xs sm:text-[13px] text-[#57534E] font-normal leading-relaxed">
                       Estimate rooms, county &amp; soil cost in 60 seconds, check fundi quotes, and
                       track M-Pesa site spend offline.
                     </p>
                   </div>
-                  <div className="mt-4 pt-3 border-t border-[#D6CEC0]/70 flex items-center justify-end">
-                    <span className="text-xs sm:text-sm font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
+                  <div className="mt-3 pt-2.5 border-t border-[#D6CEC0]/70 flex items-center justify-end">
+                    <span className="text-xs font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
                       Start Free →
                     </span>
                   </div>
@@ -1879,25 +2077,25 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate('trades')}
-                className="group flex flex-col h-full w-full text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
+                className="group flex flex-col h-full w-full text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
               >
-                <div className="mb-2.5 flex w-full items-center justify-between rounded-xl bg-[#F59E0B] border border-amber-700/40 px-4 py-3 shadow-md transition group-hover:bg-[#D97706]">
-                  <span className="text-base md:text-[15px] lg:text-lg font-extrabold tracking-tight text-[#1C1917] leading-snug">
+                <div className="mb-2 flex w-full items-center justify-between rounded-lg bg-[#F59E0B] border border-amber-700/40 px-3.5 py-2 shadow-xs transition group-hover:bg-[#D97706]">
+                  <span className="text-sm sm:text-[15px] font-bold tracking-tight text-[#1C1917] leading-snug">
                     Fundi &amp; Contractor
                   </span>
                 </div>
-                <div className="flex flex-1 flex-col justify-between w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 shadow-md transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
+                <div className="flex flex-1 flex-col justify-between w-full rounded-xl border border-[#D6CEC0] bg-[#F4EFE6] p-4 shadow-xs transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
                   <div>
-                    <div className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                    <div className="text-sm sm:text-base font-bold text-[#1C1917] leading-snug">
                       Quote Clients &amp; Count Materials
                     </div>
-                    <p className="mt-2 text-[13px] sm:text-sm text-[#57534E] font-normal leading-relaxed">
+                    <p className="mt-1.5 text-xs sm:text-[13px] text-[#57534E] font-normal leading-relaxed">
                       Use all 12 trade calculators, the offline 6-in-1 Excel sheet, and your partner
                       referral link.
                     </p>
                   </div>
-                  <div className="mt-4 pt-3 border-t border-[#D6CEC0]/70 flex items-center justify-end">
-                    <span className="text-xs sm:text-sm font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
+                  <div className="mt-3 pt-2.5 border-t border-[#D6CEC0]/70 flex items-center justify-end">
+                    <span className="text-xs font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
                       Open Tools →
                     </span>
                   </div>
@@ -1907,25 +2105,25 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate('partners')}
-                className="group flex flex-col h-full w-full text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
+                className="group flex flex-col h-full w-full text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2"
               >
-                <div className="mb-2.5 flex w-full items-center justify-between rounded-xl bg-[#1C1917] border border-stone-950 px-4 py-3 shadow-md transition group-hover:bg-stone-800">
-                  <span className="text-base md:text-[15px] lg:text-lg font-extrabold tracking-tight text-[#F4EFE6] leading-snug">
+                <div className="mb-2 flex w-full items-center justify-between rounded-lg bg-[#1C1917] border border-stone-950 px-3.5 py-2 shadow-xs transition group-hover:bg-stone-800">
+                  <span className="text-sm sm:text-[15px] font-bold tracking-tight text-[#F4EFE6] leading-snug">
                     Hardware Vendor &amp; Supplier
                   </span>
                 </div>
-                <div className="flex flex-1 flex-col justify-between w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-5 shadow-md transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
+                <div className="flex flex-1 flex-col justify-between w-full rounded-xl border border-[#D6CEC0] bg-[#F4EFE6] p-4 shadow-xs transition group-hover:bg-[#F7F3EB] group-hover:border-[#C5BBA9]">
                   <div>
-                    <div className="text-base sm:text-lg font-bold text-[#1C1917] leading-snug">
+                    <div className="text-sm sm:text-base font-bold text-[#1C1917] leading-snug">
                       Turn Walk-In Quotes Into Sales
                     </div>
-                    <p className="mt-2 text-[13px] sm:text-sm text-[#57534E] font-normal leading-relaxed">
+                    <p className="mt-1.5 text-xs sm:text-[13px] text-[#57534E] font-normal leading-relaxed">
                       Give builders a free 2026 cost &amp; material estimate link at your counter or on
                       WhatsApp.
                     </p>
                   </div>
-                  <div className="mt-4 pt-3 border-t border-[#D6CEC0]/70 flex items-center justify-end">
-                    <span className="text-xs sm:text-sm font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
+                  <div className="mt-3 pt-2.5 border-t border-[#D6CEC0]/70 flex items-center justify-end">
+                    <span className="text-xs font-bold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
                       Partner Link →
                     </span>
                   </div>
@@ -1934,111 +2132,20 @@ export default function App() {
             </div>
           </section>
 
-          {/* 4-Step Interactive How-To Guide */}
-          <section className="space-y-3">
-            <div className="rounded-xl bg-gradient-to-r from-stone-950/75 via-stone-950/50 to-transparent px-4 py-2.5">
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#FAF7F2] tracking-tight [text-shadow:0_1px_6px_rgba(12,10,9,0.75)]">
-                How BuildSmart Kenya Works (Click Any Step to Start)
-              </h2>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-stretch">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTool('estimator');
-                  navigate('quote');
-                }}
-                className="group flex flex-col justify-start h-full w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
-              >
-                <div className="flex w-full items-center justify-between gap-2 mb-2.5">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-[11px] font-bold text-amber-950 whitespace-nowrap">
-                    Step 01
-                  </span>
-                  <span className="text-xs font-semibold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
-                    Open →
-                  </span>
-                </div>
-                <div className="text-[15px] font-bold text-[#1C1917]">Pick Rooms or Trade</div>
-                <p className="mt-1.5 text-[13px] text-[#57534E] font-normal leading-relaxed">
-                  Use Space Builder (or pick 1 of 12 trades), select your County, and set Soil
-                  Condition.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTool('estimator');
-                  navigate('quote');
-                  setAiUploaderOpen(true);
-                }}
-                className="group flex flex-col justify-start h-full w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
-              >
-                <div className="flex w-full items-center justify-between gap-2 mb-2.5">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-[11px] font-bold text-amber-950 whitespace-nowrap">
-                    Step 02
-                  </span>
-                  <span className="text-xs font-semibold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
-                    Scan Drawing →
-                  </span>
-                </div>
-                <div className="text-[15px] font-bold text-[#1C1917]">Floor-Plan Scan</div>
-                <p className="mt-1.5 text-[13px] text-[#57534E] font-normal leading-relaxed">
-                  Have a drawing? Upload a PDF or WhatsApp photo to auto-fill bedrooms, area,
-                  and roof specs.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTool('quote_audit');
-                  navigate('quote');
-                }}
-                className="group flex flex-col justify-start h-full w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
-              >
-                <div className="flex w-full items-center justify-between gap-2 mb-2.5">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-[11px] font-bold text-amber-950 whitespace-nowrap">
-                    Step 03
-                  </span>
-                  <span className="text-xs font-semibold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
-                    Audit Free →
-                  </span>
-                </div>
-                <div className="text-[15px] font-bold text-[#1C1917]">Check Fundi Quotes</div>
-                <p className="mt-1.5 text-[13px] text-[#57534E] font-normal leading-relaxed">
-                  Paste WhatsApp quotes or upload receipts to spot overpricing and missing site
-                  essentials.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('workspace')}
-                className="group flex flex-col justify-start h-full w-full rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 text-left shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
-              >
-                <div className="flex w-full items-center justify-between gap-2 mb-2.5">
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2 py-0.5 text-[11px] font-bold text-amber-950 whitespace-nowrap">
-                    Step 04
-                  </span>
-                  <span className="text-xs font-semibold text-amber-900 whitespace-nowrap group-hover:translate-x-0.5 transition">
-                    Workspace →
-                  </span>
-                </div>
-                <div className="text-[15px] font-bold text-[#1C1917]">Save &amp; Request QS Review</div>
-                <p className="mt-1.5 text-[13px] text-[#57534E] font-normal leading-relaxed">
-                  Save your build in Workspace, recover purchases anytime, or request a BORAQS QS
-                  review.
-                </p>
-              </button>
-            </div>
-          </section>
-
           {/* Real Use Cases (5 Case Studies with Info & Simulated Messages) */}
           <RealUseCasesSection />
 
-          {/* 3-Tier Hybrid Pricing Section */}
-          <PricingSection onSelectPlan={handleSelectPricingPlan} />
+          {/* 3-Card Monetization Pricing Section */}
+          <PricingSection
+            onSelectPlan={handleSelectPricingPlan}
+            freeUsed={freeUsed}
+            hasSingleQuoteAccess={hasSingleQuoteAccess}
+            bundleActive={bundleActive}
+            contractorProActive={contractorProActive}
+            aiQuota={aiQuota}
+            onTryFreeQuote={() => navigate('quote', { trial: true })}
+            onTriggerTopUp={() => openCheckout('ai-scan-topup-20', checkoutEmail, true)}
+          />
 
           {/* Visible FAQ Accordion Above Footer */}
           <HomeFaqSection />
@@ -2120,6 +2227,11 @@ export default function App() {
                   Online connection required for floor plan scan / quote check
                 </span>
               )}
+              {aiQuota && aiQuota.totalGranted > 0 && (
+                <span className="rounded-lg border border-[#A1A1AA] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-bold text-[#18181B] font-mono-nums tabular-nums whitespace-nowrap">
+                  {aiQuota.remaining}/{aiQuota.totalGranted} AI Scans Left
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -2156,6 +2268,7 @@ export default function App() {
                     audit: auditSummary,
                     receiptRef: userProfile?.bundleReceiptRef || 'BSK-AUDIT',
                     isFreeTrial: !hasSingleQuoteAccess && !freeUsed,
+                    branding: activePdfBranding,
                   });
                   if (!hasSingleQuoteAccess && !freeUsed) {
                     setFreeUsed(true);
@@ -3016,6 +3129,16 @@ export default function App() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 justify-end shrink-0">
+                      {contractorProActive && (
+                        <input
+                          type="text"
+                          value={quoteClientFolderInput}
+                          onChange={(e) => setQuoteClientFolderInput(e.target.value)}
+                          placeholder="Client / site folder"
+                          aria-label="Client or site folder name"
+                          className="w-36 rounded-lg border border-[#C8BFAF] bg-[#FAF7F2] px-2.5 py-1 text-xs text-[#1C1917] placeholder-[#78716C] focus:border-[#D97706] focus:outline-none"
+                        />
+                      )}
                       <button
                         type="button"
                         disabled={savingProject}
@@ -3193,17 +3316,44 @@ export default function App() {
                     <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 space-y-2.5">
                     {bundleActive ? (
                       <div className="space-y-2">
-                        <div className="text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
-                          <CheckCircle2 className="h-4 w-4 shrink-0" />
-                          1-Time Builder Bundle Active! Everything unlocked &amp; saved in Workspace.
+                        <div className="text-xs font-semibold text-emerald-800 flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1.5">
+                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                            {contractorProActive
+                              ? 'Contractor / QS Pro Active! Branded PDFs & Excel unlocked.'
+                              : 'All-Access Homeowner Pass Active! PDFs & Excel unlocked.'}
+                          </span>
+                          {aiQuota && aiQuota.totalGranted > 0 && (
+                            <span className="font-mono-nums tabular-nums text-[11px] font-bold text-[#1C1917]">
+                              {aiQuota.remaining}/{aiQuota.totalGranted} AI Scans Left
+                            </span>
+                          )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadQuotePdf()}
-                          className="w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-[#FAF7F2] transition hover:bg-emerald-800"
-                        >
-                          Download Preliminary Estimate PDF →
-                        </button>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadTotalEstimatePdf()}
+                            className="w-full rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-[#FAF7F2] transition hover:bg-emerald-800 text-center"
+                          >
+                            Total Estimate Summary PDF →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadDetailedExpensesPdf()}
+                            className="w-full rounded-xl bg-[#1C1917] px-3 py-2.5 text-xs font-bold text-[#FAF7F2] transition hover:bg-[#33302E] text-center"
+                          >
+                            Detailed Expenses BOQ PDF →
+                          </button>
+                        </div>
+                        {aiQuota && aiQuota.totalGranted > 0 && aiQuota.remaining <= 0 && (
+                          <button
+                            type="button"
+                            onClick={() => openCheckout('ai-scan-topup-20', checkoutEmail, true)}
+                            className="w-full rounded-xl bg-[#F59E0B] px-4 py-2 text-xs font-bold text-[#1C1917] transition hover:bg-[#D97706]"
+                          >
+                            +20 AI Floor-Plan Scans Top-Up — KSh 500
+                          </button>
+                        )}
                       </div>
                     ) : !freeUsed ? (
                       <div className="space-y-2">
@@ -3222,18 +3372,27 @@ export default function App() {
                       <div className="space-y-2.5">
                         <div className="rounded-xl border border-[#D6CEC0] bg-[#F4EFE6] px-3.5 py-2.5 space-y-1">
                           <div className="text-sm font-bold text-amber-900">
-                            Free PDF used — keep adjusting estimates for free, or unlock PDF &amp;
-                            Excel exports below.
+                            Free Quote Used ✓ — keep adjusting estimates for free, or unlock PDF
+                            &amp; Excel exports below.
                           </div>
                           <p className="text-xs sm:text-sm text-[#44403C] leading-snug">
                             Instant M-Pesa or Card release:{' '}
                             <strong className="text-[#1C1917]">Single PDF (KSh 350)</strong> or{' '}
                             <strong className="text-[#1C1917]">
-                              1-Time Builder Bundle (KSh 1,550)
+                              All-Access Homeowner Pass (KSh 1,550)
                             </strong>{' '}
-                            with unlimited quotes, floor plan scans &amp; both Excel trackers.
+                            with unlimited manual PDFs, both Excel trackers &amp; 20 AI scans.
                           </p>
                         </div>
+                        {hasSingleQuoteAccess && (
+                          <button
+                            type="button"
+                            onClick={() => openCheckout('builder-pass-upgrade', checkoutEmail, true)}
+                            className="w-full rounded-xl bg-[#F59E0B] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] transition hover:bg-[#D97706] shadow-sm"
+                          >
+                            Already paid KSh 350? Upgrade to All-Access for KSh 1,200 →
+                          </button>
+                        )}
                         <div className="flex flex-col sm:flex-row gap-2">
                           <input
                             type="email"
@@ -3250,13 +3409,15 @@ export default function App() {
                             Pay KSh 350 (1 PDF)
                           </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => openCheckout('builder-pass-30d', checkoutEmail)}
-                          className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-4 py-2.5 text-sm sm:text-base font-bold text-[#1C1917] transition hover:bg-[#E3DAC9] shadow-sm"
-                        >
-                          Get 1-Time Builder Bundle — KSh 1,550 →
-                        </button>
+                        {!hasSingleQuoteAccess && (
+                          <button
+                            type="button"
+                            onClick={() => openCheckout('builder-pass-30d', checkoutEmail, true)}
+                            className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-4 py-2.5 text-sm sm:text-base font-bold text-[#1C1917] transition hover:bg-[#E3DAC9] shadow-sm"
+                          >
+                            Get All-Access Homeowner Pass — KSh 1,550 →
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -3523,9 +3684,12 @@ export default function App() {
         <ToolkitsView
           userEmail={currentUser?.email}
           bundleActive={bundleActive}
+          contractorProActive={contractorProActive}
+          freeUsed={freeUsed}
           hasSingleQuoteAccess={hasSingleQuoteAccess}
           hasTrackerAccess={hasTrackerAccess}
           hasCalculatorAccess={hasCalculatorAccess}
+          aiQuota={aiQuota}
           sheetExporting={sheetExporting}
           excelDownloading={excelDownloading}
           onExportGoogleSheet={() => handleExportGoogleSheet()}
@@ -3721,251 +3885,575 @@ export default function App() {
       })()}
 
       {/* VIEW: WORKSPACE */}
-      {view === 'workspace' && (
-        <section className="mx-auto max-w-5xl px-4 py-8 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-[#1C1917]">
-                Workspace · Saved Projects &amp; Receipt Recovery
-              </h1>
-              <p className="text-sm text-[#57534E]">
-                Manage saved builds across Cloud Firestore &amp; local browser Workspace, or recover
-                M-Pesa &amp; Card purchases anytime.
-              </p>
-            </div>
-            <span
-              className={`rounded-md px-3 py-1 text-xs font-semibold ${
-                currentUser
-                  ? 'bg-emerald-600/12 border border-emerald-700/25 text-emerald-800'
-                  : 'border border-[#D6CEC0] bg-[#EAE2D3] text-[#57534E]'
-              }`}
-            >
-              {authLoading
-                ? 'Checking Account...'
-                : currentUser
-                ? `${currentUser.email || 'Signed In'} · Cloud Sync`
-                : 'Guest Session · Local Workspace'}
-            </span>
-          </div>
+      {view === 'workspace' && (() => {
+        const folderNames = Array.from(
+          new Set(
+            savedProjects
+              .map((p) => (p.clientFolder || '').trim())
+              .filter(Boolean)
+          )
+        );
+        const filteredProjects =
+          workspaceFolderFilter === 'all'
+            ? savedProjects
+            : workspaceFolderFilter === '__unfiled__'
+            ? savedProjects.filter((p) => !(p.clientFolder || '').trim())
+            : savedProjects.filter((p) => (p.clientFolder || '').trim() === workspaceFolderFilter);
 
-          <div className="grid gap-6 md:grid-cols-2">
-            {/* Google Sign-In Card */}
-            <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-[#1C1917]">
-                  Google Account &amp; Cloud Sync
-                </h2>
-                {bundleActive && (
-                  <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                    Bundle Active
-                  </span>
-                )}
+        const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+            showToast('Upload a PNG, JPG, or WEBP company logo.');
+            return;
+          }
+          const img = new Image();
+          const objectUrl = URL.createObjectURL(file);
+          img.onload = () => {
+            try {
+              const maxSide = 160;
+              const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+              const w = Math.max(16, Math.round(img.width * scale));
+              const h = Math.max(16, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                const compressed = canvas.toDataURL('image/png', 0.9);
+                if (compressed.length > 115000) {
+                  setBrandLogoDataUrl(canvas.toDataURL('image/jpeg', 0.82));
+                } else {
+                  setBrandLogoDataUrl(compressed);
+                }
+              }
+            } finally {
+              URL.revokeObjectURL(objectUrl);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            showToast('Could not load that image. Try another PNG or JPG.');
+          };
+          img.src = objectUrl;
+        };
+
+        const handleSaveBranding = async (e: React.FormEvent) => {
+          e.preventDefault();
+          setSavingBranding(true);
+          try {
+            const synced = await saveContractorBrandingProfile(currentUser?.uid || 'guest', {
+              businessName: brandCompanyName,
+              companySubtitle: brandCompanySubtitle,
+              companyLogoDataUrl: brandLogoDataUrl,
+            });
+            showToast(
+              synced
+                ? 'Company PDF branding saved to Cloud & PDF exports.'
+                : 'Company PDF branding saved in this browser for PDF exports.'
+            );
+          } finally {
+            setSavingBranding(false);
+          }
+        };
+
+        return (
+          <section className="mx-auto max-w-5xl px-4 py-8 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md">
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold text-[#1C1917]">
+                  Workspace · Saved Projects &amp; Receipt Recovery
+                </h1>
+                <p className="text-sm text-[#57534E]">
+                  Manage saved builds across Cloud Firestore &amp; local browser Workspace, or recover
+                  M-Pesa &amp; Card purchases anytime.
+                </p>
               </div>
-
-              {currentUser ? (
-                <div className="space-y-3">
-                  <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3 text-xs space-y-1">
-                    <div className="font-bold text-[#1C1917]">
-                      {currentUser.displayName || 'BuildSmart Member'}
-                    </div>
-                    <div className="text-[#57534E]">{currentUser.email}</div>
-                    {userProfile?.bundleReceiptRef && (
-                      <div className="text-emerald-800 font-mono-nums">
-                        Bundle Ref: {userProfile.bundleReceiptRef}
-                      </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {aiQuota && aiQuota.totalGranted > 0 && (
+                  <div className="flex items-center gap-2 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-1.5 text-xs font-bold text-[#1C1917] font-mono-nums tabular-nums">
+                    <span>{aiQuota.remaining}/{aiQuota.totalGranted} AI Scans Left</span>
+                    {aiQuota.remaining <= 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openCheckout('ai-scan-topup-20', checkoutEmail, true)}
+                        className="rounded-md bg-[#F59E0B] px-2 py-0.5 text-[11px] font-bold text-[#1C1917] hover:bg-[#D97706] transition whitespace-nowrap"
+                      >
+                        Top Up KSh 500
+                      </button>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={sheetExporting}
-                      onClick={() => handleExportGoogleSheet()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-[#FAF7F2] transition hover:bg-emerald-800 disabled:opacity-50"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5" />
-                      {sheetExporting ? 'Exporting...' : 'Export to Google Sheets'}
-                    </button>
+                )}
+                <span
+                  className={`rounded-md px-3 py-1 text-xs font-semibold ${
+                    currentUser
+                      ? 'bg-emerald-600/12 border border-emerald-700/25 text-emerald-800'
+                      : 'border border-[#D6CEC0] bg-[#EAE2D3] text-[#57534E]'
+                  }`}
+                >
+                  {authLoading
+                    ? 'Checking Account...'
+                    : currentUser
+                    ? `${currentUser.email || 'Signed In'} · Cloud Sync`
+                    : 'Guest Session · Local Workspace'}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              {/* Google Sign-In Card */}
+              <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-[#1C1917]">
+                    Google Account &amp; Cloud Sync
+                  </h2>
+                  {contractorProActive ? (
+                    <span className="rounded-md bg-[#1C1917] px-2.5 py-0.5 text-[11px] font-bold text-amber-400">
+                      Contractor / QS Pro
+                    </span>
+                  ) : bundleActive ? (
+                    <span className="rounded-md bg-amber-500/15 border border-amber-700/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                      Homeowner Pass Active
+                    </span>
+                  ) : null}
+                </div>
+
+                {currentUser ? (
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3 text-xs space-y-1">
+                      <div className="font-bold text-[#1C1917]">
+                        {currentUser.displayName || 'BuildSmart Member'}
+                      </div>
+                      <div className="text-[#57534E]">{currentUser.email}</div>
+                      {userProfile?.bundleReceiptRef && (
+                        <div className="text-emerald-800 font-mono-nums">
+                          Pass Ref: {userProfile.bundleReceiptRef}
+                        </div>
+                      )}
+                      {contractorProActive && userProfile?.contractorProExpiresAt && (
+                        <div className="text-amber-900 font-mono-nums">
+                          Pro Valid Until: {userProfile.contractorProExpiresAt.slice(0, 10)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={sheetExporting}
+                        onClick={() => handleExportGoogleSheet()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-[#FAF7F2] transition hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        {sheetExporting ? 'Exporting...' : 'Export to Google Sheets'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await signOutUser();
+                          showToast('Signed out of Workspace.');
+                        }}
+                        className="inline-flex items-center gap-2 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:bg-[#DFD5C3]"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Sign Out
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-xs text-[#57534E]">
+                      Sign in with Google to sync saved building quotes, export estimates to Google
+                      Sheets, and recover Paystack receipts across devices.
+                    </p>
                     <button
                       type="button"
                       onClick={async () => {
-                        await signOutUser();
-                        showToast('Signed out of Workspace.');
+                        try {
+                          await signInWithGoogle();
+                          showToast('Signed in with Google. Cloud Workspace synced.');
+                        } catch (err) {
+                          showToast(
+                            getFriendlyFirestoreErrorMessage(
+                              err,
+                              'Google Sign-In was cancelled or blocked. Try again when ready.'
+                            )
+                          );
+                        }
                       }}
-                      className="inline-flex items-center gap-2 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:bg-[#DFD5C3]"
+                      className="inline-flex items-center justify-center gap-2.5 w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2.5 text-xs font-semibold text-[#1C1917] shadow-xs hover:bg-[#DFD5C3] transition"
                     >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Sign Out
+                      <svg className="h-4 w-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
+                        <path
+                          fill="#EA4335"
+                          d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                        />
+                        <path
+                          fill="#4285F4"
+                          d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                        />
+                      </svg>
+                      <span>Sign in with Google</span>
                     </button>
                   </div>
+                )}
+              </div>
+
+              {/* Recover Purchase Card */}
+              <RecoverPurchaseCard
+                localReceipts={allReceipts}
+                onReceiptsRestored={handleReceiptsRestored}
+                onDownloadToolkit={(kit) => handleDownloadXlsx(kit)}
+                onOpenQuoteStudio={() => navigate('quote')}
+              />
+            </div>
+
+            {/* B2B Contractor / QS Pro: Custom PDF Branding */}
+            {contractorProActive ? (
+              <form
+                onSubmit={handleSaveBranding}
+                className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-amber-800" />
+                    <h2 className="text-base font-bold text-[#1C1917]">
+                      Company PDF Quote Branding (Contractor / QS Pro)
+                    </h2>
+                  </div>
+                  <span className="text-xs text-[#57534E]">
+                    Replaces BuildSmart header on your client PDF exports
+                  </span>
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-xs text-[#57534E]">
-                    Sign in with Google to sync saved building quotes, export estimates to Google
-                    Sheets, and recover Paystack receipts across devices.
+
+                <div className="grid gap-4 md:grid-cols-3 items-start">
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-bold text-[#1C1917]">Company / QS Firm Name</span>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={brandCompanyName}
+                      onChange={(e) => setBrandCompanyName(e.target.value)}
+                      placeholder="e.g. Rift Valley Builders Ltd"
+                      className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] placeholder-[#78716C] focus:border-[#D97706] focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-bold text-[#1C1917]">Header Subtitle / Phone</span>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={brandCompanySubtitle}
+                      onChange={(e) => setBrandCompanySubtitle(e.target.value)}
+                      placeholder="e.g. Preliminary Client Estimate · 0712 345 678"
+                      className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] placeholder-[#78716C] focus:border-[#D97706] focus:outline-none"
+                    />
+                  </label>
+
+                  <div className="space-y-1 text-xs">
+                    <span className="block font-bold text-[#1C1917]">Company Logo (PNG / JPG)</span>
+                    <div className="flex items-center gap-2.5">
+                      {brandLogoDataUrl ? (
+                        <img
+                          src={brandLogoDataUrl}
+                          alt="Company logo preview"
+                          className="h-10 w-10 rounded-lg border border-[#C8BFAF] bg-[#FFFFFF] object-contain p-0.5 shrink-0"
+                        />
+                      ) : (
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-dashed border-[#C8BFAF] bg-[#EAE2D3] text-[10px] font-bold text-[#78716C] shrink-0">
+                          Logo
+                        </div>
+                      )}
+                      <label className="cursor-pointer rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-xs font-bold text-[#1C1917] hover:bg-[#DFD5C3] transition whitespace-nowrap">
+                        Upload Logo
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={handleLogoUpload}
+                        />
+                      </label>
+                      {brandLogoDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setBrandLogoDataUrl('')}
+                          className="text-xs font-semibold text-rose-800 hover:underline"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-xs text-[#57534E]">
+                    Leave Company Name empty to fall back to standard BuildSmart header.
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={savingBranding}
+                    className="rounded-xl bg-[#F59E0B] px-4 py-2 text-xs font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-50 transition"
+                  >
+                    {savingBranding ? 'Saving...' : 'Save PDF Branding'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="rounded-2xl border border-[#1E1E1E]/25 bg-[#1E1E1E] p-5 text-[#FAF7F2] shadow-md flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-400">
+                    <Building2 className="h-3.5 w-3.5" />
+                    Contractors, Foremen &amp; Quantity Surveyors
+                  </div>
+                  <h2 className="text-base font-bold text-[#FAF7F2]">
+                    Send Branded Client PDFs &amp; Organize Multi-Client Project Folders
+                  </h2>
+                  <p className="text-xs text-[#D6CEC0]">
+                    Put your company name and logo on every PDF export, organize builds by client/site
+                    folder, and unlock 100 AI Floor-Plan Scans / 30 days.
                   </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openCheckout('contractor-pro-30d', checkoutEmail, true)}
+                  className="shrink-0 rounded-xl bg-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#1C1917] hover:bg-[#D97706] transition whitespace-nowrap"
+                >
+                  Get Contractor / QS Pro — KSh 3,500/mo →
+                </button>
+              </div>
+            )}
+
+            {/* Saved Building Projects + Multi-Client Folders */}
+            <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FolderKanban className="h-4 w-4 text-amber-800" />
+                  <h2 className="text-base font-bold text-[#1C1917]">
+                    Saved Building Projects {folderNames.length > 0 ? '& Client Folders' : ''}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('quote')}
+                  className="text-xs font-semibold text-amber-800 hover:underline"
+                >
+                  + New Quote in Studio
+                </button>
+              </div>
+
+              {(contractorProActive || folderNames.length > 0) && savedProjects.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        await signInWithGoogle();
-                        showToast('Signed in with Google. Cloud Workspace synced.');
-                      } catch (err) {
-                        showToast(
-                          getFriendlyFirestoreErrorMessage(
-                            err,
-                            'Google Sign-In was cancelled or blocked. Try again when ready.'
-                          )
-                        );
-                      }
-                    }}
-                    className="inline-flex items-center justify-center gap-2.5 w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2.5 text-xs font-semibold text-[#1C1917] shadow-xs hover:bg-[#DFD5C3] transition"
+                    onClick={() => setWorkspaceFolderFilter('all')}
+                    className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                      workspaceFolderFilter === 'all'
+                        ? 'bg-[#1C1917] text-[#FAF7F2]'
+                        : 'border border-[#C8BFAF] bg-[#EAE2D3] text-[#1C1917] hover:bg-[#DFD5C3]'
+                    }`}
                   >
-                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
-                      <path
-                        fill="#EA4335"
-                        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-                      />
-                      <path
-                        fill="#4285F4"
-                        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-                      />
-                    </svg>
-                    <span>Sign in with Google</span>
+                    All ({savedProjects.length})
                   </button>
+                  {folderNames.map((folder) => (
+                    <button
+                      key={folder}
+                      type="button"
+                      onClick={() => setWorkspaceFolderFilter(folder)}
+                      className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                        workspaceFolderFilter === folder
+                          ? 'bg-[#F59E0B] text-[#1C1917]'
+                          : 'border border-[#C8BFAF] bg-[#EAE2D3] text-[#1C1917] hover:bg-[#DFD5C3]'
+                      }`}
+                    >
+                      {folder}
+                    </button>
+                  ))}
+                  {savedProjects.some((p) => !(p.clientFolder || '').trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => setWorkspaceFolderFilter('__unfiled__')}
+                      className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                        workspaceFolderFilter === '__unfiled__'
+                          ? 'bg-[#1C1917] text-[#FAF7F2]'
+                          : 'border border-[#C8BFAF] bg-[#EAE2D3] text-[#57534E] hover:bg-[#DFD5C3]'
+                      }`}
+                    >
+                      Unfiled
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!currentUser && savedProjects.length > 0 && (
+                <div className="rounded-xl border border-amber-700/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-950">
+                  Showing builds saved locally in this browser. Sign in with Google above to sync
+                  across devices.
+                </div>
+              )}
+
+              {filteredProjects.length === 0 ? (
+                <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 text-xs text-[#57534E]">
+                  {savedProjects.length === 0 ? (
+                    <>
+                      No saved builds yet. Open Quote Studio and click &ldquo;Save to Workspace&rdquo;.
+                      {!currentUser &&
+                        ' Projects save locally in this browser automatically, or sign in with Google for cloud sync.'}
+                    </>
+                  ) : (
+                    'No projects inside this client folder yet.'
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredProjects.map((p) => {
+                    const soilLabel = SOIL_MAP[p.soilCode]?.label || p.soilCode;
+                    const swapCount = Array.isArray(p.appliedSwaps) ? p.appliedSwaps.length : 0;
+                    const isEditingFolder = editingFolderProjectId === p.id;
+                    return (
+                      <div
+                        key={p.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3.5"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-[#1C1917]">{p.title}</span>
+                            {p.clientFolder && (
+                              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
+                                {p.clientFolder}
+                              </span>
+                            )}
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                p.storageSource === 'cloud'
+                                  ? 'bg-emerald-600/15 text-emerald-800'
+                                  : 'bg-stone-500/15 text-[#57534E]'
+                              }`}
+                            >
+                              {p.storageSource === 'cloud' ? 'Cloud' : 'Local'}
+                            </span>
+                            {swapCount > 0 && (
+                              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                {swapCount} Swap{swapCount === 1 ? '' : 's'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[#57534E]">
+                            {p.countyName} · {soilLabel} · {p.areaLabel}
+                          </div>
+                          {contractorProActive && isEditingFolder && (
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                await updateWorkspaceProjectFolder(
+                                  p.id,
+                                  editingFolderDraft,
+                                  currentUser?.uid || 'guest'
+                                );
+                                setEditingFolderProjectId(null);
+                                showToast('Client folder updated.');
+                              }}
+                              className="flex flex-wrap items-center gap-1.5 pt-1"
+                            >
+                              <input
+                                type="text"
+                                maxLength={60}
+                                value={editingFolderDraft}
+                                onChange={(e) => setEditingFolderDraft(e.target.value)}
+                                placeholder="e.g. Mr. Kamau · Ruaka"
+                                className="rounded-lg border border-[#C8BFAF] bg-[#FAF7F2] px-2 py-1 text-xs text-[#1C1917] focus:border-[#D97706] focus:outline-none"
+                              />
+                              <button
+                                type="submit"
+                                className="rounded-lg bg-[#1C1917] px-2.5 py-1 text-[11px] font-bold text-[#FAF7F2]"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingFolderProjectId(null)}
+                                className="text-[11px] text-[#57534E] hover:underline"
+                              >
+                                Cancel
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-amber-800 font-mono-nums text-sm">
+                            {fmtKsh(p.grandTotalKsh)}
+                          </span>
+                          {contractorProActive && !isEditingFolder && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingFolderProjectId(p.id);
+                                setEditingFolderDraft(p.clientFolder || '');
+                              }}
+                              className="rounded-lg border border-[#C8BFAF] bg-[#F4EFE6] px-2.5 py-1.5 text-[11px] font-bold text-[#1C1917] hover:bg-[#DFD5C3]"
+                            >
+                              {p.clientFolder ? 'Move Folder' : '+ Folder'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleLoadProject(p)}
+                            className="rounded-lg bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#D97706]"
+                          >
+                            Open
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProject(p.id)}
+                            className="rounded-lg border border-[#C8BFAF] bg-[#F4EFE6] p-1.5 text-[#78716C] hover:bg-rose-600/12 hover:text-rose-800 hover:border-rose-700/25"
+                            aria-label={`Delete ${p.title}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
 
-            {/* Recover Purchase Card */}
-            <RecoverPurchaseCard
-              localReceipts={allReceipts}
-              onReceiptsRestored={handleReceiptsRestored}
-              onDownloadToolkit={(kit) => handleDownloadXlsx(kit)}
-              onOpenQuoteStudio={() => navigate('quote')}
-            />
-          </div>
-
-          {/* Saved Building Projects */}
-          <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FolderKanban className="h-4 w-4 text-amber-800" />
-                <h2 className="text-base font-bold text-[#1C1917]">Saved Building Projects</h2>
+            {/* Non-intrusive Registered QS / Stamped BOQ Review Handoff Card */}
+            <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  Cap 525 · Optional Human Verification
+                </div>
+                <h2 className="text-base font-bold text-[#1C1917]">
+                  Need a Stamped BOQ for Bank/County Approval or a Site Visit?
+                </h2>
+                <p className="text-xs text-[#57534E] leading-relaxed max-w-2xl">
+                  Connect with a BORAQS-registered Quantity Surveyor to turn your preliminary BuildSmart
+                  estimate into a tender-ready stamped BOQ or schedule a site audit.
+                </p>
               </div>
               <button
                 type="button"
-                onClick={() => navigate('quote')}
-                className="text-xs font-semibold text-amber-800 hover:underline"
+                onClick={() => setQsModalOpen(true)}
+                className="shrink-0 rounded-xl bg-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#D97706]"
               >
-                + New Quote in Studio
+                Request a BORAQS-Registered QS Review →
               </button>
             </div>
-
-            {!currentUser && savedProjects.length > 0 && (
-              <div className="rounded-xl border border-amber-700/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-950">
-                Showing builds saved locally in this browser. Sign in with Google above to sync
-                across devices.
-              </div>
-            )}
-
-            {savedProjects.length === 0 ? (
-              <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 text-xs text-[#57534E]">
-                No saved builds yet. Open Quote Studio and click &ldquo;Save to Workspace&rdquo;.
-                {!currentUser &&
-                  ' Projects save locally in this browser automatically, or sign in with Google for cloud sync.'}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {savedProjects.map((p) => {
-                  const soilLabel = SOIL_MAP[p.soilCode]?.label || p.soilCode;
-                  const swapCount = Array.isArray(p.appliedSwaps) ? p.appliedSwaps.length : 0;
-                  return (
-                    <div
-                      key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3.5"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-[#1C1917]">{p.title}</span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                              p.storageSource === 'cloud'
-                                ? 'bg-emerald-600/15 text-emerald-800'
-                                : 'bg-stone-500/15 text-[#57534E]'
-                            }`}
-                          >
-                            {p.storageSource === 'cloud' ? 'Cloud' : 'Local'}
-                          </span>
-                          {swapCount > 0 && (
-                            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
-                              {swapCount} Swap{swapCount === 1 ? '' : 's'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-[#57534E]">
-                          {p.countyName} · {soilLabel} · {p.areaLabel}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-amber-800 font-mono-nums text-sm">
-                          {fmtKsh(p.grandTotalKsh)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleLoadProject(p)}
-                          className="rounded-lg bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#D97706]"
-                        >
-                          Open
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProject(p.id)}
-                          className="rounded-lg border border-[#C8BFAF] bg-[#F4EFE6] p-1.5 text-[#78716C] hover:bg-rose-600/12 hover:text-rose-800 hover:border-rose-700/25"
-                          aria-label={`Delete ${p.title}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Non-intrusive Registered QS / Stamped BOQ Review Handoff Card */}
-          <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                Cap 525 · Optional Human Verification
-              </div>
-              <h2 className="text-base font-bold text-[#1C1917]">
-                Need a Stamped BOQ for Bank/County Approval or a Site Visit?
-              </h2>
-              <p className="text-xs text-[#57534E] leading-relaxed max-w-2xl">
-                Connect with a BORAQS-registered Quantity Surveyor to turn your preliminary BuildSmart
-                estimate into a tender-ready stamped BOQ or schedule a site audit.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setQsModalOpen(true)}
-              className="shrink-0 rounded-xl bg-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#D97706]"
-            >
-              Request a BORAQS-Registered QS Review →
-            </button>
-          </div>
-        </section>
-      )}
+          </section>
+        );
+      })()}
 
       {/* VIEW: PRIVACY & TERMS */}
       {view === 'privacy' && (
@@ -4174,6 +4662,10 @@ export default function App() {
       {/* AI Floor Plan Uploader Modal */}
       <FloorPlanUploader
         isOpen={aiUploaderOpen}
+        accountKey={aiQuotaAccountKey}
+        quota={aiQuota}
+        onQuotaChange={setAiQuota}
+        onTriggerTopUp={() => openCheckout('ai-scan-topup-20', checkoutEmail, true)}
         onClose={() => setAiUploaderOpen(false)}
         onApplySpecs={handleApplyAiSpecs}
       />
@@ -4197,20 +4689,30 @@ export default function App() {
         phoneDefault={clientPhone}
         customerNameDefault={currentUser?.displayName || ''}
         partnerRef={partnerRef}
+        hasSingleQuoteAccess={hasSingleQuoteAccess}
+        priorSingleQuoteRef={priorSingleQuoteRef}
+        bundleActive={bundleActive}
         quoteSummary={quoteWhatsAppSummary}
         onClose={() =>
           setCheckoutState((prev) => ({ ...prev, open: false, planSelection: null }))
         }
+        onSwitchProduct={(nextProductId) =>
+          setCheckoutState((prev) => ({
+            ...prev,
+            productId: nextProductId,
+            planSelection: null,
+          }))
+        }
         onPurchaseComplete={handlePurchaseComplete}
         onRedownload={(rec) => {
           if (rec.productId === 'single-quote') {
-            handleDownloadQuotePdf(rec.receiptRef);
+            handleDownloadTotalEstimatePdf(rec.receiptRef);
           } else if (rec.productId === 'trade-material-calc') {
             void handleDownloadXlsx('trade-material-calc');
           } else if (rec.productId === 'home-builder-tracker') {
             void handleDownloadXlsx('home-builder-tracker');
           } else {
-            handleDownloadQuotePdf(rec.receiptRef);
+            handleDownloadTotalEstimatePdf(rec.receiptRef);
           }
         }}
       />

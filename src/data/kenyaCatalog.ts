@@ -27,7 +27,10 @@ export type ProductId =
   | 'single-quote'
   | 'trade-material-calc'
   | 'home-builder-tracker'
-  | 'builder-pass-30d';
+  | 'builder-pass-30d'
+  | 'builder-pass-upgrade'
+  | 'ai-scan-topup-20'
+  | 'contractor-pro-30d';
 
 export interface CountyInfo {
   code: string;
@@ -409,8 +412,23 @@ export const PRODUCTS: Record<
   },
   'builder-pass-30d': {
     id: 'builder-pass-30d',
-    title: 'All-Access Builder Bundle (1-Time)',
+    title: 'All-Access Homeowner Pass (1-Time · 20 AI Scans)',
     priceKsh: 1550,
+  },
+  'builder-pass-upgrade': {
+    id: 'builder-pass-upgrade',
+    title: 'All-Access Homeowner Pass Upgrade (KSh 350 Credit)',
+    priceKsh: 1200,
+  },
+  'ai-scan-topup-20': {
+    id: 'ai-scan-topup-20',
+    title: '+20 AI Floor-Plan Scans Top-Up',
+    priceKsh: 500,
+  },
+  'contractor-pro-30d': {
+    id: 'contractor-pro-30d',
+    title: 'Contractor / QS Pro (30-Day Pass · 100 AI Scans)',
+    priceKsh: 3500,
   },
 };
 

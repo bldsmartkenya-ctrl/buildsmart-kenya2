@@ -47,8 +47,23 @@ const PRODUCT_CATALOG: Record<
   },
   'builder-pass-30d': {
     id: 'builder-pass-30d',
-    title: 'All-Access Builder Bundle (1-Time)',
+    title: 'All-Access Homeowner Pass (1-Time · 20 AI Scans)',
     amountKsh: 1550,
+  },
+  'builder-pass-upgrade': {
+    id: 'builder-pass-upgrade',
+    title: 'All-Access Homeowner Pass Upgrade (KSh 350 Credit)',
+    amountKsh: 1200,
+  },
+  'ai-scan-topup-20': {
+    id: 'ai-scan-topup-20',
+    title: '+20 AI Floor-Plan Scans Top-Up',
+    amountKsh: 500,
+  },
+  'contractor-pro-30d': {
+    id: 'contractor-pro-30d',
+    title: 'Contractor / QS Pro (30-Day Pass · 100 AI Scans)',
+    amountKsh: 3500,
   },
 };
 
@@ -65,11 +80,195 @@ interface PendingPaystackSession {
   createdAt: number;
 }
 
+interface NodeAiQuotaState {
+  accountKey: string;
+  totalGranted: number;
+  used: number;
+  remaining: number;
+  planTier: 'free-trial' | 'homeowner' | 'contractor-pro';
+  proExpiresAt: string | null;
+  creditedRefs: string[];
+  updatedAt: string;
+}
+
 const pendingPaystackSessions = new Map<string, PendingPaystackSession>();
 const verifiedPaystackReceipts = new Map<string, PendingPaystackSession>();
+const aiQuotaStore = new Map<string, NodeAiQuotaState>();
+const aiQuotaAlias = new Map<string, string>();
 const aiScanRateLimits = new Map<string, { count: number; resetAt: number }>();
 const aiChatRateLimits = new Map<string, { count: number; resetAt: number }>();
 const ownerVerifyRateLimits = new Map<string, { count: number; resetAt: number }>();
+
+function normalizeNodeQuotaKey(raw?: string | null): string {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned) return '';
+  if (cleaned.includes('@')) return cleaned.toLowerCase();
+  if (/^[A-Za-z0-9_.-]{6,64}$/.test(cleaned)) return cleaned;
+  return '';
+}
+
+function getNodeScanGrant(productId: string): {
+  scans: number;
+  tier?: 'homeowner' | 'contractor-pro';
+  daysValid?: number;
+} {
+  if (productId === 'contractor-pro-30d') {
+    return { scans: 100, tier: 'contractor-pro', daysValid: 30 };
+  }
+  if (productId === 'builder-pass-30d' || productId === 'builder-pass-upgrade') {
+    return { scans: 20, tier: 'homeowner' };
+  }
+  if (productId === 'ai-scan-topup-20') {
+    return { scans: 20 };
+  }
+  return { scans: 0 };
+}
+
+function getNodeAiQuota(accountKeyRaw: string, extraRefs: string[] = []): NodeAiQuotaState {
+  const key = normalizeNodeQuotaKey(accountKeyRaw);
+  const resolved = (key && aiQuotaAlias.get(key)) || key;
+  let state: NodeAiQuotaState = resolved
+    ? aiQuotaStore.get(resolved) || {
+        accountKey: resolved,
+        totalGranted: 0,
+        used: 0,
+        remaining: 0,
+        planTier: 'free-trial',
+        proExpiresAt: null,
+        creditedRefs: [],
+        updatedAt: new Date().toISOString(),
+      }
+    : {
+        accountKey: '',
+        totalGranted: 0,
+        used: 0,
+        remaining: 0,
+        planTier: 'free-trial',
+        proExpiresAt: null,
+        creditedRefs: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+  if (resolved) {
+    for (const rec of verifiedPaystackReceipts.values()) {
+      if (rec.email.toLowerCase() === resolved || rec.reference === resolved || extraRefs.includes(rec.reference)) {
+        if (getNodeScanGrant(rec.productId).scans > 0 && !state.creditedRefs.includes(rec.reference)) {
+          state = creditNodeAiScans(rec);
+        }
+      }
+    }
+  }
+
+  return state;
+}
+
+function creditNodeAiScans(receipt: PendingPaystackSession): NodeAiQuotaState {
+  const grant = getNodeScanGrant(receipt.productId);
+  const accountKey =
+    normalizeNodeQuotaKey(receipt.email) || normalizeNodeQuotaKey(receipt.reference);
+  if (!accountKey || grant.scans <= 0) {
+    return getNodeAiQuota(accountKey);
+  }
+  if (receipt.reference && receipt.reference !== accountKey) {
+    aiQuotaAlias.set(receipt.reference, accountKey);
+  }
+  const existing = aiQuotaStore.get(accountKey) || {
+    accountKey,
+    totalGranted: 0,
+    used: 0,
+    remaining: 0,
+    planTier: 'free-trial' as const,
+    proExpiresAt: null,
+    creditedRefs: [],
+    updatedAt: new Date().toISOString(),
+  };
+  if (existing.creditedRefs.includes(receipt.reference)) {
+    return existing;
+  }
+
+  const nextGranted = existing.totalGranted + grant.scans;
+  let nextTier = existing.planTier;
+  let nextProExpires = existing.proExpiresAt;
+  if (grant.tier === 'contractor-pro') {
+    nextTier = 'contractor-pro';
+    const baseTime =
+      nextProExpires && new Date(nextProExpires).getTime() > Date.now()
+        ? new Date(nextProExpires).getTime()
+        : Date.now();
+    nextProExpires = new Date(baseTime + (grant.daysValid || 30) * 24 * 60 * 60 * 1000).toISOString();
+  } else if (grant.tier === 'homeowner' && nextTier !== 'contractor-pro') {
+    nextTier = 'homeowner';
+  }
+
+  const updated: NodeAiQuotaState = {
+    accountKey,
+    totalGranted: nextGranted,
+    used: existing.used,
+    remaining: Math.max(0, nextGranted - existing.used),
+    planTier: nextTier,
+    proExpiresAt: nextProExpires,
+    creditedRefs: [receipt.reference, ...existing.creditedRefs].slice(0, 60),
+    updatedAt: new Date().toISOString(),
+  };
+  aiQuotaStore.set(accountKey, updated);
+  return updated;
+}
+
+function consumeNodeAiScan(accountKeyRaw: string): { allowed: boolean; quota: NodeAiQuotaState } {
+  const state = getNodeAiQuota(accountKeyRaw);
+  if (!state.accountKey || state.totalGranted <= 0) {
+    return { allowed: true, quota: state };
+  }
+  if (state.remaining <= 0) {
+    return { allowed: false, quota: state };
+  }
+  const updated: NodeAiQuotaState = {
+    ...state,
+    used: state.used + 1,
+    remaining: Math.max(0, state.totalGranted - (state.used + 1)),
+    updatedAt: new Date().toISOString(),
+  };
+  aiQuotaStore.set(state.accountKey, updated);
+  return { allowed: true, quota: updated };
+}
+
+async function hasVerifiedSingleQuoteNode(email: string, priorReceiptRef?: string): Promise<boolean> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanRef = String(priorReceiptRef || '').trim();
+  for (const r of verifiedPaystackReceipts.values()) {
+    if (
+      r.productId === 'single-quote' &&
+      ((cleanEmail && r.email.toLowerCase() === cleanEmail) || (cleanRef && r.reference === cleanRef))
+    ) {
+      return true;
+    }
+  }
+  const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+  if (cleanRef && /^[A-Za-z0-9_.-]{6,64}$/.test(cleanRef) && paystackSecret) {
+    try {
+      const psResp = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(cleanRef)}`,
+        { headers: { Authorization: `Bearer ${paystackSecret}` } }
+      );
+      const psJson = (await psResp.json()) as {
+        status?: boolean;
+        data?: { status?: string; currency?: string; amount?: number; metadata?: { productId?: string } };
+      };
+      if (
+        psResp.ok &&
+        psJson.status &&
+        psJson.data?.status === 'success' &&
+        psJson.data.currency === 'KES' &&
+        (psJson.data.metadata?.productId === 'single-quote' || (psJson.data.amount || 0) >= 35000)
+      ) {
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return false;
+}
 
 const OWNER_SESSION_SECRET =
   process.env.ADMIN_SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
@@ -184,6 +383,7 @@ async function startServer() {
             createdAt: existing?.createdAt || Date.now(),
           };
           verifiedPaystackReceipts.set(ref, record);
+          creditNodeAiScans(record);
         }
 
         return res.status(200).json({ received: true });
@@ -420,11 +620,31 @@ async function startServer() {
         rl.count += 1;
       }
 
-      const { fileDataBase64, mimeType, fileName } = req.body as {
+      const { fileDataBase64, mimeType, fileName, accountKey, email, receiptRef } = req.body as {
         fileDataBase64?: string;
         mimeType?: string;
         fileName?: string;
+        accountKey?: string;
+        email?: string;
+        receiptRef?: string;
       };
+
+      const quotaKey =
+        normalizeNodeQuotaKey(accountKey) ||
+        normalizeNodeQuotaKey(email) ||
+        normalizeNodeQuotaKey(receiptRef);
+
+      if (quotaKey) {
+        const preQuota = getNodeAiQuota(quotaKey);
+        if (preQuota.totalGranted > 0 && preQuota.remaining <= 0) {
+          return res.status(402).json({
+            error:
+              'You have used all included AI floor-plan scans on this pass. Top up +20 scans for KSh 500 to continue scanning—manual Quote Studio tools remain unlimited.',
+            quotaExhausted: true,
+            quota: preQuota,
+          });
+        }
+      }
 
       const allowedMimeTypes = new Set([
         'image/png',
@@ -453,7 +673,9 @@ async function startServer() {
       }
 
       if (!process.env.GEMINI_API_KEY) {
-        return res.json(inferKenyanFloorPlan(fileName, cleanBase64, approxBytes));
+        const fallback = inferKenyanFloorPlan(fileName, cleanBase64, approxBytes);
+        const consumed = quotaKey ? consumeNodeAiScan(quotaKey) : null;
+        return res.json(consumed ? { ...fallback, quota: consumed.quota } : fallback);
       }
 
       try {
@@ -534,6 +756,7 @@ Extract layout details matching the requested JSON schema:
           ? parsed.overall_confidence
           : 'Medium';
 
+        const consumed = quotaKey ? consumeNodeAiScan(quotaKey) : null;
         return res.json({
           houseType,
           bedrooms: Math.max(1, Math.min(8, Math.round(Number(parsed.bedrooms) || 3))),
@@ -547,10 +770,13 @@ Extract layout details matching the requested JSON schema:
           structuralNotes: String(
             parsed.summary_note || 'Extracted room layout ready for Space Builder.'
           ).slice(0, 320),
+          ...(consumed ? { quota: consumed.quota } : {}),
         });
       } catch (geminiErr) {
         console.warn('Gemini floor plan scan error, using Kenyan heuristic fallback:', geminiErr);
-        return res.json(inferKenyanFloorPlan(fileName, cleanBase64, approxBytes));
+        const fallback = inferKenyanFloorPlan(fileName, cleanBase64, approxBytes);
+        const consumed = quotaKey ? consumeNodeAiScan(quotaKey) : null;
+        return res.json(consumed ? { ...fallback, quota: consumed.quota } : fallback);
       }
     } catch {
       return res.json(inferKenyanFloorPlan(req.body?.fileName, req.body?.fileDataBase64));
@@ -890,15 +1116,38 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
     });
   });
 
+  app.get('/api/ai-quota', (req, res) => {
+    const rawKey = String(req.query.accountKey || req.query.email || '').trim();
+    const refs = String(req.query.receiptRefs || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const key = normalizeNodeQuotaKey(rawKey) || normalizeNodeQuotaKey(refs[0]);
+    return res.json({ quota: getNodeAiQuota(key, refs) });
+  });
+
+  app.post('/api/ai-quota', (req, res) => {
+    const body = (req.body || {}) as {
+      accountKey?: string;
+      email?: string;
+      receiptRefs?: string[];
+    };
+    const rawKey = String(body.accountKey || body.email || '').trim();
+    const refs = Array.isArray(body.receiptRefs) ? body.receiptRefs : [];
+    const key = normalizeNodeQuotaKey(rawKey) || normalizeNodeQuotaKey(refs[0]);
+    return res.json({ quota: getNodeAiQuota(key, refs) });
+  });
+
   app.post('/api/paystack/initialize', async (req, res) => {
     try {
-      const { productId, email, phone, channel, partnerRef, flow } = req.body as {
+      const { productId, email, phone, channel, partnerRef, flow, priorReceiptRef } = req.body as {
         productId?: string;
         email?: string;
         phone?: string;
         channel?: 'all' | 'card' | 'mobile_money' | 'mpesa';
         partnerRef?: string;
         flow?: 'inline' | 'redirect' | 'stk_push';
+        priorReceiptRef?: string;
       };
 
       const product = PRODUCT_CATALOG[String(productId || '')];
@@ -911,6 +1160,16 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         return res.status(400).json({
           error: 'Enter a valid email address for your Paystack receipt.',
         });
+      }
+
+      if (product.id === 'builder-pass-upgrade') {
+        const eligible = await hasVerifiedSingleQuoteNode(cleanEmail, priorReceiptRef);
+        if (!eligible) {
+          return res.status(403).json({
+            error:
+              'We could not verify a prior KSh 350 receipt on that email or browser. Enter the email you used for your KSh 350 quote, or choose the KSh 1,550 All-Access Pass.',
+          });
+        }
       }
 
       const requestedChannel = channel || 'all';
@@ -1306,6 +1565,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         };
         verifiedPaystackReceipts.set(cleanRef, verifiedRecord);
         pendingPaystackSessions.delete(cleanRef);
+        const updatedQuota = creditNodeAiScans(verifiedRecord);
 
         return res.json({
           verified: true,
@@ -1316,6 +1576,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           productTitle: verifiedRecord.productTitle,
           amountKsh: verifiedRecord.amountKsh,
           paymentMethod: verifiedRecord.paymentMethod,
+          quota: updatedQuota,
         });
       }
 
@@ -1326,7 +1587,9 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
       }
 
       pendingPaystackSessions.delete(cleanRef);
-      verifiedPaystackReceipts.set(cleanRef, { ...session, verified: true });
+      const verifiedPreview = { ...session, verified: true };
+      verifiedPaystackReceipts.set(cleanRef, verifiedPreview);
+      const updatedQuota = creditNodeAiScans(verifiedPreview);
 
       return res.json({
         verified: true,
@@ -1337,6 +1600,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         productTitle: session.productTitle,
         amountKsh: session.amountKsh,
         paymentMethod: session.paymentMethod,
+        quota: updatedQuota,
       });
     } catch (error) {
       const message =

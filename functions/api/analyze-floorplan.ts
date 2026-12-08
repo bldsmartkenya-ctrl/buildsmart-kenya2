@@ -1,4 +1,11 @@
-import { getKvNamespace, jsonResponse, type CfPagesContext } from './_shared';
+import {
+  consumeAiScanEdge,
+  getAiQuotaEdge,
+  getKvNamespace,
+  jsonResponse,
+  normalizeQuotaAccountKey,
+  type CfPagesContext,
+} from './_shared';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_SCANS_PER_HOUR = 10;
@@ -203,9 +210,31 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       fileDataBase64?: string;
       mimeType?: string;
       fileName?: string;
+      accountKey?: string;
+      email?: string;
+      receiptRef?: string;
     };
 
     clientFileName = body.fileName || 'drawing';
+    const quotaKey =
+      normalizeQuotaAccountKey(body.accountKey) ||
+      normalizeQuotaAccountKey(body.email) ||
+      normalizeQuotaAccountKey(body.receiptRef);
+
+    if (quotaKey) {
+      const preQuota = await getAiQuotaEdge(context.env, quotaKey);
+      if (preQuota.totalGranted > 0 && preQuota.remaining <= 0) {
+        return jsonResponse(
+          {
+            error:
+              'You have used all included AI floor-plan scans on this pass. Top up +20 scans for KSh 500 to continue scanning—manual Quote Studio tools remain unlimited.',
+            quotaExhausted: true,
+            quota: preQuota,
+          },
+          402
+        );
+      }
+    }
 
     const allowedMimeTypes = new Set([
       'image/png',
@@ -235,7 +264,8 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
     const apiKey = context.env.GEMINI_API_KEY;
     if (!apiKey) {
       const fallback = inferDynamicKenyanFloorPlan(clientFileName, cleanBase64, approxBytes);
-      return jsonResponse(fallback);
+      const consumed = quotaKey ? await consumeAiScanEdge(context.env, quotaKey) : null;
+      return jsonResponse(consumed ? { ...fallback, quota: consumed.quota } : fallback);
     }
 
     const model = context.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -317,7 +347,8 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
 
     if (!geminiResp.ok) {
       const fallback = inferDynamicKenyanFloorPlan(clientFileName, cleanBase64, approxBytes);
-      return jsonResponse(fallback);
+      const consumed = quotaKey ? await consumeAiScanEdge(context.env, quotaKey) : null;
+      return jsonResponse(consumed ? { ...fallback, quota: consumed.quota } : fallback);
     }
 
     const rawText = geminiJson.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
@@ -342,6 +373,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       ? parsed.overall_confidence
       : 'Medium';
 
+    const consumed = quotaKey ? await consumeAiScanEdge(context.env, quotaKey) : null;
     return jsonResponse({
       houseType,
       bedrooms: Math.max(1, Math.min(8, Math.round(Number(parsed.bedrooms) || 3))),
@@ -355,6 +387,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       structuralNotes: String(
         parsed.summary_note || 'Extracted room layout ready for Space Builder.'
       ).slice(0, 320),
+      ...(consumed ? { quota: consumed.quota } : {}),
     });
   } catch (_err) {
     const fallback = inferDynamicKenyanFloorPlan(clientFileName, cleanBase64, approxBytes);

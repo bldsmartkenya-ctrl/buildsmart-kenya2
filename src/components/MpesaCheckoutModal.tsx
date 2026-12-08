@@ -10,7 +10,7 @@ import {
 import { BRAND_CONFIG } from '../config/brand';
 import { fmtKsh, PRODUCTS, type ProductId } from '../data/kenyaCatalog';
 import { ensurePaystackPopLoaded, fetchRuntimeConfig } from '../lib/paystackInline';
-import type { PricingPlanSelection } from '../types/pricing';
+import type { AiScanQuotaInfo, PricingPlanSelection } from '../types/pricing';
 import type { QuoteWhatsAppSummary } from '../lib/whatsappShare';
 import { WhatsAppQuoteActions } from './WhatsAppQuoteActions';
 
@@ -34,6 +34,7 @@ export interface VerifiedPurchaseResult {
   productTitle: string;
   amountKsh: number;
   paymentMethod: 'mpesa' | 'card';
+  quota?: AiScanQuotaInfo;
 }
 
 interface MpesaCheckoutModalProps {
@@ -44,8 +45,12 @@ interface MpesaCheckoutModalProps {
   phoneDefault?: string;
   customerNameDefault?: string;
   partnerRef?: string;
+  hasSingleQuoteAccess?: boolean;
+  priorSingleQuoteRef?: string;
+  bundleActive?: boolean;
   quoteSummary?: QuoteWhatsAppSummary;
   onClose: () => void;
+  onSwitchProduct?: (nextProductId: ProductId) => void;
   onPurchaseComplete: (receipt: VerifiedPurchaseResult) => Promise<void> | void;
   onRedownload?: (receipt: VerifiedPurchaseResult) => void;
 }
@@ -58,13 +63,18 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
   phoneDefault = '',
   customerNameDefault = '',
   partnerRef,
+  hasSingleQuoteAccess = false,
+  priorSingleQuoteRef = '',
+  bundleActive = false,
   quoteSummary,
   onClose,
+  onSwitchProduct,
   onPurchaseComplete,
   onRedownload,
 }) => {
   const [email, setEmail] = useState(emailDefault);
   const [phone, setPhone] = useState(phoneDefault);
+  const [manualPriorRef, setManualPriorRef] = useState(priorSingleQuoteRef);
 
   const [runtimePublicKey, setRuntimePublicKey] = useState('');
   const [stkPushSession, setStkPushSession] = useState<{
@@ -94,6 +104,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     if (!isOpen) return;
     setEmail(emailDefault || '');
     setPhone(phoneDefault || '');
+    setManualPriorRef(priorSingleQuoteRef || '');
     setError(null);
     setStkPushSession(null);
     setHostedSession(null);
@@ -110,7 +121,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, emailDefault, phoneDefault, productId]);
+  }, [isOpen, emailDefault, phoneDefault, priorSingleQuoteRef, productId]);
 
   const verifyReferenceAndUnlock = async (reference: string, silent = false) => {
     if (!silent) {
@@ -137,6 +148,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         productTitle?: string;
         amountKsh?: number;
         paymentMethod?: 'mpesa' | 'card';
+        quota?: AiScanQuotaInfo;
         error?: string;
       };
       if (!resp.ok || !data.verified) {
@@ -155,6 +167,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         productTitle: data.productTitle || product.title,
         amountKsh: Number(data.amountKsh) || product.priceKsh,
         paymentMethod: data.paymentMethod || inferredMethod,
+        quota: data.quota,
       };
 
       await onPurchaseComplete(result);
@@ -221,6 +234,8 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
       return;
     }
 
+    const effectivePriorRef = (manualPriorRef || priorSingleQuoteRef || '').trim();
+
     setLoading(true);
     try {
       const resp = await fetch('/api/paystack/initialize', {
@@ -232,6 +247,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           phone: cleanPhone || undefined,
           channel: cleanPhone ? 'mobile_money' : 'all',
           partnerRef: partnerRef || undefined,
+          priorReceiptRef: productId === 'builder-pass-upgrade' ? effectivePriorRef || undefined : undefined,
           flow: cleanPhone ? 'stk_push' : 'inline',
         }),
       });
@@ -542,6 +558,43 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
               </div>
             ) : !previewSession ? (
               <form onSubmit={handlePaySubmit} className="space-y-4">
+                {productId === 'single-quote' &&
+                  hasSingleQuoteAccess &&
+                  !bundleActive &&
+                  onSwitchProduct && (
+                    <div className="rounded-xl border border-amber-700/30 bg-amber-500/12 p-3.5 space-y-2">
+                      <div className="text-xs font-bold text-amber-950">
+                        Already paid KSh 350? Upgrade to All-Access for KSh 1,200
+                      </div>
+                      <p className="text-xs text-[#44403C] leading-snug">
+                        Get unlimited manual Quote Studio PDFs, both offline Excel trackers, and 20
+                        AI floor-plan scans instead of paying KSh 350 again.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onSwitchProduct('builder-pass-upgrade')}
+                        className="w-full rounded-lg bg-[#1C1917] px-3 py-2 text-xs font-bold text-[#FAF7F2] hover:bg-[#33302E] transition"
+                      >
+                        Switch to All-Access Upgrade (KSh 1,200) →
+                      </button>
+                    </div>
+                  )}
+
+                {productId === 'builder-pass-upgrade' && (
+                  <div>
+                    <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
+                      Prior Single Quote Receipt Ref (Optional if same email)
+                    </label>
+                    <input
+                      type="text"
+                      value={manualPriorRef}
+                      onChange={(e) => setManualPriorRef(e.target.value)}
+                      placeholder="Auto-checked by your email or enter e.g. BSK-PS-..."
+                      className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2 text-sm font-mono-nums text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                    />
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                     M-Pesa Phone Number (for STK Push prompt)

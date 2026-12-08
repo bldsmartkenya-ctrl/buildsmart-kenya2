@@ -1,4 +1,5 @@
 import {
+  hasVerifiedSingleQuoteEdge,
   jsonResponse,
   normalizeKenyanPhone,
   PRODUCT_CATALOG,
@@ -15,6 +16,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       channel?: 'all' | 'card' | 'mobile_money' | 'mpesa';
       partnerRef?: string;
       flow?: 'inline' | 'redirect' | 'stk_push';
+      priorReceiptRef?: string;
     };
 
     const product = PRODUCT_CATALOG[String(body.productId || '')];
@@ -25,6 +27,23 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
     const cleanEmail = String(body.email || '').trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return jsonResponse({ error: 'Enter a valid email address for your Paystack receipt.' }, 400);
+    }
+
+    if (product.id === 'builder-pass-upgrade') {
+      const eligible = await hasVerifiedSingleQuoteEdge(
+        context.env,
+        cleanEmail,
+        body.priorReceiptRef
+      );
+      if (!eligible) {
+        return jsonResponse(
+          {
+            error:
+              'We could not verify a prior KSh 350 receipt on that email or browser. Enter the email you used for your KSh 350 quote, or choose the KSh 1,550 All-Access Pass.',
+          },
+          403
+        );
+      }
     }
 
     const requestedChannel = body.channel || 'all';

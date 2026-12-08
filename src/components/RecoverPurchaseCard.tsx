@@ -146,8 +146,12 @@ export const RecoverPurchaseCard: React.FC<RecoverPurchaseCardProps> = ({
                     onClick={onOpenQuoteStudio}
                     className="rounded-lg border border-emerald-700/25 bg-emerald-600/12 px-3 py-1.5 text-sm font-bold text-emerald-800 hover:bg-emerald-600/20 whitespace-nowrap shrink-0 transition"
                   >
-                    {rec.productId === 'builder-pass-30d'
-                      ? 'Builder Pass Restored ✓'
+                    {rec.productId === 'builder-pass-30d' || rec.productId === 'builder-pass-upgrade'
+                      ? 'All-Access Pass Restored ✓'
+                      : rec.productId === 'contractor-pro-30d'
+                      ? 'Contractor Pro Restored ✓'
+                      : rec.productId === 'ai-scan-topup-20'
+                      ? '+20 AI Scans Restored ✓'
                       : 'Verified Quote ✓'}
                   </button>
                 )}

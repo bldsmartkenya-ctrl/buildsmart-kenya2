@@ -77,14 +77,14 @@ export const HomeFaqSection: React.FC = () => {
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => toggleIndex(idx)}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left hover:bg-[#FAF7F2]/80 transition-colors"
+                className="flex w-full items-center justify-between gap-4 px-4 py-3 sm:py-3.5 text-left hover:bg-[#FAF7F2]/80 transition-colors"
               >
-                <span className="text-sm sm:text-base font-bold text-[#1C1917] min-w-0">
-                  <span className="font-mono-nums text-[#B45309] mr-2">{item.index}</span>
+                <span className="text-xs sm:text-sm font-bold text-[#1C1917] min-w-0">
+                  <span className="font-mono-nums text-[#B45309] mr-1.5">{item.index}</span>
                   {item.question}
                 </span>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="hidden md:inline text-xs font-medium text-[#57534E]">
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="hidden md:inline text-[11px] font-medium text-[#57534E]">
                     {item.topic}
                   </span>
                   <ChevronDown
@@ -95,8 +95,8 @@ export const HomeFaqSection: React.FC = () => {
                 </div>
               </button>
               {isOpen && (
-                <div className="px-5 pb-4 pt-2 border-t border-[#E7E0D5] bg-[#FAF7F2]">
-                  <p className="text-sm text-[#44403C] leading-relaxed max-w-4xl">
+                <div className="px-4 pb-3 pt-2 border-t border-[#E7E0D5] bg-[#FAF7F2]">
+                  <p className="text-xs sm:text-sm text-[#44403C] leading-relaxed max-w-4xl">
                     {item.answer}
                   </p>
                 </div>

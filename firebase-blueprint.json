@@ -25,6 +25,14 @@
         "bundleReceiptRef": { "type": "string", "maxLength": 64 },
         "role": { "type": "string", "enum": ["customer", "vendor", "contractor"] },
         "businessName": { "type": "string", "maxLength": 120 },
+        "companySubtitle": { "type": "string", "maxLength": 120 },
+        "companyLogoDataUrl": {
+          "type": "string",
+          "maxLength": 120000,
+          "pattern": "^(|data:image\\/(png|jpeg);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "contractorProExpiresAt": { "type": "string", "maxLength": 40 },
+        "contractorProReceiptRef": { "type": "string", "maxLength": 64 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -56,6 +64,7 @@
         "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "clientFolder": { "type": "string", "maxLength": 60 },
         "mode": { "type": "string", "minLength": 2, "maxLength": 32 },
         "countyCode": { "type": "string", "minLength": 2, "maxLength": 12 },
         "countyName": { "type": "string", "minLength": 2, "maxLength": 60 },
@@ -129,7 +138,18 @@
         "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "receiptRef": { "type": "string", "minLength": 6, "maxLength": 64 },
         "email": { "type": "string", "minLength": 3, "maxLength": 160 },
-        "productId": { "type": "string", "enum": ["single-quote", "trade-material-calc", "home-builder-tracker", "builder-pass-30d"] },
+        "productId": {
+          "type": "string",
+          "enum": [
+            "single-quote",
+            "trade-material-calc",
+            "home-builder-tracker",
+            "builder-pass-30d",
+            "builder-pass-upgrade",
+            "ai-scan-topup-20",
+            "contractor-pro-30d"
+          ]
+        },
         "productTitle": { "type": "string", "minLength": 3, "maxLength": 140 },
         "amountKsh": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["mpesa", "card"] },

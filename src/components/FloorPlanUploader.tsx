@@ -1,36 +1,56 @@
 import React, { useState } from 'react';
 import { Check, Edit3, FileUp, Loader2, Sparkles, WifiOff, X } from 'lucide-react';
-import type { FinishTierId, HouseTypeId, LivingSizeId, RoofTypeId } from '../data/kenyaCatalog';
+import type { HouseTypeId, RoofTypeId } from '../data/kenyaCatalog';
 import { inferDynamicKenyanFloorPlan, type FloorPlanExtraction } from '../lib/floorPlanAnalysis';
 import { useOnlineStatus } from '../lib/pwa';
+import type { AiScanQuotaInfo } from '../types/pricing';
 
 export type { ExtractionConfidence, FloorPlanExtraction } from '../lib/floorPlanAnalysis';
 
 interface FloorPlanUploaderProps {
   isOpen: boolean;
+  accountKey?: string;
+  quota?: AiScanQuotaInfo | null;
+  onQuotaChange?: (nextQuota: AiScanQuotaInfo) => void;
+  onTriggerTopUp?: () => void;
   onClose: () => void;
   onApplySpecs: (specs: FloorPlanExtraction) => void;
 }
 
 export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
   isOpen,
+  accountKey,
+  quota = null,
+  onQuotaChange,
+  onTriggerTopUp,
   onClose,
   onApplySpecs,
 }) => {
   const isOnline = useOnlineStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quotaExhausted, setQuotaExhausted] = useState(false);
   const [result, setResult] = useState<FloorPlanExtraction | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
 
   if (!isOpen) return null;
 
+  const isOutOfScans = Boolean(
+    quotaExhausted || (quota && quota.totalGranted > 0 && quota.remaining <= 0)
+  );
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (isOutOfScans) {
+      setError('You have used all included AI floor-plan scans on your pass.');
+      return;
+    }
+
     setError(null);
+    setQuotaExhausted(false);
     setFileName(file.name);
     setIsEditing(false);
 
@@ -60,6 +80,7 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
             fileDataBase64: base64,
             mimeType: file.type || 'image/png',
             fileName: file.name,
+            accountKey: accountKey || undefined,
           }),
         });
 
@@ -69,6 +90,19 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
           data = JSON.parse(rawText);
         } catch {
           // If response is not JSON
+        }
+
+        if (data?.quota && onQuotaChange) {
+          onQuotaChange(data.quota as AiScanQuotaInfo);
+        }
+
+        if (resp.status === 402 || data?.quotaExhausted) {
+          setQuotaExhausted(true);
+          setError(
+            data?.error ||
+              'You have used all included AI floor-plan scans. Top up +20 scans for KSh 500 — manual Quote Studio PDFs & Excel remain unlimited.'
+          );
+          return;
         }
 
         if (!resp.ok || !data || data.error) {
@@ -110,7 +144,6 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
   ) => {
     if (!result) return;
     const next = { ...result, [key]: val };
-    // Auto-align bathrooms and living size if bedrooms changes
     if (key === 'bedrooms') {
       const beds = Number(val);
       next.bathrooms = beds >= 4 ? 3 : beds >= 3 ? 2 : 1;
@@ -145,21 +178,34 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
       aria-labelledby="floorplan-title"
     >
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-6 text-[#1C1917] shadow-2xl space-y-4">
-        <div className="flex items-center justify-between border-b border-[#D6CEC0] pb-3">
+        <div className="flex items-center justify-between gap-2 border-b border-[#D6CEC0] pb-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-amber-800" />
+            <Sparkles className="h-4 w-4 text-amber-800 shrink-0" />
             <h3 id="floorplan-title" className="text-base font-bold text-[#1C1917]">
               Upload Floor Plan (PDF or WhatsApp Photo)
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-[#78716C] hover:bg-[#EAE2D3] hover:text-[#1C1917]"
-            aria-label="Close Floor Plan modal"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {quota && quota.totalGranted > 0 && (
+              <span
+                className={`rounded-md border px-2 py-0.5 text-[11px] font-bold font-mono-nums tabular-nums whitespace-nowrap ${
+                  isOutOfScans
+                    ? 'border-rose-700/25 bg-rose-600/10 text-rose-800'
+                    : 'border-amber-700/25 bg-amber-500/15 text-amber-900'
+                }`}
+              >
+                {quota.remaining}/{quota.totalGranted} AI Scans Left
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-[#78716C] hover:bg-[#EAE2D3] hover:text-[#1C1917]"
+              aria-label="Close Floor Plan modal"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <p className="text-sm text-[#44403C] font-medium leading-relaxed">
@@ -175,44 +221,72 @@ export const FloorPlanUploader: React.FC<FloorPlanUploaderProps> = ({
           </div>
         )}
 
-        <label
-          className={`flex flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center transition ${
-            loading
-              ? 'cursor-not-allowed border-[#D6CEC0] bg-[#EAE2D3] opacity-60'
-              : 'cursor-pointer border-[#C8BFAF] bg-[#EAE2D3] hover:border-[#D97706] hover:bg-[#E3DAC9]'
-          }`}
-        >
-          {loading ? (
-            <>
-              <Loader2 className="h-7 w-7 animate-spin text-amber-800 mb-2" />
-              <span className="text-sm font-bold text-[#1C1917]">
-                Scanning {fileName || 'floor plan'}...
-              </span>
-            </>
-          ) : (
-            <>
-              <FileUp className="h-7 w-7 text-amber-800 mb-2" />
-              <span className="text-sm font-bold text-[#1C1917]">
-                Click to Upload Floor Plan (PNG, JPG, PDF)
-              </span>
-              <span className="text-xs text-[#57534E] mt-1">
-                {fileName ? `Last selected: ${fileName}` : 'Up to 5 MB drawing (10 scans/hr)'}
-              </span>
-            </>
-          )}
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp,application/pdf"
-            className="hidden"
-            onClick={(e) => {
-              (e.currentTarget as HTMLInputElement).value = '';
-            }}
-            onChange={handleFileChange}
-            disabled={loading}
-          />
-        </label>
+        {isOutOfScans ? (
+          <div className="rounded-xl border border-amber-700/30 bg-amber-500/12 p-4 space-y-3">
+            <div className="text-sm font-bold text-[#1C1917]">
+              {quota?.remaining ?? 0}/{quota?.totalGranted ?? 20} AI Floor-Plan Scans Remaining
+            </div>
+            <p className="text-xs text-[#44403C] leading-relaxed">
+              You have used all included AI floor-plan scans. Your manual Quote Studio PDFs, all 12
+              trade calculators, and offline Excel trackers remain completely unlimited.
+            </p>
+            {onTriggerTopUp && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onTriggerTopUp();
+                }}
+                className="w-full rounded-xl bg-[#F59E0B] px-4 py-2.5 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] transition shadow-sm"
+              >
+                +20 AI Floor-Plan Scans Top-Up — KSh 500
+              </button>
+            )}
+          </div>
+        ) : (
+          <label
+            className={`flex flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center transition ${
+              loading
+                ? 'cursor-not-allowed border-[#D6CEC0] bg-[#EAE2D3] opacity-60'
+                : 'cursor-pointer border-[#C8BFAF] bg-[#EAE2D3] hover:border-[#D97706] hover:bg-[#E3DAC9]'
+            }`}
+          >
+            {loading ? (
+              <>
+                <Loader2 className="h-7 w-7 animate-spin text-amber-800 mb-2" />
+                <span className="text-sm font-bold text-[#1C1917]">
+                  Scanning {fileName || 'floor plan'}...
+                </span>
+              </>
+            ) : (
+              <>
+                <FileUp className="h-7 w-7 text-amber-800 mb-2" />
+                <span className="text-sm font-bold text-[#1C1917]">
+                  Click to Upload Floor Plan (PNG, JPG, PDF)
+                </span>
+                <span className="text-xs text-[#57534E] mt-1">
+                  {fileName
+                    ? `Last selected: ${fileName}`
+                    : quota && quota.totalGranted > 0
+                    ? `Up to 5 MB drawing · ${quota.remaining}/${quota.totalGranted} scans left`
+                    : 'Up to 5 MB drawing (10 scans/hr)'}
+                </span>
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              className="hidden"
+              onClick={(e) => {
+                (e.currentTarget as HTMLInputElement).value = '';
+              }}
+              onChange={handleFileChange}
+              disabled={loading}
+            />
+          </label>
+        )}
 
-        {error && (
+        {error && !isOutOfScans && (
           <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3.5 py-2.5 text-xs text-rose-800">
             {error}
           </div>

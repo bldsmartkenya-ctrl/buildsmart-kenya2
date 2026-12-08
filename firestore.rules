@@ -47,7 +47,9 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'displayName', 'county', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'displayName', 'county', 'bundleActive', 'bundleReceiptRef',
-          'role', 'businessName', 'createdAt', 'updatedAt'
+          'role', 'businessName', 'companySubtitle', 'companyLogoDataUrl',
+          'contractorProExpiresAt', 'contractorProReceiptRef',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == userId
@@ -61,6 +63,14 @@ service cloud.firestore {
         && (!('bundleReceiptRef' in data) || (data.bundleReceiptRef is string && data.bundleReceiptRef.size() <= 64))
         && (!('role' in data) || data.role in ['customer', 'vendor', 'contractor'])
         && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
+        && (!('companySubtitle' in data) || (data.companySubtitle is string && data.companySubtitle.size() <= 120))
+        && (!('companyLogoDataUrl' in data) || (
+          data.companyLogoDataUrl is string &&
+          data.companyLogoDataUrl.size() <= 120000 &&
+          (data.companyLogoDataUrl == '' || data.companyLogoDataUrl.matches('^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$'))
+        ))
+        && (!('contractorProExpiresAt' in data) || (data.contractorProExpiresAt is string && data.contractorProExpiresAt.size() <= 40))
+        && (!('contractorProReceiptRef' in data) || (data.contractorProReceiptRef is string && data.contractorProReceiptRef.size() <= 64))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -87,7 +97,7 @@ service cloud.firestore {
           'grandTotalKsh', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'ownerUid', 'userId', 'title', 'mode', 'countyCode', 'countyName',
+          'id', 'ownerUid', 'userId', 'title', 'clientFolder', 'mode', 'countyCode', 'countyName',
           'soilCode', 'roofType', 'finishTier', 'houseType', 'bedrooms',
           'bathrooms', 'livingSize', 'includeMep', 'singleTradeQty',
           'areaLabel', 'substructureKsh', 'superstructureKsh', 'mepKsh',
@@ -100,6 +110,7 @@ service cloud.firestore {
         && isValidId(data.ownerUid)
         && (!('userId' in data) || (isValidId(data.userId) && data.userId == data.ownerUid))
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && (!('clientFolder' in data) || (data.clientFolder is string && data.clientFolder.size() <= 60))
         && data.mode is string && data.mode.size() >= 2 && data.mode.size() <= 32
         && data.countyCode is string && data.countyCode.size() >= 2 && data.countyCode.size() <= 12
         && data.countyName is string && data.countyName.size() >= 2 && data.countyName.size() <= 60
@@ -258,14 +269,25 @@ service cloud.firestore {
         && isValidId(data.ownerUid)
         && data.receiptRef is string && data.receiptRef.size() >= 6 && data.receiptRef.size() <= 64
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
-        && data.productId in ['single-quote', 'trade-material-calc', 'home-builder-tracker', 'builder-pass-30d']
+        && data.productId in [
+          'single-quote',
+          'trade-material-calc',
+          'home-builder-tracker',
+          'builder-pass-30d',
+          'builder-pass-upgrade',
+          'ai-scan-topup-20',
+          'contractor-pro-30d'
+        ]
         && data.productTitle is string && data.productTitle.size() >= 3 && data.productTitle.size() <= 140
         && data.amountKsh is number
         && (
           (data.productId == 'single-quote' && data.amountKsh == 350) ||
           (data.productId == 'trade-material-calc' && data.amountKsh == 950) ||
           (data.productId == 'home-builder-tracker' && data.amountKsh == 1500) ||
-          (data.productId == 'builder-pass-30d' && data.amountKsh == 1550)
+          (data.productId == 'builder-pass-30d' && data.amountKsh == 1550) ||
+          (data.productId == 'builder-pass-upgrade' && data.amountKsh == 1200) ||
+          (data.productId == 'ai-scan-topup-20' && data.amountKsh == 500) ||
+          (data.productId == 'contractor-pro-30d' && data.amountKsh == 3500)
         )
         && data.paymentMethod in ['mpesa', 'card']
         && (!('partnerRef' in data) || (data.partnerRef is string && data.partnerRef.size() <= 64))
@@ -383,15 +405,35 @@ service cloud.firestore {
             (
               (
                 (!('bundleActive' in incoming()) || incoming().bundleActive == existing().bundleActive) &&
-                incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'county', 'businessName', 'role', 'updatedAt'])
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName', 'county', 'businessName', 'companySubtitle',
+                  'companyLogoDataUrl', 'role', 'updatedAt'
+                ])
               ) ||
               (
-                (!('bundleActive' in existing()) || existing().bundleActive == false) &&
                 incoming().bundleActive == true &&
                 'bundleReceiptRef' in incoming() &&
                 incoming().bundleReceiptRef is string &&
                 incoming().bundleReceiptRef.size() >= 6 &&
-                incoming().diff(existing()).affectedKeys().hasOnly(['bundleActive', 'bundleReceiptRef', 'updatedAt'])
+                (
+                  (
+                    (!('bundleActive' in existing()) || existing().bundleActive == false) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['bundleActive', 'bundleReceiptRef', 'updatedAt'])
+                  ) ||
+                  (
+                    'contractorProReceiptRef' in incoming() &&
+                    incoming().contractorProReceiptRef is string &&
+                    incoming().contractorProReceiptRef.size() >= 6 &&
+                    'contractorProExpiresAt' in incoming() &&
+                    incoming().contractorProExpiresAt is string &&
+                    incoming().contractorProExpiresAt.size() >= 10 &&
+                    incoming().role == 'contractor' &&
+                    incoming().diff(existing()).affectedKeys().hasOnly([
+                      'bundleActive', 'bundleReceiptRef', 'contractorProExpiresAt',
+                      'contractorProReceiptRef', 'role', 'updatedAt'
+                    ])
+                  )
+                )
               )
             )
           )
@@ -474,7 +516,7 @@ service cloud.firestore {
             isValidSavedProject(incoming()) &&
             (isAdmin() || existing().ownerUid == request.auth.uid || existing().userId == request.auth.uid) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'mode', 'countyCode', 'countyName', 'soilCode', 'roofType',
+              'title', 'clientFolder', 'mode', 'countyCode', 'countyName', 'soilCode', 'roofType',
               'finishTier', 'houseType', 'bedrooms', 'bathrooms', 'livingSize',
               'includeMep', 'singleTradeQty', 'areaLabel', 'substructureKsh',
               'superstructureKsh', 'mepKsh', 'grandTotalKsh', 'tradeSpecs',

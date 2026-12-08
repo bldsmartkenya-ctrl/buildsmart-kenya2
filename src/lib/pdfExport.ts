@@ -12,10 +12,81 @@ import {
 } from '../data/kenyaCatalog';
 import type { FundiQuoteAuditSummary } from '../data/quoteCheckerCatalog';
 
+export interface ContractorBranding {
+  companyName?: string;
+  companySubtitle?: string;
+  logoDataUrl?: string;
+}
+
 const QS_FOOTER_CTA =
   'Need a Stamped BOQ for Bank/County Approval or a Site Visit? Request a BORAQS-Registered QS Review in Workspace.';
 
-export function downloadPreliminaryPdf(params: {
+function renderPdfHeader(params: {
+  doc: jsPDF;
+  pageWidth: number;
+  headerHeight: number;
+  defaultTitle: string;
+  defaultSubtitle: string;
+  rightTop: string;
+  rightBottom: string;
+  branding?: ContractorBranding;
+}): void {
+  const {
+    doc,
+    pageWidth,
+    headerHeight,
+    defaultTitle,
+    defaultSubtitle,
+    rightTop,
+    rightBottom,
+    branding,
+  } = params;
+
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pageWidth, headerHeight, 'F');
+  doc.setFillColor(217, 119, 6);
+  doc.rect(0, headerHeight - 4, pageWidth, 4, 'F');
+
+  const customCompany = branding?.companyName?.trim();
+  const customSubtitle = branding?.companySubtitle?.trim();
+  const logo = branding?.logoDataUrl?.trim();
+
+  let titleX = 40;
+  if (customCompany && logo && /^data:image\/(png|jpeg);base64,/i.test(logo)) {
+    try {
+      const format = /^data:image\/png;base64,/i.test(logo) ? 'PNG' : 'JPEG';
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(40, 18, 46, 46, 4, 4, 'F');
+      doc.addImage(logo, format, 43, 21, 40, 40, undefined, 'FAST');
+      titleX = 98;
+    } catch {
+      titleX = 40;
+    }
+  }
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(customCompany && titleX > 40 ? 16 : 18);
+  doc.text(customCompany || defaultTitle, titleX, 38, { maxWidth: pageWidth - titleX - 160 });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(252, 211, 77);
+  doc.text(
+    customCompany ? customSubtitle || defaultSubtitle : defaultSubtitle,
+    titleX,
+    56,
+    { maxWidth: pageWidth - titleX - 160 }
+  );
+
+  doc.setTextColor(226, 232, 240);
+  doc.text(rightTop, pageWidth - 40, 38, { align: 'right' });
+  doc.text(rightBottom, pageWidth - 40, 56, { align: 'right' });
+}
+
+export const downloadPreliminaryPdf = downloadTotalEstimatePdf;
+
+export function downloadTotalEstimatePdf(params: {
   input: EstimateInput;
   estimate: EstimateOutput;
   receiptRef?: string;
@@ -25,6 +96,7 @@ export function downloadPreliminaryPdf(params: {
   rebalancedGrandTotalKsh?: number;
   rebalancedMaterialsKsh?: number;
   rebalancedLabourKsh?: number;
+  branding?: ContractorBranding;
 }): void {
   const {
     input,
@@ -36,41 +108,26 @@ export function downloadPreliminaryPdf(params: {
     rebalancedGrandTotalKsh,
     rebalancedMaterialsKsh,
     rebalancedLabourKsh,
+    branding,
   } = params;
   const fullBuild = isFullBuildMode(input.mode);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  // Top Amber + Slate header
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, pageWidth, 92, 'F');
-  doc.setFillColor(217, 119, 6);
-  doc.rect(0, 88, pageWidth, 4, 'F');
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.text(SITE_CONFIG.appName, 40, 38);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.setTextColor(252, 211, 77);
-  doc.text('2026 Preliminary Construction Cost Estimate', 40, 56);
-
-  doc.setTextColor(226, 232, 240);
-  doc.text(`Date: ${new Date().toISOString().slice(0, 10)}`, pageWidth - 40, 38, {
-    align: 'right',
-  });
-  doc.text(
-    receiptRef
+  renderPdfHeader({
+    doc,
+    pageWidth,
+    headerHeight: 92,
+    defaultTitle: SITE_CONFIG.appName,
+    defaultSubtitle: 'Total Estimate Summary',
+    rightTop: `Date: ${new Date().toISOString().slice(0, 10)}`,
+    rightBottom: receiptRef
       ? `Receipt: ${receiptRef}`
       : isFreeTrial
-      ? 'Free Trial Preliminary Copy'
-      : 'Preliminary Estimate',
-    pageWidth - 40,
-    56,
-    { align: 'right' }
-  );
+      ? 'Free Trial Summary Copy'
+      : 'Total Estimate Summary',
+    branding,
+  });
 
   // Cap 525 / BORAQS Watermark Notice Box
   let y = 112;
@@ -144,7 +201,7 @@ export function downloadPreliminaryPdf(params: {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
-  doc.text('2026 Kenya Cost Summary', 56, y + 22);
+  doc.text('2026 Kenya Total Estimate Summary', 56, y + 22);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
@@ -245,56 +302,196 @@ export function downloadPreliminaryPdf(params: {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
+  const customBrandName = branding?.companyName?.trim();
+  const customBrandSub = branding?.companySubtitle?.trim();
   doc.text(
-    `${SITE_CONFIG.appName} · ${SITE_CONFIG.supportEmail} · ${SITE_CONFIG.siteUrl}`,
+    customBrandName
+      ? `${customBrandName}${customBrandSub ? ` · ${customBrandSub}` : ' · Total Estimate Summary'}`
+      : `${SITE_CONFIG.appName} · ${SITE_CONFIG.supportEmail} · ${SITE_CONFIG.siteUrl}`,
     40,
     y
   );
 
-  doc.save(`BuildSmart-${estimate.county.name}-${estimate.areaLabel.replace(/\s+/g, '')}.pdf`);
+  const filePrefix = customBrandName
+    ? customBrandName.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 28) || 'Estimate'
+    : 'BuildSmart';
+  doc.save(`${filePrefix}-Total-Summary-${estimate.county.name}-${estimate.areaLabel.replace(/\s+/g, '')}.pdf`);
+}
+
+export function downloadDetailedExpensesPdf(params: {
+  input: EstimateInput;
+  estimate: EstimateOutput;
+  receiptRef?: string;
+  isFreeTrial?: boolean;
+  appliedSwapsSummary?: string[];
+  rebalancedGrandTotalKsh?: number;
+  rebalancedMaterialsKsh?: number;
+  rebalancedLabourKsh?: number;
+  branding?: ContractorBranding;
+}): void {
+  const {
+    input,
+    estimate,
+    receiptRef,
+    isFreeTrial,
+    appliedSwapsSummary,
+    rebalancedGrandTotalKsh,
+    rebalancedMaterialsKsh,
+    rebalancedLabourKsh,
+    branding,
+  } = params;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  renderPdfHeader({
+    doc,
+    pageWidth,
+    headerHeight: 92,
+    defaultTitle: SITE_CONFIG.appName,
+    defaultSubtitle: 'Detailed Expenses BOQ & Material Ledger',
+    rightTop: `Date: ${new Date().toISOString().slice(0, 10)}`,
+    rightBottom: receiptRef
+      ? `Receipt: ${receiptRef}`
+      : isFreeTrial
+      ? 'Free Trial BOQ Copy'
+      : 'Detailed Expenses Ledger',
+    branding,
+  });
+
+  let y = 112;
+  doc.setFillColor(255, 251, 235);
+  doc.setDrawColor(253, 230, 138);
+  doc.roundedRect(40, y, pageWidth - 80, 34, 4, 4, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(146, 64, 14);
+  doc.text(PDF_BOQ_DISCLAIMER, 50, y + 20, { maxWidth: pageWidth - 100 });
+
+  y += 52;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Detailed Expenses BOQ — ${estimate.tradeName}`, 40, y);
+  y += 18;
+
+  const finalGrandTotal = rebalancedGrandTotalKsh ?? estimate.grandTotalKsh;
+  const finalMaterials = rebalancedMaterialsKsh ?? estimate.materialsKsh;
+  const finalLabour = rebalancedLabourKsh ?? estimate.labourKsh;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Scope / Area: ${estimate.areaLabel}   |   County: ${estimate.county.name} (${estimate.county.multiplier.toFixed(2)}x)`, 40, y);
+  y += 16;
+  doc.text(`Total Materials Allocation: ${fmtKsh(finalMaterials)}   |   Total Labour Allocation: ${fmtKsh(finalLabour)}`, 40, y);
+  y += 22;
+
+  // Table header
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Expense Item / Description', 40, y);
+  doc.text('Category', 280, y);
+  doc.text('Estimated Cost (KES)', pageWidth - 40, y, { align: 'right' });
+  y += 6;
+  doc.setDrawColor(203, 213, 225);
+  doc.line(40, y, pageWidth - 40, y);
+  y += 14;
+
+  const sampleRows = estimate.isSpaceBuilder
+    ? [
+        { name: 'Substructure Excavation & Murram Blinding', cat: 'Substructure', amt: Math.round(finalGrandTotal * 0.15) },
+        { name: 'Foundation Wall Stone & Strip Concrete', cat: 'Substructure', amt: Math.round(finalGrandTotal * 0.20) },
+        { name: 'Superstructure Walling (Machine-Cut Stones & Mortar)', cat: 'Superstructure', amt: Math.round(finalGrandTotal * 0.22) },
+        { name: 'Reinforced Concrete Columns, Beams & Slab', cat: 'Superstructure', amt: Math.round(finalGrandTotal * 0.18) },
+        { name: 'Roof Structure, Timber Trusses & Mabati / Tiles', cat: 'Roofing', amt: Math.round(finalGrandTotal * 0.12) },
+        { name: 'Plumbing Rough-In & Electrical Conduit Wiring', cat: 'MEP / Utilities', amt: Math.round(finalGrandTotal * 0.08) },
+        { name: 'Skilled Fundi Labour & Site Supervision', cat: 'Labour', amt: Math.round(finalGrandTotal * 0.05) },
+      ]
+    : [
+        { name: `Primary Materials for ${estimate.tradeName}`, cat: 'Materials', amt: finalMaterials },
+        { name: 'Skilled Trade Labour & Installation', cat: 'Labour', amt: finalLabour },
+      ];
+
+  if (appliedSwapsSummary && appliedSwapsSummary.length > 0) {
+    appliedSwapsSummary.forEach((swap, idx) => {
+      sampleRows.push({
+        name: `Value Engineering Swap: ${swap}`,
+        cat: `Swap #${idx + 1}`,
+        amt: Math.round(finalGrandTotal * 0.02),
+      });
+    });
+  }
+
+  sampleRows.forEach((row) => {
+    if (y > pageHeight - 110) {
+      doc.addPage();
+      y = 50;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(row.name.slice(0, 48), 40, y, { maxWidth: 220 });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(row.cat, 280, y);
+    doc.text(fmtKsh(row.amt), pageWidth - 40, y, { align: 'right' });
+    y += 18;
+  });
+
+  y += 10;
+  doc.setDrawColor(203, 213, 225);
+  doc.line(40, y, pageWidth - 40, y);
+  y += 18;
+
+  if (y > pageHeight - 80) {
+    doc.addPage();
+    y = 50;
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(180, 83, 9);
+  doc.text('TOTAL DETAILED EXPENSES GRAND TOTAL', 40, y);
+  doc.text(fmtKsh(finalGrandTotal), pageWidth - 40, y, { align: 'right' });
+
+  y += 32;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(146, 64, 14);
+  doc.text(QS_FOOTER_CTA, 40, y, { maxWidth: pageWidth - 80 });
+
+  doc.save(`BuildSmart-Detailed-Expenses-${estimate.county.name}-${estimate.areaLabel.replace(/\s+/g, '')}.pdf`);
 }
 
 export function downloadFundiAuditPdf(params: {
   audit: FundiQuoteAuditSummary;
   receiptRef?: string;
   isFreeTrial?: boolean;
+  branding?: ContractorBranding;
 }): void {
-  const { audit, receiptRef, isFreeTrial } = params;
+  const { audit, receiptRef, isFreeTrial, branding } = params;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
-  // Header
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, pageWidth, 88, 'F');
-  doc.setFillColor(217, 119, 6);
-  doc.rect(0, 84, pageWidth, 4, 'F');
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.text(`${SITE_CONFIG.appName} — Fundi Quote Audit`, 40, 36);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(252, 211, 77);
-  doc.text(
-    `${audit.countyName} (${audit.countyMultiplier.toFixed(2)}x) · ${audit.detectedContext}`,
-    40,
-    54
-  );
-
-  doc.setTextColor(226, 232, 240);
-  doc.text(
-    receiptRef
+  renderPdfHeader({
+    doc,
+    pageWidth,
+    headerHeight: 88,
+    defaultTitle: `${SITE_CONFIG.appName} — Fundi Quote Audit`,
+    defaultSubtitle: `${audit.countyName} (${audit.countyMultiplier.toFixed(2)}x) · ${audit.detectedContext}`,
+    rightTop: receiptRef
       ? `Receipt: ${receiptRef}`
       : isFreeTrial
       ? 'Free Trial Audit Copy'
       : new Date().toISOString().slice(0, 10),
-    pageWidth - 40,
-    36,
-    { align: 'right' }
-  );
+    rightBottom: `${audit.countyName} (${audit.countyMultiplier.toFixed(2)}x)`,
+    branding,
+  });
 
   let y = 108;
   doc.setFillColor(255, 251, 235);

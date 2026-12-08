@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Building2,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -10,14 +11,18 @@ import {
 } from 'lucide-react';
 import { fmtKsh, PRODUCTS, type ProductId } from '../data/kenyaCatalog';
 import type { QuoteWhatsAppSummary } from '../lib/whatsappShare';
+import type { AiScanQuotaInfo } from '../types/pricing';
 import { WhatsAppQuoteActions } from './WhatsAppQuoteActions';
 
 interface ToolkitsViewProps {
   userEmail?: string | null;
   bundleActive: boolean;
+  contractorProActive: boolean;
+  freeUsed: boolean;
   hasSingleQuoteAccess: boolean;
   hasTrackerAccess: boolean;
   hasCalculatorAccess: boolean;
+  aiQuota?: AiScanQuotaInfo | null;
   sheetExporting: boolean;
   excelDownloading: string | null;
   onExportGoogleSheet: () => void;
@@ -34,9 +39,12 @@ interface ToolkitsViewProps {
 export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
   userEmail,
   bundleActive,
+  contractorProActive,
+  freeUsed,
   hasSingleQuoteAccess,
   hasTrackerAccess,
   hasCalculatorAccess,
+  aiQuota = null,
   sheetExporting,
   excelDownloading,
   onExportGoogleSheet,
@@ -78,28 +86,36 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
   };
 
   const promptProductMeta = guestPromptProduct ? PRODUCTS[guestPromptProduct] : null;
+  const scansExhausted = Boolean(
+    aiQuota && aiQuota.totalGranted > 0 && aiQuota.remaining <= 0
+  );
 
   return (
-    <section className="mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <section className="mx-auto max-w-6xl px-4 py-8 space-y-6">
       {/* Header Row */}
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold text-[#1C1917] headline-balance">
-            Toolkits &amp; 1-Time Builder Bundle
+            Toolkits, Homeowner Passes &amp; Contractor Pro
           </h1>
           <p className="text-sm sm:text-base text-[#44403C]">
-            Unlock preliminary PDF quotes, floor-plan scans, and offline Excel trackers via
-            M-Pesa or Card—no subscriptions.
+            Unlock preliminary PDF quotes, AI floor-plan scans, and offline Excel trackers via
+            M-Pesa or Card. Manual calculators and Excel sheets stay unlimited.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {aiQuota && aiQuota.totalGranted > 0 && (
+            <span className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-xs font-bold text-[#1C1917] font-mono-nums tabular-nums whitespace-nowrap">
+              {aiQuota.remaining}/{aiQuota.totalGranted} AI Scans Left
+            </span>
+          )}
           <button
             type="button"
             onClick={onOpenWorkspace}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2 text-sm font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition whitespace-nowrap"
           >
             <FolderKanban className="h-4 w-4 text-amber-800" />
-            Recover Purchase
+            Workspace &amp; Recovery
           </button>
           <button
             type="button"
@@ -113,28 +129,34 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
         </div>
       </div>
 
-      {/* Top Row: 2 Side-by-Side Hero Cards Above the Fold */}
-      <div className="grid gap-5 md:grid-cols-2 items-stretch">
-        {/* Left Card: Single Quote PDF Download — KSh 350 */}
-        <div className="flex flex-col justify-between rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md hover:bg-[#F7F3EB] hover:border-[#C5BBA9] transition p-6 shadow-md space-y-5">
+      {/* Top Row: Unified 3 Cards */}
+      <div className="grid gap-5 lg:grid-cols-3 items-stretch">
+        {/* Card 1: Single Quote PDF Download — KSh 350 */}
+        <div className="flex flex-col justify-between rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md hover:bg-[#F7F3EB] hover:border-[#C5BBA9] transition p-5 shadow-md space-y-5">
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
               <span className="font-semibold text-[#57534E]">
                 1st Quote Free · No Subscription
               </span>
-              <button
-                type="button"
-                onClick={() => onOpenQuoteStudio({ trial: true })}
-                className="font-bold text-amber-900 underline hover:text-amber-950 whitespace-nowrap"
-              >
-                Try 1 Free Quote →
-              </button>
+              {freeUsed ? (
+                <span className="rounded-md border border-emerald-700/25 bg-emerald-600/12 px-2 py-0.5 text-xs font-bold text-emerald-800 whitespace-nowrap">
+                  Free Quote Used ✓
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenQuoteStudio({ trial: true })}
+                  className="font-bold text-amber-900 underline hover:text-amber-950 whitespace-nowrap"
+                >
+                  Try 1 Free Quote →
+                </button>
+              )}
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#1C1917] headline-balance">
-              Single Quote PDF Download —{' '}
-              <span className="text-amber-800 font-mono-nums">KSh 350</span>
+            <h2 className="text-xl font-bold text-[#1C1917] headline-balance">
+              Single Quote PDF —{' '}
+              <span className="text-amber-800 font-mono-nums tabular-nums">KSh 350</span>
             </h2>
-            <ul className="space-y-2 text-sm sm:text-base text-[#44403C] font-medium list-disc pl-5">
+            <ul className="space-y-2 text-sm text-[#44403C] font-medium list-disc pl-5">
               <li>1 clean preliminary estimate PDF adjusted for your county &amp; soil</li>
               <li>Covers Full-House Space Builder or any single trade (01–12)</li>
               <li>Includes 4-phase cashflow split &amp; instant M-Pesa/Card unlock</li>
@@ -146,11 +168,29 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
               <button
                 type="button"
                 onClick={onDownloadQuotePdf}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-base font-bold text-[#FAF7F2] hover:bg-emerald-800 transition min-h-[44px]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-[#FAF7F2] hover:bg-emerald-800 transition min-h-[42px]"
               >
                 <Download className="h-4 w-4" />
                 Download Current Quote PDF ↓
               </button>
+              {!bundleActive && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerPay('builder-pass-upgrade')}
+                    className="w-full rounded-xl bg-[#F59E0B] px-3.5 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-[#D97706] transition"
+                  >
+                    Already paid KSh 350? Upgrade to All-Access for KSh 1,200
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerPay('single-quote')}
+                    className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2 text-xs font-bold text-[#1C1917] hover:bg-[#DFD5C3] transition"
+                  >
+                    Buy Another Single Quote (KSh 350)
+                  </button>
+                </>
+              )}
               {quoteSummary && (
                 <WhatsAppQuoteActions
                   summary={quoteSummary}
@@ -171,37 +211,60 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
           )}
         </div>
 
-        {/* Right Card: Highlighted Best Value All-Access Builder Bundle — KSh 1,550 (1-Time) */}
-        <div className="flex flex-col justify-between rounded-2xl border border-amber-700/35 bg-[#F4EFE6]/96 backdrop-blur-md hover:bg-[#F7F3EB] transition p-6 text-[#1C1917] shadow-xl space-y-5">
+        {/* Card 2: All-Access Homeowner Pass — KSh 1,550 (1-Time) */}
+        <div className="flex flex-col justify-between rounded-2xl border-2 border-amber-500 bg-[#FFFDF9] hover:bg-[#FFFFFF] transition p-5 text-[#1C1917] shadow-xl space-y-5">
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
               <span className="inline-flex items-center gap-1.5 font-bold text-amber-800">
                 <Sparkles className="h-4 w-4" />
-                Best Value · No Subscription
+                No Subscription
               </span>
-              <span className="text-[#57534E]">Everything Included</span>
+              <span className="rounded-md bg-[#F59E0B] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1E1E1E] whitespace-nowrap">
+                HOMEOWNER PASS
+              </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#1C1917] headline-balance">
-              All-Access Builder Bundle —{' '}
-              <span className="text-amber-800 font-mono-nums">KSh 1,550</span>{' '}
-              <span className="text-base font-semibold text-[#57534E]">(1-Time)</span>
+            <h2 className="text-xl font-bold text-[#1C1917] headline-balance">
+              All-Access Homeowner Pass —{' '}
+              <span className="text-amber-800 font-mono-nums tabular-nums">KSh 1,550</span>{' '}
+              <span className="text-sm font-semibold text-[#57534E]">(1-Time)</span>
             </h2>
-            <ul className="space-y-2 text-sm sm:text-base text-[#44403C] font-medium list-disc pl-5">
-              <li>Unlimited Quote Studio PDFs, floor-plan scans &amp; all 12 trades</li>
+            <ul className="space-y-2 text-sm text-[#44403C] font-medium list-disc pl-5">
+              <li>
+                Unlimited manual Quote Studio PDFs &amp; all 12 trade calculators
+              </li>
               <li>
                 Includes <strong className="text-[#1C1917]">both offline Excel (.xlsx)</strong>{' '}
                 trackers (Budget Tracker + 6-in-1 Calculator)
               </li>
-              <li>Keeps your saved builds, custom KSh rates &amp; receipts in Workspace</li>
+              <li>
+                <strong className="text-[#1C1917]">20 AI Floor-Plan Scans</strong> included (+
+                KSh 500 top-up for +20 more anytime)
+              </li>
             </ul>
           </div>
 
           {bundleActive ? (
             <div className="space-y-2.5">
-              <div className="rounded-xl bg-emerald-600/12 border border-emerald-700/25 px-4 py-3 text-sm font-bold text-emerald-800 flex items-center justify-center gap-2 min-h-[44px]">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                All-Access Bundle Active — Download Any PDF or .xlsx Anytime
+              <div className="rounded-xl bg-emerald-600/12 border border-emerald-700/25 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-emerald-800 flex items-center justify-between gap-2 min-h-[42px]">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  All-Access Active
+                </span>
+                {aiQuota && aiQuota.totalGranted > 0 && (
+                  <span className="font-mono-nums tabular-nums">
+                    {aiQuota.remaining}/{aiQuota.totalGranted} AI Scans Left
+                  </span>
+                )}
               </div>
+              {scansExhausted && (
+                <button
+                  type="button"
+                  onClick={() => handleTriggerPay('ai-scan-topup-20')}
+                  className="w-full rounded-xl bg-[#F59E0B] px-4 py-2.5 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] transition shadow-sm"
+                >
+                  +20 AI Floor-Plan Scans Top-Up — KSh 500
+                </button>
+              )}
               {quoteSummary && (
                 <WhatsAppQuoteActions
                   summary={quoteSummary}
@@ -214,12 +277,92 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => handleTriggerPay('builder-pass-30d')}
+              onClick={() =>
+                handleTriggerPay(
+                  hasSingleQuoteAccess ? 'builder-pass-upgrade' : 'builder-pass-30d'
+                )
+              }
               className="w-full rounded-xl bg-[#F59E0B] px-4 py-3 text-base font-bold text-[#1C1917] hover:bg-[#D97706] transition shadow-sm min-h-[44px]"
             >
-              Unlock All-Access — KSh 1,550
+              {hasSingleQuoteAccess
+                ? 'Upgrade with KSh 350 Credit — KSh 1,200 →'
+                : 'Unlock All-Access — KSh 1,550 →'}
             </button>
           )}
+        </div>
+
+        {/* Card 3: Contractor / QS Pro — KSh 3,500/mo (30-Day M-Pesa/Card Pass) */}
+        <div className="flex flex-col justify-between rounded-2xl border border-[#1E1E1E]/25 bg-[#1E1E1E] p-5 text-[#FAF7F2] shadow-xl space-y-5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <span className="inline-flex items-center gap-1.5 font-bold text-amber-400">
+                <Building2 className="h-4 w-4" />
+                Contractors, Foremen &amp; QSs
+              </span>
+              <span className="rounded-md border border-amber-400/35 bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold text-amber-300 whitespace-nowrap">
+                30-DAY PASS
+              </span>
+            </div>
+            <h2 className="text-xl font-bold text-[#FAF7F2] headline-balance">
+              Contractor / QS Pro —{' '}
+              <span className="text-amber-400 font-mono-nums tabular-nums">KSh 3,500</span>
+              <span className="text-sm font-semibold text-[#D6CEC0]">/mo</span>
+            </h2>
+            <ul className="space-y-2 text-sm text-[#EAE2D3] font-medium list-disc pl-5">
+              <li>
+                <strong className="text-[#FAF7F2]">Custom Company Name &amp; Logo</strong> upload on
+                PDF headers (replaces BuildSmart branding)
+              </li>
+              <li>
+                <strong className="text-[#FAF7F2]">Multi-Client Project Folders</strong> in
+                Workspace (organize quotes by client/site)
+              </li>
+              <li>
+                <strong className="text-[#FAF7F2]">100 AI Floor-Plan Scans</strong> / 30 days +
+                all 12 trades &amp; offline Excel trackers
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2">
+            {contractorProActive && (
+              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 flex items-center justify-between gap-2">
+                <span>Contractor / QS Pro Active</span>
+                {aiQuota && aiQuota.totalGranted > 0 && (
+                  <span className="font-mono-nums tabular-nums">
+                    {aiQuota.remaining}/{aiQuota.totalGranted} Scans
+                  </span>
+                )}
+              </div>
+            )}
+            {contractorProActive && scansExhausted && (
+              <button
+                type="button"
+                onClick={() => handleTriggerPay('ai-scan-topup-20')}
+                className="w-full rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-[#1E1E1E] hover:bg-amber-300 transition"
+              >
+                +20 AI Floor-Plan Scans Top-Up — KSh 500
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleTriggerPay('contractor-pro-30d')}
+              className="w-full rounded-xl bg-[#F59E0B] px-4 py-3 text-base font-bold text-[#1C1917] hover:bg-[#D97706] transition shadow-sm min-h-[44px]"
+            >
+              {contractorProActive
+                ? 'Renew Contractor Pro (+30 Days) — KSh 3,500'
+                : 'Get Contractor / QS Pro — KSh 3,500/mo →'}
+            </button>
+            {contractorProActive && (
+              <button
+                type="button"
+                onClick={onOpenWorkspace}
+                className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-[#FAF7F2] hover:bg-white/15 transition"
+              >
+                Manage Company Logo &amp; Client Folders in Workspace →
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

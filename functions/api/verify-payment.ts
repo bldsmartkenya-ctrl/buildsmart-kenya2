@@ -1,4 +1,5 @@
 import {
+  getAiQuotaEdge,
   jsonResponse,
   PRODUCT_CATALOG,
   storeVerifiedReceiptEdge,
@@ -30,7 +31,8 @@ async function verifyPaystackParams(
         amountKsh: number;
         paymentMethod: 'mpesa' | 'card';
       };
-      return jsonResponse({ verified: true, autoVerifyAvailable: true, ...parsed });
+      const quota = await getAiQuotaEdge(context.env, parsed.email || parsed.receiptRef, [parsed.receiptRef]);
+      return jsonResponse({ verified: true, autoVerifyAvailable: true, ...parsed, quota });
     }
   }
 
@@ -110,7 +112,8 @@ async function verifyPaystackParams(
     };
 
     await storeVerifiedReceiptEdge(context.env, receipt);
-    return jsonResponse({ verified: true, autoVerifyAvailable: true, ...receipt });
+    const quota = await getAiQuotaEdge(context.env, receipt.email || receipt.receiptRef, [receipt.receiptRef]);
+    return jsonResponse({ verified: true, autoVerifyAvailable: true, ...receipt, quota });
   }
 
   // Preview fallback when PAYSTACK_SECRET_KEY is not configured yet
@@ -136,7 +139,8 @@ async function verifyPaystackParams(
   } as const;
 
   await storeVerifiedReceiptEdge(context.env, previewReceipt);
-  return jsonResponse({ verified: true, autoVerifyAvailable: false, ...previewReceipt });
+  const quota = await getAiQuotaEdge(context.env, previewReceipt.email || previewReceipt.receiptRef, [previewReceipt.receiptRef]);
+  return jsonResponse({ verified: true, autoVerifyAvailable: false, ...previewReceipt, quota });
 }
 
 export async function onRequestPost(context: CfPagesContext): Promise<Response> {

@@ -254,33 +254,33 @@ export const RealUseCasesSection: React.FC = () => {
         {REAL_USE_CASE_PRESETS.map((item) => (
           <article
             key={item.id}
-            className="flex flex-col justify-between rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
+            className="flex flex-col justify-between rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 shadow-sm transition hover:bg-[#F7F3EB] hover:border-[#C5BBA9]"
           >
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-xs sm:text-sm text-[#57534E]">
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-xs text-[#57534E]">
                 <span className="font-semibold text-[#1C1917]">{item.location}</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-nums tabular-nums">{item.houseSize}</span>
               </div>
 
-              <h3 className="text-lg font-bold text-[#1C1917] leading-snug">
+              <h3 className="text-sm sm:text-[15px] font-bold text-[#1C1917] leading-snug">
                 {item.title}
               </h3>
 
-              <div className="text-base font-extrabold text-[#B45309] font-mono-nums tabular-nums">
+              <div className="text-xs sm:text-sm font-extrabold text-[#B45309] font-mono-nums tabular-nums">
                 {item.highlight}
               </div>
 
-              <p className="text-sm text-[#44403C] leading-relaxed">{item.summary}</p>
+              <p className="text-xs sm:text-[13px] text-[#44403C] leading-relaxed">{item.summary}</p>
             </div>
 
-            <div className="pt-4 mt-4 border-t border-[#D6CEC0]/70 flex items-center justify-between gap-2">
+            <div className="pt-3 mt-3 border-t border-[#D6CEC0]/70 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setActivePreset(item)}
-                className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-900 hover:text-[#1C1917] transition whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-900 hover:text-[#1C1917] transition whitespace-nowrap"
               >
-                <FileText className="h-4 w-4 shrink-0" />
+                <FileText className="h-3.5 w-3.5 shrink-0" />
                 <span>See Cost Breakdown</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </button>
@@ -289,32 +289,32 @@ export const RealUseCasesSection: React.FC = () => {
         ))}
 
         {/* 6th Balanced Summary Card matching same warm stone card look */}
-        <article className="flex flex-col justify-between rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md">
-          <div className="space-y-2.5">
-            <div className="text-xs sm:text-sm font-semibold text-[#B45309]">
+        <article className="flex flex-col justify-between rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 shadow-sm">
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-[#B45309]">
               2026 Kenya Price Facts
             </div>
-            <h3 className="text-lg font-bold text-[#1C1917] leading-snug headline-balance">
+            <h3 className="text-sm sm:text-[15px] font-bold text-[#1C1917] leading-snug headline-balance">
               Why Fundi Quotes Differ Across Counties
             </h3>
-            <p className="text-sm text-[#44403C] leading-relaxed">
+            <p className="text-xs sm:text-[13px] text-[#44403C] leading-relaxed">
               Most inflated quotes come from transport markups, extra steel bars, or missing
               deep-foundation costs on clay soil plots.
             </p>
           </div>
 
-          <div className="mt-4 pt-3.5 border-t border-[#D6CEC0]/70 grid grid-cols-3 gap-2 text-center font-mono-nums tabular-nums">
+          <div className="mt-3 pt-3 border-t border-[#D6CEC0]/70 grid grid-cols-3 gap-2 text-center font-mono-nums tabular-nums">
             <div>
-              <div className="text-base font-extrabold text-[#1C1917]">47</div>
-              <div className="text-xs text-[#57534E]">Counties</div>
+              <div className="text-sm sm:text-base font-extrabold text-[#1C1917]">47</div>
+              <div className="text-[11px] text-[#57534E]">Counties</div>
             </div>
             <div>
-              <div className="text-base font-extrabold text-[#1C1917]">12</div>
-              <div className="text-xs text-[#57534E]">Trades</div>
+              <div className="text-sm sm:text-base font-extrabold text-[#1C1917]">12</div>
+              <div className="text-[11px] text-[#57534E]">Trades</div>
             </div>
             <div>
-              <div className="text-base font-extrabold text-emerald-800">11–18%</div>
-              <div className="text-xs text-[#57534E]">Saved</div>
+              <div className="text-sm sm:text-base font-extrabold text-emerald-800">11–18%</div>
+              <div className="text-[11px] text-[#57534E]">Saved</div>
             </div>
           </div>
         </article>

@@ -197,6 +197,11 @@ export interface UserProfileDoc {
   county: string;
   bundleActive: boolean;
   bundleReceiptRef?: string;
+  businessName?: string;
+  companySubtitle?: string;
+  companyLogoDataUrl?: string;
+  contractorProExpiresAt?: string;
+  contractorProReceiptRef?: string;
 }
 
 export interface SavedProjectDoc {
@@ -204,6 +209,7 @@ export interface SavedProjectDoc {
   ownerUid: string;
   userId?: string;
   title: string;
+  clientFolder?: string;
   mode: string;
   countyCode: string;
   countyName: string;
@@ -477,6 +483,19 @@ export function subscribeUserProfile(
         bundleActive: Boolean(data.bundleActive),
         bundleReceiptRef:
           typeof data.bundleReceiptRef === 'string' ? data.bundleReceiptRef : undefined,
+        businessName: typeof data.businessName === 'string' ? data.businessName : undefined,
+        companySubtitle:
+          typeof data.companySubtitle === 'string' ? data.companySubtitle : undefined,
+        companyLogoDataUrl:
+          typeof data.companyLogoDataUrl === 'string' ? data.companyLogoDataUrl : undefined,
+        contractorProExpiresAt:
+          typeof data.contractorProExpiresAt === 'string'
+            ? data.contractorProExpiresAt
+            : undefined,
+        contractorProReceiptRef:
+          typeof data.contractorProReceiptRef === 'string'
+            ? data.contractorProReceiptRef
+            : undefined,
       });
     },
     (error) => {
@@ -717,12 +736,14 @@ export async function saveWorkspaceProject(
 
   const rawTitle = (payload.title || 'Saved Build Project').trim();
   const safeTitle = (rawTitle.length >= 2 ? rawTitle : 'Saved Build Project').slice(0, 140);
+  const safeClientFolder = payload.clientFolder?.trim()?.slice(0, 60) || undefined;
 
   const localRecord: SavedProjectDoc = {
     id: projectId,
     ownerUid: effectiveUid,
     userId: effectiveUid,
     title: safeTitle,
+    clientFolder: safeClientFolder,
     mode: payload.mode.slice(0, 32),
     countyCode: payload.countyCode.slice(0, 12),
     countyName: payload.countyName.slice(0, 60),
@@ -794,6 +815,7 @@ export async function saveWorkspaceProject(
     updatedAt: serverTimestamp(),
   };
 
+  if (localRecord.clientFolder) docData.clientFolder = localRecord.clientFolder;
   if (localRecord.partnerRef) docData.partnerRef = localRecord.partnerRef;
   if (localRecord.quoteNumber) docData.quoteNumber = localRecord.quoteNumber;
   if (localRecord.customerName) docData.customerName = localRecord.customerName;
@@ -851,6 +873,91 @@ export async function deleteWorkspaceProject(
   }
 }
 
+export async function updateWorkspaceProjectFolder(
+  projectId: string,
+  clientFolder: string,
+  ownerUid = 'guest'
+): Promise<void> {
+  const safeFolder = clientFolder.trim().slice(0, 60);
+  const existingLocal = readLocalWorkspaceProjects(ownerUid);
+  const targetLocal = existingLocal.find((p) => p.id === projectId);
+  if (targetLocal) {
+    upsertLocalWorkspaceProject(ownerUid, {
+      ...targetLocal,
+      clientFolder: safeFolder || undefined,
+      updatedAtMs: Date.now(),
+    });
+  }
+
+  if (!auth.currentUser || ownerUid === 'guest') {
+    return;
+  }
+  const ref = doc(db, 'quotes', projectId);
+  try {
+    const batch = writeBatch(db);
+    batch.update(ref, {
+      clientFolder: safeFolder,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch {
+    // keep local folder assignment if cloud rules or connection reject
+  }
+}
+
+export interface ContractorBrandingProfileInput {
+  businessName: string;
+  companySubtitle: string;
+  companyLogoDataUrl: string;
+}
+
+export async function saveContractorBrandingProfile(
+  uid: string,
+  branding: ContractorBrandingProfileInput
+): Promise<boolean> {
+  const safeName = branding.businessName.trim().slice(0, 120);
+  const safeSubtitle = branding.companySubtitle.trim().slice(0, 120);
+  const rawLogo = branding.companyLogoDataUrl.trim();
+  const safeLogo =
+    rawLogo && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/i.test(rawLogo) && rawLogo.length <= 120000
+      ? rawLogo
+      : '';
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(
+        `bsk_contractor_branding_${uid || 'guest'}`,
+        JSON.stringify({
+          businessName: safeName,
+          companySubtitle: safeSubtitle,
+          companyLogoDataUrl: safeLogo,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  if (!auth.currentUser || !uid || uid === 'guest') {
+    return false;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', uid), {
+      businessName: safeName,
+      companySubtitle: safeSubtitle,
+      companyLogoDataUrl: safeLogo,
+      role: 'contractor',
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function recordVerifiedPurchase(
   ownerUid: string,
   receipt: {
@@ -885,11 +992,25 @@ export async function recordVerifiedPurchase(
   try {
     const batch = writeBatch(db);
     batch.set(purchaseRef, docData);
-    if (receipt.productId === 'builder-pass-30d') {
+    if (
+      receipt.productId === 'builder-pass-30d' ||
+      receipt.productId === 'builder-pass-upgrade'
+    ) {
       const userRef = doc(db, 'users', ownerUid);
       batch.update(userRef, {
         bundleActive: true,
         bundleReceiptRef: receipt.receiptRef.slice(0, 64),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (receipt.productId === 'contractor-pro-30d') {
+      const userRef = doc(db, 'users', ownerUid);
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      batch.update(userRef, {
+        bundleActive: true,
+        bundleReceiptRef: receipt.receiptRef.slice(0, 64),
+        contractorProExpiresAt: expiresAt,
+        contractorProReceiptRef: receipt.receiptRef.slice(0, 64),
+        role: 'contractor',
         updatedAt: serverTimestamp(),
       });
     }
