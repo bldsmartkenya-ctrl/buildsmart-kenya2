@@ -1733,16 +1733,6 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveTool('quote_audit');
-                    navigate('quote');
-                  }}
-                  className="rounded-xl border border-[#D4BD94] bg-[#F3E5CA] px-5 py-3 text-sm sm:text-base font-bold text-[#1C1917] transition hover:bg-[#EAD7B3] whitespace-nowrap"
-                >
-                  Audit a Fundi Quote
-                </button>
-                <button
-                  type="button"
                   onClick={() => setModal({ type: 'sample-pdf' })}
                   className="rounded-xl border border-[#1C1917]/35 bg-[#FAF7F2] px-5 py-3 text-sm sm:text-base font-semibold text-[#1C1917] transition hover:bg-[#EAE2D3] whitespace-nowrap"
                 >
@@ -3239,7 +3229,7 @@ export default function App() {
                             Instant M-Pesa or Card release:{' '}
                             <strong className="text-[#1C1917]">Single PDF (KSh 350)</strong> or{' '}
                             <strong className="text-[#1C1917]">
-                              1-Time Builder Bundle (KSh 1,950)
+                              1-Time Builder Bundle (KSh 1,550)
                             </strong>{' '}
                             with unlimited quotes, floor plan scans &amp; both Excel trackers.
                           </p>
@@ -3265,7 +3255,7 @@ export default function App() {
                           onClick={() => openCheckout('builder-pass-30d', checkoutEmail)}
                           className="w-full rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-4 py-2.5 text-sm sm:text-base font-bold text-[#1C1917] transition hover:bg-[#E3DAC9] shadow-sm"
                         >
-                          Get 1-Time Builder Bundle — KSh 1,950 →
+                          Get 1-Time Builder Bundle — KSh 1,550 →
                         </button>
                       </div>
                     )}
@@ -3597,6 +3587,8 @@ export default function App() {
               </h1>
               <p className="text-sm text-[#57534E]">{activeSeg.headline}</p>
             </div>
+
+            <TradeSixWsGuide variant="partner" defaultOpen={false} />
 
             <div className="flex flex-wrap gap-2">
               {PARTNER_SEGMENTS.map((seg) => (

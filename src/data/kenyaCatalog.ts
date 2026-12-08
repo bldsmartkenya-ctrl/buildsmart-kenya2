@@ -410,7 +410,7 @@ export const PRODUCTS: Record<
   'builder-pass-30d': {
     id: 'builder-pass-30d',
     title: 'All-Access Builder Bundle (1-Time)',
-    priceKsh: 1950,
+    priceKsh: 1550,
   },
 };
 

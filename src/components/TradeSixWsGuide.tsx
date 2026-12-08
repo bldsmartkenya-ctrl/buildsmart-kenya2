@@ -5,37 +5,144 @@ import { TRADE_SIX_WS } from '../data/tradeSixWs';
 import { getLiveTradeBaseRate, type LiveRatesMap } from '../lib/appsScriptSync';
 
 interface TradeSixWsGuideProps {
-  tradeId: string;
-  countyName: string;
-  countyMultiplier: number;
+  variant?: 'trade' | 'partner';
+  tradeId?: string;
+  countyName?: string;
+  countyMultiplier?: number;
   liveRates?: LiveRatesMap | null;
   defaultOpen?: boolean;
 }
 
 export const TradeSixWsGuide: React.FC<TradeSixWsGuideProps> = ({
-  tradeId,
-  countyName,
-  countyMultiplier,
+  variant = 'trade',
+  tradeId = 'form07',
+  countyMultiplier = 1,
   liveRates = null,
   defaultOpen = false,
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
+  const isPartner = variant === 'partner';
   const entry = TRADE_SIX_WS[tradeId] || TRADE_SIX_WS['form07'];
   const trade = TRADES.find((t) => t.id === tradeId) || TRADES[6];
-  if (!entry || !trade) return null;
+  if (!isPartner && (!entry || !trade)) return null;
 
-  const activeBaseRate = getLiveTradeBaseRate(trade.id, trade.baseRate, liveRates);
+  const activeBaseRate = trade
+    ? getLiveTradeBaseRate(trade.id, trade.baseRate, liveRates)
+    : 0;
   const countyRate = Math.round(activeBaseRate * countyMultiplier);
 
-  const cards = [
-    { index: '01', title: 'What', icon: FileText, body: entry.what, highlight: false },
-    { index: '02', title: 'Why', icon: HelpCircle, body: entry.why, highlight: false },
-    { index: '03', title: 'Who (Fundi / Expert)', icon: UserCheck, body: entry.who, highlight: false, specialWho: true },
-    { index: '04', title: 'When', icon: Calendar, body: entry.when, highlight: false },
-    { index: '05', title: 'Where', icon: MapPin, body: entry.where, highlight: false },
-    { index: '06', title: 'Worth (Cost)', icon: DollarSign, body: entry.worth, highlight: true },
-  ];
+  const heading = isPartner
+    ? '6Ws Partner Guide: Land, SACCO, Chama & Shop Links'
+    : `6Ws Trade Guide: ${trade.name}`;
+
+  const subtitle = isPartner
+    ? 'Quick guide to sharing free build quotes with your buyers & members'
+    : 'Quick guide to cost, timing & who to hire';
+
+  const cards = isPartner
+    ? [
+        {
+          index: '01',
+          title: 'What',
+          icon: FileText,
+          body: 'A free custom referral link that lets your plot buyers, SACCO members, and hardware walk-ins calculate real material and labour costs in 60 seconds.',
+          highlight: false,
+          badgeText: undefined,
+        },
+        {
+          index: '02',
+          title: 'Why',
+          icon: HelpCircle,
+          body: 'Buyers hesitate when they cannot picture total building costs. Giving them a realistic 2026 cost breakdown turns unsure inquiries into serious plot sales, loan applications, and shop orders.',
+          highlight: false,
+          badgeText: undefined,
+        },
+        {
+          index: '03',
+          title: 'Who (Built For)',
+          icon: UserCheck,
+          body: 'Built for Kenyan Land Companies, Housing SACCOs, Chamas, Hardware Shops, and Architectural or Design Studios guiding clients from plot or plan to construction.',
+          highlight: false,
+          specialWho: true,
+          badgeText: undefined,
+        },
+        {
+          index: '04',
+          title: 'When',
+          icon: Calendar,
+          body: 'Share the moment a buyer asks "how much does it cost to build here?", applies for a construction loan, or visits your counter with a house plan.',
+          highlight: false,
+          badgeText: undefined,
+        },
+        {
+          index: '05',
+          title: 'Where',
+          icon: MapPin,
+          body: 'Paste your custom link on WhatsApp, Instagram bio, counter QR flyers, SACCO member portals, and plot brochures across all 47 counties.',
+          highlight: false,
+          badgeText: undefined,
+        },
+        {
+          index: '06',
+          title: 'Worth (Cost)',
+          icon: DollarSign,
+          body: 'Creating and sharing your partner link is 100% free—clients can also download their first 120 sq m quote PDF free before buying full passes (KES 350).',
+          highlight: true,
+          badgeText: 'Free to Share',
+        },
+      ]
+    : [
+        {
+          index: '01',
+          title: 'What',
+          icon: FileText,
+          body: entry.what,
+          highlight: false,
+          badgeText: undefined,
+        },
+        {
+          index: '02',
+          title: 'Why',
+          icon: HelpCircle,
+          body: entry.why,
+          highlight: false,
+          badgeText: undefined,
+        },
+        {
+          index: '03',
+          title: 'Who (Fundi / Expert)',
+          icon: UserCheck,
+          body: entry.who,
+          highlight: false,
+          specialWho: true,
+          badgeText: undefined,
+        },
+        {
+          index: '04',
+          title: 'When',
+          icon: Calendar,
+          body: entry.when,
+          highlight: false,
+          badgeText: undefined,
+        },
+        {
+          index: '05',
+          title: 'Where',
+          icon: MapPin,
+          body: entry.where,
+          highlight: false,
+          badgeText: undefined,
+        },
+        {
+          index: '06',
+          title: 'Worth (Cost)',
+          icon: DollarSign,
+          body: entry.worth,
+          highlight: true,
+          badgeText: `~${fmtKsh(countyRate)} / ${trade.unit}`,
+        },
+      ];
 
   return (
     <div className="rounded-xl border border-[#3F3F46] bg-[#27272A] p-3.5 sm:p-4 shadow-lg space-y-2.5 text-[#F4F4F5]">
@@ -47,10 +154,10 @@ export const TradeSixWsGuide: React.FC<TradeSixWsGuideProps> = ({
           </div>
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-bold text-[#FAFAFA] truncate">
-              6Ws Trade Guide: {trade.name}
+              {heading}
             </h3>
             <p className="text-xs text-[#D4D4D8] truncate">
-              Quick guide to cost, timing &amp; who to hire
+              {subtitle}
             </p>
           </div>
         </div>
@@ -105,9 +212,9 @@ export const TradeSixWsGuide: React.FC<TradeSixWsGuideProps> = ({
                           {card.title}
                         </div>
                       </div>
-                      {card.highlight && (
+                      {card.badgeText && (
                         <span className="font-mono tabular-nums text-[11px] font-bold text-emerald-300 shrink-0 whitespace-nowrap bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/35">
-                          ~{fmtKsh(countyRate)} / {trade.unit}
+                          {card.badgeText}
                         </span>
                       )}
                     </div>

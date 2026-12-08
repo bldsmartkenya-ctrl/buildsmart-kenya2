@@ -17,8 +17,10 @@ export interface CfD1Database {
 export interface CfEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  VITE_PAYSTACK_PUBLIC_KEY?: string;
   PAYSTACK_PUBLIC_KEY?: string;
   PAYSTACK_SECRET_KEY?: string;
+  VITE_WHATSAPP_NUMBER?: string;
   WHATSAPP_NUMBER?: string;
   ADMIN_PASSWORD?: string;
   ADMIN_SESSION_SECRET?: string;
@@ -65,7 +67,7 @@ export const PRODUCT_CATALOG: Record<
   'builder-pass-30d': {
     id: 'builder-pass-30d',
     title: 'All-Access Builder Bundle (1-Time)',
-    amountKsh: 1950,
+    amountKsh: 1550,
   },
 };
 

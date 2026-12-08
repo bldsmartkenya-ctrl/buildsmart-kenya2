@@ -265,7 +265,7 @@ service cloud.firestore {
           (data.productId == 'single-quote' && data.amountKsh == 350) ||
           (data.productId == 'trade-material-calc' && data.amountKsh == 950) ||
           (data.productId == 'home-builder-tracker' && data.amountKsh == 1500) ||
-          (data.productId == 'builder-pass-30d' && data.amountKsh == 1950)
+          (data.productId == 'builder-pass-30d' && data.amountKsh == 1550)
         )
         && data.paymentMethod in ['mpesa', 'card']
         && (!('partnerRef' in data) || (data.partnerRef is string && data.partnerRef.size() <= 64))

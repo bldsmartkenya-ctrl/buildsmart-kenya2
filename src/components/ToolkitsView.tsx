@@ -171,7 +171,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
           )}
         </div>
 
-        {/* Right Card: Highlighted Best Value All-Access Builder Bundle — KSh 1,950 (1-Time) */}
+        {/* Right Card: Highlighted Best Value All-Access Builder Bundle — KSh 1,550 (1-Time) */}
         <div className="flex flex-col justify-between rounded-2xl border border-amber-700/35 bg-[#F4EFE6]/96 backdrop-blur-md hover:bg-[#F7F3EB] transition p-6 text-[#1C1917] shadow-xl space-y-5">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -183,7 +183,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-[#1C1917] headline-balance">
               All-Access Builder Bundle —{' '}
-              <span className="text-amber-800 font-mono-nums">KSh 1,950</span>{' '}
+              <span className="text-amber-800 font-mono-nums">KSh 1,550</span>{' '}
               <span className="text-base font-semibold text-[#57534E]">(1-Time)</span>
             </h2>
             <ul className="space-y-2 text-sm sm:text-base text-[#44403C] font-medium list-disc pl-5">
@@ -217,7 +217,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
               onClick={() => handleTriggerPay('builder-pass-30d')}
               className="w-full rounded-xl bg-[#F59E0B] px-4 py-3 text-base font-bold text-[#1C1917] hover:bg-[#D97706] transition shadow-sm min-h-[44px]"
             >
-              Unlock All-Access — KSh 1,950
+              Unlock All-Access — KSh 1,550
             </button>
           )}
         </div>

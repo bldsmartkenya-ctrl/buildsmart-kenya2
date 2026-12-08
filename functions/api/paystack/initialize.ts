@@ -49,7 +49,11 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
 
     const reference = `BSK-PS-${randomHex(4)}`;
     const secretKey = context.env.PAYSTACK_SECRET_KEY?.trim();
-    const publicKey = context.env.PAYSTACK_PUBLIC_KEY?.trim() || '';
+    const publicKey = (
+      context.env.VITE_PAYSTACK_PUBLIC_KEY ||
+      context.env.PAYSTACK_PUBLIC_KEY ||
+      ''
+    ).trim();
 
     if (secretKey && normalizedPhone && body.flow === 'stk_push') {
       try {

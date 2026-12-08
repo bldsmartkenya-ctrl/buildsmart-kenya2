@@ -201,7 +201,7 @@ CALIBRATED 2026 KENYA BENCHMARKS (NAIROBI 1.00× BASELINE):
 BUILDSMART KENYA APP HELP:
 - Quote Studio lets users switch between "Estimate a Build" (Space Builder or 12 Trades), "Check a Fundi / Hardware Quote" (paste WhatsApp text or upload a photo/PDF to spot overpricing and missing essentials like DPC/BRC mesh), and "Upload Floor Plan (PDF or WhatsApp Photo)" for AI room takeoff.
 - Users can expand "6Ws Trade Guide" (What, Why, Who, When, Where, Worth) at the top of Quote Studio, or expand "Material & Labour Rates" to override unit prices live.
-- Exports & Toolkits at the bottom of Quote Studio: Single Quote PDF (KSh 350, plus 1 free trial PDF), 6-in-1 Trade Material Calculator .xlsx (KSh 950), Home Builder Budget & M-Pesa Tracker .xlsx (KSh 1,500), All-Access Builder Bundle (KSh 1,950), plus Workspace cloud saves and Google Sheets export.
+- Exports & Toolkits at the bottom of Quote Studio: Single Quote PDF (KSh 350, plus 1 free trial PDF), 6-in-1 Trade Material Calculator .xlsx (KSh 950), Home Builder Budget & M-Pesa Tracker .xlsx (KSh 1,500), All-Access Builder Bundle (KSh 1,550), plus Workspace cloud saves and Google Sheets export.
 
 LIVE ON-SCREEN ESTIMATE SNAPSHOT:
 ${liveSnapshotLines}`;

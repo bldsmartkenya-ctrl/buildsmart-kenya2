@@ -25,26 +25,26 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onSelectPlan }) 
     currency === 'KES'
       ? billing === 'monthly'
         ? {
-            main: 'KES 1,950',
+            main: 'KES 1,550',
             unit: '/ month',
-            subCaption: 'Billed monthly · KES 15,600 / yr',
-            amount: 1950,
-            displayAmount: 'KES 1,950 / month',
+            subCaption: 'Billed monthly · KES 14,880 / yr',
+            amount: 1550,
+            displayAmount: 'KES 1,550 / month',
           }
         : {
-            main: 'KES 1,300',
+            main: 'KES 1,240',
             unit: '/ month',
-            subCaption: 'Billed yearly (KES 15,600 · Save 20%)',
-            amount: 1300,
-            displayAmount: 'KES 1,300 / month (KES 15,600 / yr)',
+            subCaption: 'Billed yearly (KES 14,880 · Save 20%)',
+            amount: 1240,
+            displayAmount: 'KES 1,240 / month (KES 14,880 / yr)',
           }
       : billing === 'monthly'
       ? {
-          main: '$15',
+          main: '$12',
           unit: '/ month',
           subCaption: 'Billed monthly · $120 / yr',
-          amount: 15,
-          displayAmount: '$15 / month',
+          amount: 12,
+          displayAmount: '$12 / month',
         }
       : {
           main: '$10',
@@ -245,12 +245,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onSelectPlan }) 
             </div>
           </article>
 
-          {/* Card 3: Pro Builder & Vendor */}
+          {/* Card 3: Contractors and Suppliers Plan */}
           <article className="flex flex-col justify-between rounded-2xl border-2 border-amber-500 bg-[#FFFDF9] p-5 shadow-md">
             <div className="space-y-4">
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-lg font-bold text-[#1E1E1E]">Pro Builder &amp; Vendor</h3>
+                  <h3 className="text-lg font-bold text-[#1E1E1E]">Contractors and Suppliers Plan</h3>
                   <span className="rounded-md bg-[#F59E0B] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1E1E1E] whitespace-nowrap">
                     MOST POPULAR
                   </span>
@@ -293,8 +293,8 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ onSelectPlan }) 
                     billingCycle: billing,
                     amount: proPricing.amount,
                     displayAmount: proPricing.displayAmount,
-                    kshSettlementAmount: 1950,
-                    label: 'Pro Builder & Vendor',
+                    kshSettlementAmount: 1550,
+                    label: 'Contractors and Suppliers Plan',
                     subLabel: proPricing.subCaption,
                   })
                 }
