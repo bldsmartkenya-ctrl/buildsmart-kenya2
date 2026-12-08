@@ -96,6 +96,54 @@ function upsertCanonicalLink(href: string): void {
   link.setAttribute('href', href);
 }
 
+export const GA_MEASUREMENT_ID =
+  ((import.meta.env as Record<string, string | undefined>).VITE_GA_MEASUREMENT_ID ?? '').trim() ||
+  'G-PGS7J1FB4C';
+
+declare global {
+  interface Window {
+    dataLayer?: Array<Record<string, unknown> | unknown[]>;
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+
+let gaInitialized = false;
+let initialSeoViewApplied = false;
+
+function isConfiguredGaId(id: string): boolean {
+  return /^G-[A-Z0-9]+$/i.test(id) && id !== 'G-YOUR_MEASUREMENT_ID';
+}
+
+export function initGoogleAnalytics(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || gaInitialized) return;
+  if (!isConfiguredGaId(GA_MEASUREMENT_ID)) return;
+
+  gaInitialized = true;
+  const hasExistingGtagScript = Boolean(
+    document.querySelector('script[src*="googletagmanager.com/gtag/js"]')
+  );
+  if (hasExistingGtagScript && typeof window.gtag === 'function') {
+    return;
+  }
+
+  window.dataLayer = window.dataLayer || [];
+  window.gtag =
+    window.gtag ||
+    function gtag(...args: unknown[]) {
+      window.dataLayer!.push(args);
+    };
+
+  window.gtag('js', new Date());
+  window.gtag('config', GA_MEASUREMENT_ID, { send_page_view: false });
+
+  if (!hasExistingGtagScript) {
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
+    document.head.appendChild(script);
+  }
+}
+
 export function applyRouteSeoMeta(route: SeoRouteKey): void {
   if (typeof document === 'undefined') return;
   const meta = ROUTE_SEO_META[route] || ROUTE_SEO_META.home;
@@ -118,4 +166,19 @@ export function applyRouteSeoMeta(route: SeoRouteKey): void {
   upsertMetaTag('name', 'twitter:title', meta.title);
   upsertMetaTag('name', 'twitter:description', meta.description);
   upsertMetaTag('name', 'twitter:image', ogImageUrl);
+
+  const shouldTrackSpaPageView = initialSeoViewApplied;
+  initialSeoViewApplied = true;
+  if (
+    shouldTrackSpaPageView &&
+    typeof window !== 'undefined' &&
+    typeof window.gtag === 'function' &&
+    isConfiguredGaId(GA_MEASUREMENT_ID)
+  ) {
+    window.gtag('event', 'page_view', {
+      page_path: meta.path,
+      page_title: meta.title,
+      page_location: canonicalUrl,
+    });
+  }
 }

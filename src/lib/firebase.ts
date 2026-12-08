@@ -54,7 +54,9 @@ const env = import.meta.env as Record<string, string | undefined>;
 const hasEnvFirebase = Boolean(env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID);
 const isAiStudioPreviewHost =
   typeof window !== 'undefined' &&
-  /(^|\.)(run\.app|ai\.studio|localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+  /(^|\.)(run\.app|ai\.studio|googleusercontent\.com|usercontent\.goog|localhost|127\.0\.0\.1)$/i.test(
+    window.location.hostname
+  );
 
 const resolvedFirebaseConfig = hasEnvFirebase
   ? {
@@ -70,7 +72,12 @@ const resolvedFirebaseConfig = hasEnvFirebase
   : GITHUB_PROD_FIREBASE_CONFIG;
 
 const resolvedDatabaseId = hasEnvFirebase
-  ? env.VITE_FIREBASE_DATABASE_ID || undefined
+  ? env.VITE_FIREBASE_DATABASE_ID ||
+    (env.VITE_FIREBASE_PROJECT_ID === firebaseConfig.projectId
+      ? firebaseConfig.firestoreDatabaseId
+      : env.VITE_FIREBASE_PROJECT_ID === GITHUB_PROD_FIREBASE_CONFIG.projectId
+      ? GITHUB_PROD_FIREBASE_CONFIG.firestoreDatabaseId
+      : undefined)
   : (resolvedFirebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
 
 const app = initializeApp(resolvedFirebaseConfig);

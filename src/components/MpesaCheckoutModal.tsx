@@ -50,7 +50,6 @@ interface MpesaCheckoutModalProps {
   priorSingleQuoteRef?: string;
   bundleActive?: boolean;
   quoteSummary?: QuoteWhatsAppSummary;
-  partnerRef?: string;
   promoCodeDefault?: string;
   onClose: () => void;
   onSwitchProduct?: (nextProductId: ProductId) => void;
@@ -88,7 +87,6 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
   const product = PRODUCTS[productId];
   const isEligibleForKdPromo =
     productId === 'builder-pass-30d' ||
-    productId === 'builder-pass' ||
     (planSelection && planSelection.productId === 'builder-pass-30d') ||
     (planSelection && planSelection.amount === 1550);
 
