@@ -184,7 +184,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
       {isOpen && (
         <section
           aria-label="BuildSmart Kenya Builder Assistant"
-          className="fixed bottom-16 right-3 left-3 sm:left-auto sm:right-5 sm:bottom-20 z-50 flex flex-col overflow-hidden rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/96 backdrop-blur-md shadow-2xl sm:w-[390px] h-[520px] max-h-[calc(100vh-6.25rem)]"
+          className="fixed bottom-44 right-3 left-3 sm:left-auto sm:right-5 md:bottom-28 z-50 flex flex-col overflow-hidden rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/96 backdrop-blur-md shadow-2xl sm:w-[390px] h-[520px] max-h-[calc(100vh-8.5rem)]"
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[#D6CEC0] bg-[#EAE2D3] px-4 py-3">
@@ -382,7 +382,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-label={isOpen ? 'Close BuildSmart QS Assistant' : 'Open BuildSmart QS Assistant'}
-        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex h-11 items-center gap-2 rounded-xl border border-amber-700/35 bg-[#F4EFE6]/95 backdrop-blur-md px-3.5 text-sm font-bold text-[#1C1917] shadow-lg transition hover:border-[#D97706] hover:bg-[#EAE2D3]"
+        className="fixed bottom-28 right-4 md:bottom-14 md:right-5 z-40 inline-flex h-11 items-center gap-2 rounded-xl border border-amber-700/35 bg-[#F4EFE6]/95 backdrop-blur-md px-3.5 text-sm font-bold text-[#1C1917] shadow-lg transition hover:border-[#D97706] hover:bg-[#EAE2D3]"
       >
         <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F59E0B] text-[#1C1917]">
           {isOpen ? <X className="h-3.5 w-3.5" /> : <MessageSquare className="h-3.5 w-3.5" />}

@@ -38,9 +38,9 @@ export const BRAND_CONFIG: BrandConfig = {
   appName: SITE_CONFIG.appName,
   tagline: 'Construction Cost Estimator & Builder Toolkits',
   supportEmail: SITE_CONFIG.supportEmail,
-  whatsappNumber: DEFAULT_WHATSAPP_DIGITS,
-  whatsappDisplay: 'Need Help? Chat with Support',
-  whatsappBaseUrl: `https://wa.me/${DEFAULT_WHATSAPP_DIGITS}`,
+  whatsappNumber: '254740692214',
+  whatsappDisplay: '+254 740 692 214 (WhatsApp)',
+  whatsappBaseUrl: 'https://wa.me/254740692214',
   siteUrl: SITE_CONFIG.siteUrl,
   appsScriptWebhookUrl:
     'https://script.google.com/macros/s/AKfycbz9AjutPLF0k_ZQUSnymBmqa681TveAcaZeXlZbKQNo3DmaRiTJvG1UiLbR1fJo8cZMRw/exec',

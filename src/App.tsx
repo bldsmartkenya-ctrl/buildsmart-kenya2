@@ -4518,7 +4518,7 @@ export default function App() {
       )}
 
       {/* 4-COLUMN WARM STONE FOOTER */}
-      <footer className="mt-10 border-t border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md text-[#57534E]">
+      <footer className="mt-10 border-t border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md text-[#57534E] pb-24 md:pb-12">
         <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs sm:text-sm">
             {/* Column 1: Brand & Contact */}
@@ -4547,6 +4547,12 @@ export default function App() {
                   className="inline-block font-semibold text-amber-800 hover:underline"
                 >
                   {BRAND_CONFIG.supportEmail}
+                </a>
+                <a
+                  href="tel:+254740692214"
+                  className="inline-block font-semibold text-[#1C1917] hover:text-amber-800 hover:underline"
+                >
+                  Tel: +254 740 692 214
                 </a>
                 <a
                   href={BRAND_CONFIG.whatsappBaseUrl}
@@ -4663,6 +4669,12 @@ export default function App() {
                 >
                   Privacy &amp; Terms (DPA 2019)
                 </button>
+                <a
+                  href="tel:+254740692214"
+                  className="text-left font-semibold text-[#1C1917] hover:text-amber-800 hover:underline"
+                >
+                  +254 740 692 214
+                </a>
               </div>
             </div>
           </div>
@@ -4688,7 +4700,7 @@ export default function App() {
       </footer>
 
       {/* Mobile Sticky Summary Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-40 border-t border-[#D6CEC0] bg-[#F4EFE6]/96 backdrop-blur-md px-4 py-2.5 shadow-lg md:hidden flex items-center justify-between">
+      <div className="fixed bottom-12 inset-x-0 z-40 border-t border-[#D6CEC0] bg-[#F4EFE6]/96 backdrop-blur-md px-4 py-2 shadow-lg md:hidden flex items-center justify-between">
         <div>
           <div className="text-[11px] font-medium text-[#57534E]">
             Est. Total ({estimate.county.name})

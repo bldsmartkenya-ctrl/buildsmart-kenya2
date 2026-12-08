@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Globe, Sparkles, X, ArrowRight } from 'lucide-react';
+import React from 'react';
+import { Globe } from 'lucide-react';
 import { ProductId } from '../data/kenyaCatalog';
 
 interface DiasporaPromoFloatingCardProps {
@@ -9,46 +9,34 @@ interface DiasporaPromoFloatingCardProps {
 export const DiasporaPromoFloatingCard: React.FC<DiasporaPromoFloatingCardProps> = ({
   onOpenCheckout,
 }) => {
-  const [dismissed, setDismissed] = useState(false);
-
-  if (dismissed) return null;
-
   return (
-    <div className="fixed bottom-5 right-5 z-50 w-80 bg-[#1C1917] text-[#E8E0D2] rounded-2xl shadow-2xl border border-amber-500/40 overflow-hidden backdrop-blur-md animate-fade-in transition-all">
-      <div className="p-4 relative">
-        <button
-          onClick={() => setDismissed(true)}
-          className="absolute top-3 right-3 text-stone-400 hover:text-stone-200 transition-colors"
-          aria-label="Dismiss promo"
-        >
-          <X className="w-4 h-4" />
-        </button>
-
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-600/20 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-400">
-            <Globe className="w-5 h-5" />
-          </div>
-          <div className="pr-4">
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400 mb-0.5">
-              <Sparkles className="w-3.5 h-3.5" /> Diaspora Special
-            </div>
-            <h4 className="text-sm font-bold text-white mb-1">
-              Kenya Diaspora Convention
-            </h4>
-            <p className="text-xs text-stone-300 leading-relaxed">
-              Get the All-Access Builder Pass for <span className="text-amber-400 font-bold">KSh 999</span> with code <span className="font-mono bg-stone-800 text-amber-300 px-1 py-0.5 rounded">KDHC20</span>.
-            </p>
-          </div>
+    <div className="fixed bottom-0 inset-x-0 z-45 border-t border-amber-500/35 bg-[#1C1917]/95 backdrop-blur-md text-[#E8E0D2] shadow-[0_-4px_16px_rgba(0,0,0,0.2)]">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-amber-500/35 bg-amber-500/15 text-amber-400">
+            <Globe className="h-3.5 w-3.5" />
+          </span>
+          <p className="truncate text-xs sm:text-sm font-semibold text-[#E8E0D2]">
+            <span className="text-amber-400">Diaspora Special</span>
+            <span className="hidden sm:inline"> — Kenya Diaspora Convention: All-Access Pass </span>
+            <span className="sm:hidden"> — Pass </span>
+            <span className="font-bold text-white">KSh 999</span>
+            <span className="hidden md:inline text-stone-300"> with code </span>
+            <span className="ml-1 rounded bg-stone-800 px-1.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+              KDHC20
+            </span>
+          </p>
         </div>
-      </div>
 
-      <button
-        onClick={() => onOpenCheckout('builder-pass-30d', 'KDHC20')}
-        className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white text-xs font-bold py-3 px-4 border-t border-amber-500/30 shadow-inner transition-all"
-      >
-        <span>Claim Diaspora Pass (KSh 999)</span>
-        <ArrowRight className="w-4 h-4" />
-      </button>
+        <button
+          type="button"
+          onClick={() => onOpenCheckout('builder-pass-30d', 'KDHC20')}
+          className="shrink-0 whitespace-nowrap rounded-lg bg-[#F59E0B] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#1C1917] transition hover:bg-[#D97706] shadow-xs"
+        >
+          <span className="sm:hidden">Claim KSh 999 →</span>
+          <span className="hidden sm:inline">Claim Diaspora Pass Now →</span>
+        </button>
+      </div>
     </div>
   );
 };
