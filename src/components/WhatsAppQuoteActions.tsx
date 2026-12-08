@@ -24,7 +24,7 @@ export const WhatsAppQuoteActions: React.FC<WhatsAppQuoteActionsProps> = ({
     clientPhone
   );
 
-  const btnPadding = compact ? 'px-3 py-2 text-xs' : 'px-3.5 py-2.5 text-xs';
+  const btnPadding = compact ? 'px-3 py-2 text-xs sm:text-sm' : 'px-4 py-2.5 text-sm';
 
   if (!isPaid) {
     return (
@@ -49,7 +49,7 @@ export const WhatsAppQuoteActions: React.FC<WhatsAppQuoteActionsProps> = ({
             Share via WhatsApp
           </button>
         </div>
-        <p className="text-[11px] text-[#57534E]">
+        <p className="text-xs sm:text-sm text-[#57534E]">
           Complete Paystack checkout first to unlock WhatsApp quote sharing.
         </p>
       </div>
@@ -64,7 +64,7 @@ export const WhatsAppQuoteActions: React.FC<WhatsAppQuoteActionsProps> = ({
         rel="noopener noreferrer"
         className={`inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 ${btnPadding} font-bold text-[#FAF7F2] hover:bg-emerald-800 transition whitespace-nowrap`}
       >
-        <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+        <MessageCircle className="h-4 w-4 shrink-0" />
         Send to My WhatsApp
       </a>
       <a
@@ -73,7 +73,7 @@ export const WhatsAppQuoteActions: React.FC<WhatsAppQuoteActionsProps> = ({
         rel="noopener noreferrer"
         className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] ${btnPadding} font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition whitespace-nowrap`}
       >
-        <Share2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+        <Share2 className="h-4 w-4 shrink-0 text-emerald-700" />
         Share via WhatsApp
       </a>
     </div>

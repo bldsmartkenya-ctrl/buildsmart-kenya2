@@ -85,8 +85,8 @@ export const RecoverPurchaseCard: React.FC<RecoverPurchaseCardProps> = ({
   return (
     <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md space-y-4">
       <div>
-        <h2 className="text-base font-bold text-[#1C1917]">Recover Purchase</h2>
-        <p className="text-xs text-[#57534E] mt-0.5">
+        <h2 className="text-lg font-bold text-[#1C1917]">Recover Purchase</h2>
+        <p className="text-sm text-[#57534E] mt-0.5">
           Enter the email you used at checkout or your Paystack reference (not your M-Pesa SMS
           code).
         </p>
@@ -98,21 +98,21 @@ export const RecoverPurchaseCard: React.FC<RecoverPurchaseCardProps> = ({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Checkout email or Paystack reference"
-          className="flex-1 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+          className="flex-1 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
         />
         <button
           type="submit"
           disabled={loading}
-          className="rounded-xl bg-[#F59E0B] px-4 py-2 text-xs font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-60 whitespace-nowrap shrink-0 transition"
+          className="rounded-xl bg-[#F59E0B] px-4 py-2.5 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-60 whitespace-nowrap shrink-0 transition"
         >
           {loading ? 'Checking...' : 'Recover'}
         </button>
       </form>
 
-      {status && <p className="text-xs text-[#57534E]">{status}</p>}
+      {status && <p className="text-sm text-[#57534E]">{status}</p>}
 
       {records.length > 0 && (
-        <ul className="divide-y divide-[#D6CEC0] text-xs">
+        <ul className="divide-y divide-[#D6CEC0] text-sm">
           {records.map((rec) => {
             const title =
               rec.productTitle || PRODUCTS[rec.productId]?.title || rec.productId;
@@ -123,7 +123,7 @@ export const RecoverPurchaseCard: React.FC<RecoverPurchaseCardProps> = ({
               >
                 <div>
                   <div className="font-bold text-[#1C1917]">{title}</div>
-                  <div className="text-[#57534E] font-mono-nums">
+                  <div className="text-xs sm:text-sm text-[#57534E] font-mono-nums">
                     {fmtKsh(rec.amountKsh)} · Ref: {rec.receiptRef} · {rec.email}
                   </div>
                 </div>
@@ -136,7 +136,7 @@ export const RecoverPurchaseCard: React.FC<RecoverPurchaseCardProps> = ({
                         rec.productId as 'home-builder-tracker' | 'trade-material-calc'
                       )
                     }
-                    className="rounded-lg bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-[#1C1917] hover:bg-[#D97706] whitespace-nowrap shrink-0 transition"
+                    className="rounded-lg bg-[#F59E0B] px-3 py-1.5 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] whitespace-nowrap shrink-0 transition"
                   >
                     Download .xlsx ↓
                   </button>
@@ -144,7 +144,7 @@ export const RecoverPurchaseCard: React.FC<RecoverPurchaseCardProps> = ({
                   <button
                     type="button"
                     onClick={onOpenQuoteStudio}
-                    className="rounded-lg border border-emerald-700/25 bg-emerald-600/12 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-600/20 whitespace-nowrap shrink-0 transition"
+                    className="rounded-lg border border-emerald-700/25 bg-emerald-600/12 px-3 py-1.5 text-sm font-bold text-emerald-800 hover:bg-emerald-600/20 whitespace-nowrap shrink-0 transition"
                   >
                     {rec.productId === 'builder-pass-30d'
                       ? 'Builder Pass Restored ✓'
@@ -157,7 +157,7 @@ export const RecoverPurchaseCard: React.FC<RecoverPurchaseCardProps> = ({
         </ul>
       )}
 
-      <p className="text-[11px] text-[#57534E]">
+      <p className="text-xs sm:text-sm text-[#57534E]">
         Need help with a payment? Email{' '}
         <a
           href={`mailto:${BRAND_CONFIG.supportEmail}`}

@@ -173,26 +173,26 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D6CEC0] pb-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-900">
+              <Sparkles className="h-4 w-4" />
               <span>Anti-Overcharge Audit · Free Unlimited Checks</span>
             </div>
-            <h2 className="text-lg font-bold text-[#1C1917]">
+            <h2 className="text-xl font-bold text-[#1C1917]">
               Check a Fundi or Hardware Quote Against 2026 {county.name} Benchmarks
             </h2>
-            <p className="text-sm text-[#44403C] font-medium leading-relaxed">
+            <p className="text-sm sm:text-base text-[#44403C] font-medium leading-relaxed">
               Paste a WhatsApp material list or upload a photo/PDF quote to catch overpricing,
               suspicious lowball rates, and missing Kenyan essentials.
             </p>
           </div>
-          <div className="w-full sm:w-56">
+          <div className="w-full sm:w-60">
             <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
               Target County ({county.multiplier.toFixed(2)}×)
             </label>
             <select
               value={county.code}
               onChange={(e) => onCountyChange(e.target.value)}
-              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm font-semibold text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm sm:text-base font-semibold text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
             >
               {COUNTIES.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -204,7 +204,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
         </div>
 
         {!isOnline && (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-700/25 bg-amber-500/12 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+          <div className="flex items-center gap-2 rounded-xl border border-amber-700/25 bg-amber-500/12 px-3.5 py-2.5 text-sm font-semibold text-amber-900">
             <WifiOff className="h-4 w-4 shrink-0 text-amber-800" />
             <span>Online connection required for quote check / scan</span>
           </div>
@@ -213,13 +213,13 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-[#1C1917]">
+              <label className="text-sm sm:text-base font-bold text-[#1C1917]">
                 Paste WhatsApp Quote or Material List
               </label>
               <button
                 type="button"
                 onClick={() => setQuoteText(SAMPLE_WHATSAPP_QUOTE)}
-                className="text-xs font-bold text-amber-900 hover:text-amber-950 underline"
+                className="text-sm font-bold text-amber-900 hover:text-amber-950 underline"
               >
                 Load Sample WhatsApp Quote
               </button>
@@ -229,20 +229,20 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
               value={quoteText}
               onChange={(e) => setQuoteText(e.target.value)}
               placeholder='e.g. "180 bags cement @ 920, 40 bars D12 @ 1550, 12t river sand @ 2450, labour 480k"'
-              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
             />
           </div>
 
           <div className="lg:col-span-5 flex flex-col justify-between space-y-2">
-            <span className="text-sm font-bold text-[#1C1917]">
+            <span className="text-sm sm:text-base font-bold text-[#1C1917]">
               Or Upload Handwritten / Hardware Quote (Photo or PDF)
             </span>
             <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#C8BFAF] bg-[#EAE2D3] p-4 text-center hover:border-[#D97706] hover:bg-[#E3DAC9] transition">
               <FileUp className="h-6 w-6 text-amber-800 mb-1.5" />
-              <span className="text-sm font-bold text-[#1C1917]">
+              <span className="text-sm sm:text-base font-bold text-[#1C1917]">
                 {selectedFile ? selectedFile.name : 'Choose Photo or PDF (Max 5 MB)'}
               </span>
-              <span className="text-xs text-[#78716C] mt-0.5">
+              <span className="text-xs sm:text-sm text-[#78716C] mt-0.5">
                 PNG, JPG, WEBP, or PDF
               </span>
               <input
@@ -256,7 +256,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedFile(null)}
-                className="self-end text-xs text-[#57534E] hover:text-[#1C1917] underline"
+                className="self-end text-sm text-[#57534E] hover:text-[#1C1917] underline"
               >
                 Remove attachment
               </button>
@@ -265,19 +265,19 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
         </div>
 
         {error && (
-          <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3.5 py-2.5 text-xs text-rose-800">
+          <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3.5 py-2.5 text-sm text-rose-800">
             {error}
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <p className="text-xs text-[#57534E]">
+          <p className="text-sm text-[#57534E]">
             Free to run quote checks · Pay only if you export a PDF or Google Sheet (1st PDF free).
           </p>
           <button
             type="submit"
             disabled={loading || !isOnline}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-2.5 text-sm sm:text-base font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-50 transition shadow-sm"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-2.5 text-base font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-50 transition shadow-sm"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? 'Auditing Quote...' : 'Audit Quote Against 2026 Rates →'}
@@ -289,10 +289,10 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
         <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-5 sm:p-6 shadow-xl space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D6CEC0] pb-4">
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
+              <div className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#57534E]">
                 {summary.detectedContext} · {summary.countyName} ({summary.countyMultiplier.toFixed(2)}×)
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-[#1C1917] mt-0.5">
+              <h3 className="text-lg sm:text-xl font-bold text-[#1C1917] mt-0.5">
                 Quote Audit Findings ({summary.checkedItems.length} Line Items)
               </h3>
             </div>
@@ -301,17 +301,17 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
                 type="button"
                 onClick={onExportAuditSheets}
                 disabled={sheetExporting}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/12 border border-emerald-700/25 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-600/20 disabled:opacity-50 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/12 border border-emerald-700/25 px-3.5 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-600/20 disabled:opacity-50 transition"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <FileSpreadsheet className="h-4 w-4" />
                 {sheetExporting ? 'Exporting...' : 'Export to Sheets'}
               </button>
               <button
                 type="button"
                 onClick={onExportAuditPdf}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F59E0B] px-3.5 py-1.5 text-xs font-bold text-[#1C1917] hover:bg-[#D97706] transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F59E0B] px-4 py-2 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] transition"
               >
-                <FileText className="h-3.5 w-3.5" />
+                <FileText className="h-4 w-4" />
                 Export Audit PDF →
               </button>
               {auditWhatsAppSummary && (
@@ -328,24 +328,24 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
 
           {/* Audit Metrics Strip */}
           <div className="grid gap-3 sm:grid-cols-3 font-mono-nums tabular-nums">
-            <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3.5">
-              <div className="text-[11px] font-sans text-[#57534E]">Total Quoted Value</div>
-              <div className="text-lg font-extrabold text-[#1C1917] mt-0.5">
+            <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4">
+              <div className="text-xs sm:text-sm font-sans text-[#57534E]">Total Quoted Value</div>
+              <div className="text-xl font-extrabold text-[#1C1917] mt-0.5">
                 {fmtKsh(summary.totalQuotedKsh)}
               </div>
             </div>
             <div
-              className={`rounded-xl border p-3.5 ${
+              className={`rounded-xl border p-4 ${
                 summary.totalOverchargeKsh > 0
                   ? 'border-rose-700/25 bg-rose-600/10'
                   : 'border-emerald-700/25 bg-emerald-600/12'
               }`}
             >
-              <div className="text-[11px] font-sans text-[#57534E]">
+              <div className="text-xs sm:text-sm font-sans text-[#57534E]">
                 Potential Overcharge Flagged
               </div>
               <div
-                className={`text-lg font-extrabold mt-0.5 ${
+                className={`text-xl font-extrabold mt-0.5 ${
                   summary.totalOverchargeKsh > 0 ? 'text-rose-800' : 'text-emerald-800'
                 }`}
               >
@@ -354,9 +354,9 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
                   : 'KSh 0'}
               </div>
             </div>
-            <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3.5">
-              <div className="text-[11px] font-sans text-[#57534E]">Item Health Summary</div>
-              <div className="text-xs font-sans font-semibold text-[#1C1917] mt-1.5">
+            <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4">
+              <div className="text-xs sm:text-sm font-sans text-[#57534E]">Item Health Summary</div>
+              <div className="text-sm font-sans font-semibold text-[#1C1917] mt-1.5">
                 {summary.overpricedCount} High · {summary.belowMarketCount} Below Market ·{' '}
                 {summary.fairCount} Fair
               </div>
@@ -365,7 +365,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
 
           {/* Comparison Table */}
           <div className="overflow-x-auto rounded-xl border border-[#D6CEC0]">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-sm">
               <thead className="bg-[#E3DAC9] text-[#57534E] border-b border-[#D6CEC0]">
                 <tr>
                   <th className="px-3.5 py-2.5 font-semibold">Item</th>
@@ -386,13 +386,13 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
                   >
                     <td className="px-3.5 py-3">
                       <div className="font-bold text-[#1C1917]">{row.itemName}</div>
-                      <div className="text-[11px] text-[#57534E] mt-0.5">{row.guidanceNote}</div>
+                      <div className="text-xs sm:text-sm text-[#57534E] mt-0.5">{row.guidanceNote}</div>
                     </td>
                     <td className="px-3.5 py-3 text-right font-mono-nums tabular-nums whitespace-nowrap">
                       <div className="font-bold text-[#1C1917]">
                         {row.quantity} × {fmtKsh(row.quotedUnitPriceKsh)}
                       </div>
-                      <div className="text-[11px] text-[#57534E]">
+                      <div className="text-xs text-[#57534E]">
                         {row.unit} · Total {fmtKsh(row.quotedTotalKsh)}
                       </div>
                     </td>
@@ -402,7 +402,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
                           <div className="font-bold text-amber-800">
                             {fmtKsh(row.benchmarkUnitPriceKsh)}
                           </div>
-                          <div className="text-[11px] text-[#57534E]">
+                          <div className="text-xs text-[#57534E]">
                             {row.benchmarkUnit}
                             {row.potentialOverchargeKsh > 0 && (
                               <span className="text-rose-800 font-semibold">
@@ -418,7 +418,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
                     </td>
                     <td className="px-3.5 py-3 whitespace-nowrap">
                       <span
-                        className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-bold ${statusBadgeTextClass(
+                        className={`inline-block rounded-md px-2.5 py-1 text-xs font-bold ${statusBadgeTextClass(
                           row.status
                         )}`}
                       >
@@ -434,14 +434,14 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
           {/* Missing Essentials */}
           {summary.missingEssentials.length > 0 && (
             <div className="rounded-xl border border-amber-700/25 bg-amber-500/12 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+              <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-800" />
                 <span>Missing Essentials Frequently Omitted in Kenyan Quotes</span>
               </div>
-              <ul className="grid gap-1.5 sm:grid-cols-2 text-xs text-[#1C1917]">
+              <ul className="grid gap-1.5 sm:grid-cols-2 text-sm text-[#1C1917]">
                 {summary.missingEssentials.map((item) => (
                   <li key={item} className="flex items-start gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-amber-800 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="h-4 w-4 text-amber-800 shrink-0 mt-0.5" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -450,7 +450,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
           )}
 
           {/* Preliminary Cap 525 / BORAQS Guidance Disclaimer */}
-          <div className="flex items-start gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-2.5 text-[11px] text-[#57534E]">
+          <div className="flex items-start gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-2.5 text-xs sm:text-sm text-[#57534E]">
             <ShieldAlert className="h-4 w-4 text-amber-800 shrink-0 mt-0.5" />
             <span>
               <strong className="text-[#1C1917]">Preliminary Guidance Only (Cap 525 / BORAQS):</strong> Benchmark comparisons

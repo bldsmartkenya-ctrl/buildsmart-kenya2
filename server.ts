@@ -32,7 +32,7 @@ const PRODUCT_CATALOG: Record<
 > = {
   'single-quote': {
     id: 'single-quote',
-    title: 'Single Quote / AI PDF Download',
+    title: 'Single Quote / Floor Plan PDF Download',
     amountKsh: 350,
   },
   'trade-material-calc': {
@@ -898,7 +898,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         phone?: string;
         channel?: 'all' | 'card' | 'mobile_money' | 'mpesa';
         partnerRef?: string;
-        flow?: 'inline' | 'redirect';
+        flow?: 'inline' | 'redirect' | 'stk_push';
       };
 
       const product = PRODUCT_CATALOG[String(productId || '')];
@@ -922,7 +922,9 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
       }
 
       const storedMethod: 'mpesa' | 'card' =
-        requestedChannel === 'mobile_money' || requestedChannel === 'mpesa' ? 'mpesa' : 'card';
+        normalizedPhone || requestedChannel === 'mobile_money' || requestedChannel === 'mpesa'
+          ? 'mpesa'
+          : 'card';
       const paystackChannels =
         requestedChannel === 'card'
           ? ['card']
@@ -936,9 +938,81 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         process.env.PAYSTACK_PUBLIC_KEY?.trim() ||
         process.env.VITE_PAYSTACK_PUBLIC_KEY?.trim() ||
         '';
-      const wantsInline = flow === 'inline';
 
-      if (wantsInline && publicKey) {
+      // Direct M-Pesa STK Push via Paystack Charge API when a phone number & secret key are provided
+      if (paystackSecret && normalizedPhone && flow === 'stk_push') {
+        try {
+          const chargeResp = await fetch('https://api.paystack.co/charge', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${paystackSecret}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              email: cleanEmail,
+              amount: product.amountKsh * 100,
+              currency: 'KES',
+              reference,
+              mobile_money: {
+                phone: `+${normalizedPhone}`,
+                provider: 'mpesa',
+              },
+              metadata: {
+                productId: product.id,
+                productTitle: product.title,
+                partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
+                phone: `+${normalizedPhone}`,
+                channel: 'mobile_money',
+              },
+            }),
+          });
+
+          const chargeJson = (await chargeResp.json()) as {
+            status?: boolean;
+            message?: string;
+            data?: {
+              reference?: string;
+              status?: string;
+              display_text?: string;
+            };
+          };
+
+          if (chargeResp.ok && chargeJson.status && chargeJson.data?.reference) {
+            const finalRef = chargeJson.data.reference;
+            pendingPaystackSessions.set(finalRef, {
+              reference: finalRef,
+              productId: product.id,
+              productTitle: product.title,
+              amountKsh: product.amountKsh,
+              email: cleanEmail,
+              paymentMethod: 'mpesa',
+              mode: 'paystack',
+              partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
+              createdAt: Date.now(),
+            });
+
+            return res.json({
+              mode: 'stk_push',
+              reference: finalRef,
+              phone: `+${normalizedPhone}`,
+              displayText:
+                chargeJson.data.display_text ||
+                `M-Pesa STK push sent to +${normalizedPhone}. Enter your M-Pesa PIN on your phone to complete payment.`,
+              publicKey,
+              channels: ['mobile_money'],
+              amountKsh: product.amountKsh,
+              productId: product.id,
+              productTitle: product.title,
+              paymentMethod: 'mpesa',
+              message: `M-Pesa prompt sent to +${normalizedPhone} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
+            });
+          }
+        } catch {
+          // Fall through gracefully to inline or hosted Paystack initialization
+        }
+      }
+
+      if (flow === 'inline' && publicKey) {
         pendingPaystackSessions.set(reference, {
           reference,
           productId: product.id,
@@ -955,6 +1029,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           mode: 'inline',
           reference,
           publicKey,
+          phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
           channels: paystackChannels,
           amountKsh: product.amountKsh,
           productId: product.id,
@@ -964,7 +1039,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         });
       }
 
-      if (paystackSecret && !wantsInline) {
+      if (paystackSecret) {
         const callbackBase = process.env.APP_URL || 'https://buildsmart-kenya.pages.dev';
         const payload: Record<string, unknown> = {
           email: cleanEmail,
@@ -977,6 +1052,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
             productId: product.id,
             productTitle: product.title,
             partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
+            phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
             channel: requestedChannel,
           },
         };
@@ -1026,6 +1102,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           authorizationUrl: psJson.data.authorization_url,
           accessCode: psJson.data.access_code,
           publicKey,
+          phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
           channels: paystackChannels,
           amountKsh: product.amountKsh,
           productId: product.id,
@@ -1051,12 +1128,15 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         mode: 'preview',
         reference,
         publicKey: '',
+        phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
         channels: paystackChannels,
         amountKsh: product.amountKsh,
         productId: product.id,
         productTitle: product.title,
         paymentMethod: storedMethod,
-        message: `Paystack preview ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
+        message: normalizedPhone
+          ? `Preview M-Pesa STK push ready for +${normalizedPhone} · ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`
+          : `Paystack preview ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
       });
     } catch (error) {
       const message =

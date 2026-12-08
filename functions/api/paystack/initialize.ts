@@ -14,7 +14,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       phone?: string;
       channel?: 'all' | 'card' | 'mobile_money' | 'mpesa';
       partnerRef?: string;
-      flow?: 'inline' | 'redirect';
+      flow?: 'inline' | 'redirect' | 'stk_push';
     };
 
     const product = PRODUCT_CATALOG[String(body.productId || '')];
@@ -37,7 +37,9 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
     }
 
     const storedMethod: 'mpesa' | 'card' =
-      requestedChannel === 'mobile_money' || requestedChannel === 'mpesa' ? 'mpesa' : 'card';
+      normalizedPhone || requestedChannel === 'mobile_money' || requestedChannel === 'mpesa'
+        ? 'mpesa'
+        : 'card';
     const paystackChannels =
       requestedChannel === 'card'
         ? ['card']
@@ -48,7 +50,76 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
     const reference = `BSK-PS-${randomHex(4)}`;
     const secretKey = context.env.PAYSTACK_SECRET_KEY?.trim();
     const publicKey = context.env.PAYSTACK_PUBLIC_KEY?.trim() || '';
-    const wantsInline = body.flow === 'inline';
+
+    if (secretKey && normalizedPhone && body.flow === 'stk_push') {
+      try {
+        const chargeResp = await fetch('https://api.paystack.co/charge', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${secretKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            email: cleanEmail,
+            amount: product.amountKsh * 100,
+            currency: 'KES',
+            reference,
+            mobile_money: {
+              phone: `+${normalizedPhone}`,
+              provider: 'mpesa',
+            },
+            metadata: {
+              productId: product.id,
+              productTitle: product.title,
+              partnerRef: body.partnerRef ? String(body.partnerRef).slice(0, 64) : undefined,
+              phone: `+${normalizedPhone}`,
+              channel: 'mobile_money',
+            },
+          }),
+        });
+        const chargeJson = (await chargeResp.json()) as {
+          status?: boolean;
+          message?: string;
+          data?: { reference?: string; display_text?: string };
+        };
+        if (chargeResp.ok && chargeJson.status && chargeJson.data?.reference) {
+          const finalRef = chargeJson.data.reference;
+          if (context.env.BSK_KV) {
+            await context.env.BSK_KV.put(
+              `pending:${finalRef}`,
+              JSON.stringify({
+                reference: finalRef,
+                productId: product.id,
+                productTitle: product.title,
+                amountKsh: product.amountKsh,
+                email: cleanEmail,
+                paymentMethod: 'mpesa',
+              }),
+              { expirationTtl: 3600 }
+            );
+          }
+          return jsonResponse({
+            mode: 'stk_push',
+            reference: finalRef,
+            phone: `+${normalizedPhone}`,
+            displayText:
+              chargeJson.data.display_text ||
+              `M-Pesa STK push sent to +${normalizedPhone}. Enter your M-Pesa PIN on your phone to complete payment.`,
+            publicKey,
+            channels: ['mobile_money'],
+            amountKsh: product.amountKsh,
+            productId: product.id,
+            productTitle: product.title,
+            paymentMethod: 'mpesa',
+            message: `M-Pesa prompt sent to +${normalizedPhone} (KSh ${product.amountKsh.toLocaleString(
+              'en-KE'
+            )}).`,
+          });
+        }
+      } catch {
+        // fallback cleanly below
+      }
+    }
 
     if (context.env.BSK_KV) {
       await context.env.BSK_KV.put(
@@ -65,12 +136,12 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       );
     }
 
-    // For Paystack Inline v2 Popup, return the unused ref & publicKey directly so PaystackPop handles it on-site
-    if (wantsInline && publicKey) {
+    if (body.flow === 'inline' && publicKey) {
       return jsonResponse({
         mode: 'inline',
         reference,
         publicKey,
+        phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
         channels: paystackChannels,
         amountKsh: product.amountKsh,
         productId: product.id,
@@ -82,7 +153,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       });
     }
 
-    if (secretKey && !wantsInline) {
+    if (secretKey) {
       const origin = new URL(context.request.url).origin;
       const callbackBase = context.env.APP_URL || origin;
 
@@ -97,6 +168,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
           productId: product.id,
           productTitle: product.title,
           partnerRef: body.partnerRef ? String(body.partnerRef).slice(0, 64) : undefined,
+          phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
           channel: requestedChannel,
         },
       };
@@ -147,6 +219,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
         authorizationUrl: psJson.data.authorization_url,
         accessCode: psJson.data.access_code,
         publicKey,
+        phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
         channels: paystackChannels,
         amountKsh: product.amountKsh,
         productId: product.id,
@@ -162,14 +235,19 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       mode: 'preview',
       reference,
       publicKey: '',
+      phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
       channels: paystackChannels,
       amountKsh: product.amountKsh,
       productId: product.id,
       productTitle: product.title,
       paymentMethod: storedMethod,
-      message: `Paystack preview ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString(
-        'en-KE'
-      )}).`,
+      message: normalizedPhone
+        ? `Preview M-Pesa STK push ready for +${normalizedPhone} · ${cleanEmail} (KSh ${product.amountKsh.toLocaleString(
+            'en-KE'
+          )}).`
+        : `Paystack preview ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString(
+            'en-KE'
+          )}).`,
     });
   } catch (err) {
     return jsonResponse(

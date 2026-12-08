@@ -29,18 +29,22 @@ import {
 import { BuilderChatbot } from './components/BuilderChatbot';
 import { FloorPlanUploader, type FloorPlanExtraction } from './components/FloorPlanUploader';
 import { FundiQuoteChecker } from './components/FundiQuoteChecker';
+import { HomeFaqSection } from './components/HomeFaqSection';
 import type { BuilderChatContext } from '../functions/api/_chatPrompt';
 import { MpesaCheckoutModal, type VerifiedPurchaseResult } from './components/MpesaCheckoutModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OwnerPortalModal } from './components/OwnerPortalModal';
+import { PricingSection } from './components/PricingSection';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { QsReviewModal } from './components/QsReviewModal';
+import { RealUseCasesSection, type CaseStudyPreset } from './components/RealUseCasesSection';
 import { RecoverPurchaseCard, type RecoveredPurchaseRecord } from './components/RecoverPurchaseCard';
 import { ToolkitsView } from './components/ToolkitsView';
 import { TradeOptionalSpecs } from './components/TradeOptionalSpecs';
 import { TradeSixWsGuide } from './components/TradeSixWsGuide';
 import { WhatsAppQuoteActions } from './components/WhatsAppQuoteActions';
 import { PrivacyTermsPage } from './pages/PrivacyTermsPage';
+import type { PricingPlanSelection } from './types/pricing';
 import {
   getSelectedCountyCode,
   setSelectedCountyCode,
@@ -319,10 +323,12 @@ export default function App() {
     open: boolean;
     productId: ProductId;
     emailDefault: string;
+    planSelection?: PricingPlanSelection | null;
   }>({
     open: false,
     productId: 'single-quote',
     emailDefault: '',
+    planSelection: null,
   });
 
   // Firebase Auth + Firestore Workspace state
@@ -879,7 +885,8 @@ export default function App() {
   const openCheckout = (
     productId: ProductId,
     emailValue: string,
-    allowBlankEmail = false
+    allowBlankEmail = false,
+    planSelection: PricingPlanSelection | null = null
   ) => {
     const cleanEmail = (emailValue || currentUser?.email || '').trim();
     if (!allowBlankEmail && !cleanEmail.includes('@')) {
@@ -890,7 +897,46 @@ export default function App() {
       open: true,
       productId,
       emailDefault: cleanEmail,
+      planSelection,
     });
+  };
+
+  const handleScrollToPricing = () => {
+    setMobileMenuOpen(false);
+    const scrollToPricingSection = () => {
+      document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    if (view !== 'home') {
+      navigate('home');
+      window.setTimeout(scrollToPricingSection, 120);
+    } else {
+      scrollToPricingSection();
+    }
+  };
+
+  const handleSelectPricingPlan = (selection: PricingPlanSelection) => {
+    if (selection.planId === 'starter-free') {
+      setActiveTool('estimator');
+      navigate('quote', { trial: true });
+      showToast('Starter Free selected — your first 120 m² Quote PDF is free!');
+      return;
+    }
+    openCheckout(
+      selection.productId || 'single-quote',
+      checkoutEmail,
+      true,
+      selection
+    );
+  };
+
+  const handleSelectCaseStudy = (preset: CaseStudyPreset) => {
+    setQuoteInput((prev) => ({
+      ...prev,
+      ...preset.specPatch,
+    }));
+    setActiveTool('estimator');
+    navigate('quote');
+    showToast(`Loaded "${preset.title}" (${preset.location}) into Quote Studio.`);
   };
 
   const handlePurchaseComplete = async (receipt: VerifiedPurchaseResult) => {
@@ -1425,7 +1471,7 @@ export default function App() {
   const hasTrackerAccess = bundleActive || unlockedLocalProducts.has('home-builder-tracker');
 
   return (
-    <div className="relative isolate z-0 min-h-screen text-[#1C1917] pb-20 md:pb-0">
+    <div className="relative isolate z-0 min-h-screen text-[#1C1917] pt-[132px] sm:pt-[108px] pb-20 md:pb-0">
       {/* Multi-Page Construction Photo Backdrops + Warm Glare-Cutting Scrim */}
       <div
         aria-hidden="true"
@@ -1456,156 +1502,193 @@ export default function App() {
         className="fixed inset-0 -z-10 daylight-amber-glow pointer-events-none"
       />
 
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-[#D6CEC0] bg-[#F4EFE6]/92 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            className="flex items-center gap-2.5 text-left"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F59E0B] text-sm font-extrabold text-[#1C1917] shadow-sm">
-              BK
-            </span>
-            <span className="text-sm font-bold tracking-tight text-[#1C1917] font-display whitespace-nowrap shrink-0">
-              BuildSmart Kenya
-            </span>
-          </button>
-
-          <nav className="hidden items-center gap-6 md:flex">
+      {/* Fixed Top Navigation Stack + Persistent Floating Pastel Bar */}
+      <div className="fixed top-0 left-0 right-0 z-50">
+        <header className="relative z-50 border-b border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5">
             <button
               type="button"
-              onClick={() => navigate('trades')}
-              className={`whitespace-nowrap shrink-0 text-sm font-medium transition ${
-                view === 'trades'
-                  ? 'text-[#1C1917] font-semibold underline underline-offset-4'
-                  : 'text-[#57534E] hover:text-[#1C1917]'
-              }`}
+              onClick={() => navigate('home')}
+              className="flex items-center gap-2.5 text-left"
             >
-              Trades
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('toolkits')}
-              className={`whitespace-nowrap shrink-0 text-sm font-medium transition ${
-                view === 'toolkits'
-                  ? 'text-[#1C1917] font-semibold underline underline-offset-4'
-                  : 'text-[#57534E] hover:text-[#1C1917]'
-              }`}
-            >
-              Toolkits
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('partners')}
-              className={`whitespace-nowrap shrink-0 text-sm font-medium transition ${
-                view === 'partners'
-                  ? 'text-[#1C1917] font-semibold underline underline-offset-4'
-                  : 'text-[#57534E] hover:text-[#1C1917]'
-              }`}
-            >
-              Partners
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('workspace')}
-              className="whitespace-nowrap shrink-0 rounded-lg border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-1.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#DFD5C3]"
-            >
-              Workspace{currentUser ? ' ✓' : ''}
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {partnerRef && (
-              <span className="text-[11px] font-semibold text-amber-900 bg-amber-500/15 border border-amber-700/25 rounded-md px-2 py-0.5 whitespace-nowrap">
-                Partner: {partnerRef}
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F59E0B] text-sm font-extrabold text-[#1C1917] shadow-sm">
+                BK
               </span>
-            )}
-            {(import.meta.env.DEV ||
-              (typeof window !== 'undefined' &&
-                (window.location.hostname === 'localhost' ||
-                  window.location.hostname === '127.0.0.1' ||
-                  window.location.hostname.endsWith('.run.app')))) && (
-              <a
-                href="/garismart-kenya.html"
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs whitespace-nowrap transition"
-              >
-                GariSmart →
-              </a>
-            )}
-            <PWAInstallButton />
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#D6CEC0] bg-[#EAE2D3] px-3 py-1.5 text-xs font-semibold text-[#1C1917] md:hidden"
-              aria-label="Toggle navigation menu"
-            >
-              <Menu className="h-3.5 w-3.5" />
-              Menu
+              <span className="flex flex-col leading-tight">
+                <span className="text-sm sm:text-base font-bold tracking-tight text-[#1C1917] font-display whitespace-nowrap">
+                  BuildSmart Kenya
+                </span>
+                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.12em] text-[#57534E] whitespace-nowrap">
+                  CONSTRUCTION QUOTATIONS &amp; BOQs
+                </span>
+              </span>
             </button>
-          </div>
-        </div>
 
-        {mobileMenuOpen && (
-          <div className="border-t border-[#D6CEC0] bg-[#F4EFE6]/96 px-4 py-3 md:hidden">
-            <div className="grid grid-cols-2 gap-2">
+            <nav className="hidden items-center gap-6 md:flex">
               <button
                 type="button"
                 onClick={() => navigate('trades')}
-                className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                className={`whitespace-nowrap shrink-0 text-sm font-medium transition ${
+                  view === 'trades'
+                    ? 'text-[#1C1917] font-semibold underline underline-offset-4'
+                    : 'text-[#57534E] hover:text-[#1C1917]'
+                }`}
               >
                 Trades
               </button>
               <button
                 type="button"
                 onClick={() => navigate('toolkits')}
-                className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                className={`whitespace-nowrap shrink-0 text-sm font-medium transition ${
+                  view === 'toolkits'
+                    ? 'text-[#1C1917] font-semibold underline underline-offset-4'
+                    : 'text-[#57534E] hover:text-[#1C1917]'
+                }`}
               >
                 Toolkits
               </button>
               <button
                 type="button"
+                onClick={handleScrollToPricing}
+                className="whitespace-nowrap shrink-0 text-sm font-medium text-[#57534E] transition hover:text-[#1C1917]"
+              >
+                Pricing
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate('partners')}
-                className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                className={`whitespace-nowrap shrink-0 text-sm font-medium transition ${
+                  view === 'partners'
+                    ? 'text-[#1C1917] font-semibold underline underline-offset-4'
+                    : 'text-[#57534E] hover:text-[#1C1917]'
+                }`}
               >
                 Partners
               </button>
               <button
                 type="button"
-                onClick={() => navigate('guides')}
-                className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                onClick={() => navigate('workspace')}
+                className="whitespace-nowrap shrink-0 rounded-lg border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-1.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#DFD5C3]"
               >
-                Builder Guides
+                Workspace{currentUser ? ' ✓' : ''}
               </button>
+            </nav>
+
+            <div className="flex items-center gap-2">
+              {partnerRef && (
+                <span className="text-[11px] font-semibold text-amber-900 bg-amber-500/15 border border-amber-700/25 rounded-md px-2 py-0.5 whitespace-nowrap">
+                  Partner: {partnerRef}
+                </span>
+              )}
+              {(import.meta.env.DEV ||
+                (typeof window !== 'undefined' &&
+                  (window.location.hostname === 'localhost' ||
+                    window.location.hostname === '127.0.0.1' ||
+                    window.location.hostname.endsWith('.run.app')))) && (
+                <a
+                  href="/garismart-kenya.html"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs whitespace-nowrap transition"
+                >
+                  GariSmart →
+                </a>
+              )}
+              <PWAInstallButton />
               <button
                 type="button"
-                onClick={() => navigate('workspace')}
-                className="col-span-2 rounded-lg bg-[#E3DAC9] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-semibold text-[#1C1917]"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#D6CEC0] bg-[#EAE2D3] px-3 py-1.5 text-xs font-semibold text-[#1C1917] md:hidden"
+                aria-label="Toggle navigation menu"
               >
-                Workspace{currentUser ? ' (Signed In)' : ''}
+                <Menu className="h-3.5 w-3.5" />
+                Menu
               </button>
-              {typeof window !== 'undefined' &&
-                (window.location.hostname === 'localhost' ||
-                  window.location.hostname === '127.0.0.1' ||
-                  window.location.hostname.endsWith('.run.app')) && (
-                  <a
-                    href="/garismart-kenya.html"
-                    className="col-span-2 rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2 text-left text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
-                  >
-                    Preview GariSmart Kenya →
-                  </a>
-                )}
             </div>
           </div>
-        )}
-      </header>
+
+          {mobileMenuOpen && (
+            <div className="border-t border-[#D6CEC0] bg-[#F4EFE6]/98 px-4 py-3 md:hidden">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('trades')}
+                  className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                >
+                  Trades
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('toolkits')}
+                  className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                >
+                  Toolkits
+                </button>
+                <button
+                  type="button"
+                  onClick={handleScrollToPricing}
+                  className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                >
+                  Pricing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('partners')}
+                  className="rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                >
+                  Partners
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('guides')}
+                  className="col-span-2 rounded-lg bg-[#EAE2D3] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-medium text-[#1C1917]"
+                >
+                  Builder Guides
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('workspace')}
+                  className="col-span-2 rounded-lg bg-[#E3DAC9] border border-[#D6CEC0] px-3 py-2 text-left text-sm font-semibold text-[#1C1917]"
+                >
+                  Workspace{currentUser ? ' (Signed In)' : ''}
+                </button>
+                {typeof window !== 'undefined' &&
+                  (window.location.hostname === 'localhost' ||
+                    window.location.hostname === '127.0.0.1' ||
+                    window.location.hostname.endsWith('.run.app')) && (
+                    <a
+                      href="/garismart-kenya.html"
+                      className="col-span-2 rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2 text-left text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
+                    >
+                      Preview GariSmart Kenya →
+                    </a>
+                  )}
+              </div>
+            </div>
+          )}
+        </header>
+
+        {/* Persistent Floating "Open Tools" Bar directly below Navbar */}
+        <div className="relative z-45 border-b border-[#D6CEC0]/80 bg-[linear-gradient(90deg,#F9D8E2_0%,#E8DEF8_50%,#D8E8FA_100%)] shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
+            <p className="text-xs sm:text-sm font-semibold text-[#1C1917]">
+              Open Tools — Access All 12 Kenyan Trade Calculators &amp; Costing Tools
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('trades')}
+              className="shrink-0 whitespace-nowrap rounded-lg bg-[#1C1917] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#F5F2EB] transition hover:bg-[#33302E] shadow-xs"
+            >
+              Open Tools Now →
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Toast Banner */}
       {toastMsg && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed left-4 right-4 sm:left-auto sm:right-4 top-16 z-50 sm:max-w-sm rounded-xl bg-[#F4EFE6]/96 backdrop-blur-md px-4 py-3 text-sm font-medium text-[#1C1917] shadow-xl border border-[#D6CEC0] flex items-start justify-between gap-3"
+          className="fixed left-4 right-4 sm:left-auto sm:right-4 top-36 sm:top-28 z-50 sm:max-w-sm rounded-xl bg-[#F4EFE6]/96 backdrop-blur-md px-4 py-3 text-sm font-medium text-[#1C1917] shadow-xl border border-[#D6CEC0] flex items-start justify-between gap-3"
         >
           <span className="break-words leading-snug">{toastMsg}</span>
           <button
@@ -1621,47 +1704,141 @@ export default function App() {
 
       {/* VIEW: HOME */}
       {view === 'home' && (
-        <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
-          <section className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-6 sm:p-8 shadow-xl">
-            <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-7 space-y-4">
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C1917] leading-tight headline-balance">
-                  Price Your Kenyan Build in 60 Seconds—By Rooms, County &amp; Soil Type.
-                </h1>
-                <p className="text-sm text-[#57534E] leading-relaxed">
-                  Scan any architectural floor plan, check a fundi quote against 2026 county rates,
-                  or launch Quote Studio across all 12 Kenyan trades—your first quote PDF is free.
-                </p>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setModal({ type: 'sample-pdf' })}
-                    className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#DFD5C3]"
-                  >
-                    View 120 m² Sample PDF
-                  </button>
-                </div>
-                {!isOnline && (
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
-                    <WifiOff className="h-3.5 w-3.5" />
-                    <span>Online connection required for floor plan scan / quote check</span>
-                  </div>
-                )}
+        <main className="mx-auto max-w-6xl px-4 py-8 space-y-8">
+          {/* Stacked Centered Hero Section */}
+          <section className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/96 backdrop-blur-md p-6 sm:p-10 shadow-xl space-y-8">
+            <div className="mx-auto max-w-3xl text-center space-y-4">
+              <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#B45309]">
+                KENYA&apos;S INSTANT CONSTRUCTION QUOTATION ENGINE
+              </p>
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#1C1917] leading-[1.1] headline-balance">
+                Instant Construction Quotations in 60 Seconds.
+              </h1>
+              <p className="mx-auto max-w-2xl text-base sm:text-lg text-[#57534E] leading-relaxed">
+                Scan any architectural floor plan, check a fundi quote against 2026 county rates, or
+                launch Quote Studio across all 12 Kenyan trades—your first quote PDF is free.
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTool('estimator');
+                    navigate('quote', { trial: true });
+                  }}
+                  className="rounded-xl bg-[#1C1917] px-5 py-3 text-sm sm:text-base font-bold text-[#F5F2EB] shadow-md transition hover:bg-[#33302E] whitespace-nowrap"
+                >
+                  Create Free Quotation →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTool('quote_audit');
+                    navigate('quote');
+                  }}
+                  className="rounded-xl border border-[#D4BD94] bg-[#F3E5CA] px-5 py-3 text-sm sm:text-base font-bold text-[#1C1917] transition hover:bg-[#EAD7B3] whitespace-nowrap"
+                >
+                  Audit a Fundi Quote
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModal({ type: 'sample-pdf' })}
+                  className="rounded-xl border border-[#1C1917]/35 bg-[#FAF7F2] px-5 py-3 text-sm sm:text-base font-semibold text-[#1C1917] transition hover:bg-[#EAE2D3] whitespace-nowrap"
+                >
+                  View 120 m² Sample PDF
+                </button>
               </div>
 
-              <div className="lg:col-span-5">
-                <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-4 text-[#1C1917]">
-                  <div className="overflow-hidden rounded-lg border border-[#D6CEC0] bg-[#1C1917] flex items-center justify-center">
-                    <div className="aspect-[9/16] max-h-[340px] w-full flex items-center justify-center bg-[#1C1917]">
+              {!isOnline && (
+                <div className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-amber-800">
+                  <WifiOff className="h-3.5 w-3.5" />
+                  <span>Online connection required for floor plan scan / quote check</span>
+                </div>
+              )}
+            </div>
+
+            {/* Centered Preview Card Below CTA Buttons */}
+            <div className="mx-auto max-w-4xl rounded-2xl border border-[#D6CEC0] bg-[#FAF7F2] p-5 sm:p-6 shadow-md">
+              <div className="grid gap-6 md:grid-cols-12 md:items-center">
+                <div className="md:col-span-5">
+                  <div className="overflow-hidden rounded-xl border border-[#D6CEC0] bg-[#1C1917]">
+                    <div className="aspect-[9/16] max-h-[320px] w-full flex items-center justify-center bg-[#1C1917]">
                       <video
                         src="/assets/aistudio/BuildSmart-Kenya-Promo_e2400572.mp4"
                         autoPlay
+                        muted
                         loop
                         playsInline
+                        controls
                         preload="metadata"
                         aria-label="BuildSmart Kenya promo walkthrough video"
                         className="h-full w-full object-contain"
                       />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="md:col-span-7 space-y-4">
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#B45309]">
+                      Live BoQ Preview
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-[#1C1917] tracking-tight">
+                      Building in Kenya?
+                    </h2>
+                    <p className="text-sm text-[#57534E] leading-relaxed">
+                      Sample 120 m² 3-Bedroom Bungalow breakdown calibrated to 2026 Nairobi county
+                      rates and red firm soil.
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-[#E7E0D5] bg-[#FFFFFF] p-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-sm font-bold text-[#1C1917]">
+                        <span>Materials (62%)</span>
+                        <span className="font-mono-nums tabular-nums">KSh 4,035,456</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                        <div className="h-full w-[62%] rounded-full bg-[#1C1917]" />
+                      </div>
+                      <p className="text-xs text-[#57534E]">
+                        Cement, rebar steel, machine-cut stone, ballast, timber &amp; mabati sheets
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-sm font-bold text-[#1C1917]">
+                        <span>Fundi Labour (25%)</span>
+                        <span className="font-mono-nums tabular-nums">KSh 1,627,200</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                        <div className="h-full w-[25%] rounded-full bg-[#F59E0B]" />
+                      </div>
+                      <p className="text-xs text-[#57534E]">
+                        Skilled masons, carpenters, steel fixers, roofers &amp; site supervision
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-sm font-bold text-[#1C1917]">
+                        <span>Other Costs — MEP &amp; Prelims (13%)</span>
+                        <span className="font-mono-nums tabular-nums">KSh 846,144</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                        <div className="h-full w-[13%] rounded-full bg-emerald-700" />
+                      </div>
+                      <p className="text-xs text-[#57534E]">
+                        Electrical wiring, plumbing rough-in, site mobilization &amp; contingencies
+                      </p>
+                    </div>
+
+                    <div className="border-t border-[#E7E0D5] pt-3 flex items-center justify-between gap-2">
+                      <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#57534E]">
+                        Estimated Total (120 m²)
+                      </span>
+                      <span className="text-lg sm:text-xl font-extrabold text-[#B45309] font-mono-nums tabular-nums">
+                        KSh 6,508,800
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1865,6 +2042,15 @@ export default function App() {
               </button>
             </div>
           </section>
+
+          {/* Real Use Cases (5 Case Studies) */}
+          <RealUseCasesSection onSelectCaseStudy={handleSelectCaseStudy} />
+
+          {/* 3-Tier Hybrid Pricing Section */}
+          <PricingSection onSelectPlan={handleSelectPricingPlan} />
+
+          {/* Visible FAQ Accordion Above Footer */}
+          <HomeFaqSection />
         </main>
       )}
 
@@ -3774,30 +3960,31 @@ export default function App() {
         />
       )}
 
-      {/* 3-COLUMN WARM STONE FOOTER */}
-      <footer className="mt-10 border-t border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md text-[#57534E]">
-        <div className="mx-auto max-w-6xl px-4 py-8 space-y-6">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-            <div className="space-y-2.5">
+      {/* 4-COLUMN WARM STONE FOOTER */}
+      <footer className="mt-10 border-t border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md text-[#57534E]">
+        <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 text-xs sm:text-sm">
+            {/* Column 1: Brand & Contact */}
+            <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[#F59E0B] text-[11px] font-extrabold text-[#1C1917]">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#F59E0B] text-xs font-extrabold text-[#1C1917]">
                   BK
                 </span>
-                <span className="text-sm font-bold text-[#1C1917]">BuildSmart Kenya</span>
+                <span className="text-base font-bold text-[#1C1917]">BuildSmart Kenya</span>
               </div>
-              <p className="text-[#57534E]">
+              <p className="text-[#57534E] text-xs sm:text-sm">
                 Kenya-Wide · Instant M-Pesa &amp; Card Delivery
               </p>
               <div>
                 <button
                   type="button"
                   onClick={() => navigate('quote', { trial: true })}
-                  className="inline-flex items-center rounded-lg bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-[#1C1917] transition hover:bg-[#D97706]"
+                  className="inline-flex items-center rounded-lg bg-[#F59E0B] px-3.5 py-2 text-xs sm:text-sm font-bold text-[#1C1917] transition hover:bg-[#D97706]"
                 >
                   Get 1 Free Quote →
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-col gap-1.5 pt-1 text-xs sm:text-sm">
                 <a
                   href={`mailto:${BRAND_CONFIG.supportEmail}`}
                   className="inline-block font-semibold text-amber-800 hover:underline"
@@ -3810,14 +3997,27 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="inline-block font-semibold text-emerald-800 hover:underline"
                 >
-                  {BRAND_CONFIG.whatsappDisplay}
+                  Need Help? Chat with Support
                 </a>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="font-bold uppercase tracking-wider text-[#1C1917]">Platform</div>
-              <div className="flex flex-col gap-1.5">
+            {/* Column 2: ABOUT */}
+            <div className="space-y-2.5">
+              <div className="font-bold uppercase tracking-wider text-[#1C1917]">ABOUT</div>
+              <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
+                BuildSmart Kenya is an instant construction quotation and Bill of Quantities (BoQ)
+                platform built for homeowners, diaspora builders, fundis, and suppliers. Calibrated
+                to 2026 material and labor rates across all 47 counties and 12 trades—with soil
+                adjustments and Cap 525 / BORAQS preliminary estimate benchmarks—we help you price
+                floor plans and audit quotes in 60 seconds.
+              </p>
+            </div>
+
+            {/* Column 3: PLATFORM */}
+            <div className="space-y-2.5">
+              <div className="font-bold uppercase tracking-wider text-[#1C1917]">PLATFORM</div>
+              <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   onClick={() => navigate('quote')}
@@ -3841,6 +4041,13 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={handleScrollToPricing}
+                  className="text-left hover:text-[#1C1917]"
+                >
+                  Pricing
+                </button>
+                <button
+                  type="button"
                   onClick={() => navigate('partners')}
                   className="text-left hover:text-[#1C1917]"
                 >
@@ -3849,11 +4056,12 @@ export default function App() {
               </div>
             </div>
 
-            <div className="space-y-2">
+            {/* Column 4: WORKSPACE & SUPPORT */}
+            <div className="space-y-2.5">
               <div className="font-bold uppercase tracking-wider text-[#1C1917]">
-                Workspace &amp; Support
+                WORKSPACE &amp; SUPPORT
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   onClick={() => navigate('workspace')}
@@ -3953,12 +4161,15 @@ export default function App() {
       <MpesaCheckoutModal
         isOpen={checkoutState.open}
         productId={checkoutState.productId}
+        planSelection={checkoutState.planSelection}
         emailDefault={checkoutState.emailDefault}
         phoneDefault={clientPhone}
         customerNameDefault={currentUser?.displayName || ''}
         partnerRef={partnerRef}
         quoteSummary={quoteWhatsAppSummary}
-        onClose={() => setCheckoutState((prev) => ({ ...prev, open: false }))}
+        onClose={() =>
+          setCheckoutState((prev) => ({ ...prev, open: false, planSelection: null }))
+        }
         onPurchaseComplete={handlePurchaseComplete}
         onRedownload={(rec) => {
           if (rec.productId === 'single-quote') {

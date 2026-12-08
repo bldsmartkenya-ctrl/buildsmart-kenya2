@@ -87,7 +87,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
           <h1 className="text-2xl sm:text-3xl font-bold text-[#1C1917] headline-balance">
             Toolkits &amp; 1-Time Builder Bundle
           </h1>
-          <p className="text-sm text-[#57534E]">
+          <p className="text-sm sm:text-base text-[#44403C]">
             Unlock preliminary PDF quotes, floor-plan scans, and offline Excel trackers via
             M-Pesa or Card—no subscriptions.
           </p>
@@ -96,18 +96,18 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
           <button
             type="button"
             onClick={onOpenWorkspace}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2 text-sm font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition whitespace-nowrap"
           >
-            <FolderKanban className="h-3.5 w-3.5 text-amber-800" />
+            <FolderKanban className="h-4 w-4 text-amber-800" />
             Recover Purchase
           </button>
           <button
             type="button"
             disabled={sheetExporting}
             onClick={onExportGoogleSheet}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/12 border border-emerald-700/25 px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-600/20 disabled:opacity-50 transition whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/12 border border-emerald-700/25 px-3.5 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-600/20 disabled:opacity-50 transition whitespace-nowrap"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="h-4 w-4" />
             {sheetExporting ? 'Exporting...' : 'Export Quote to Google Sheets →'}
           </button>
         </div>
@@ -118,7 +118,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
         {/* Left Card: Single Quote PDF Download — KSh 350 */}
         <div className="flex flex-col justify-between rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md hover:bg-[#F7F3EB] hover:border-[#C5BBA9] transition p-6 shadow-md space-y-5">
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="font-semibold text-[#57534E]">
                 1st Quote Free · No Subscription
               </span>
@@ -130,11 +130,11 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
                 Try 1 Free Quote →
               </button>
             </div>
-            <h2 className="text-xl font-bold text-[#1C1917] headline-balance">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#1C1917] headline-balance">
               Single Quote PDF Download —{' '}
               <span className="text-amber-800 font-mono-nums">KSh 350</span>
             </h2>
-            <ul className="space-y-2 text-sm text-[#44403C] font-medium list-disc pl-5">
+            <ul className="space-y-2 text-sm sm:text-base text-[#44403C] font-medium list-disc pl-5">
               <li>1 clean preliminary estimate PDF adjusted for your county &amp; soil</li>
               <li>Covers Full-House Space Builder or any single trade (01–12)</li>
               <li>Includes 4-phase cashflow split &amp; instant M-Pesa/Card unlock</li>
@@ -146,7 +146,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
               <button
                 type="button"
                 onClick={onDownloadQuotePdf}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-[#FAF7F2] hover:bg-emerald-800 transition min-h-[44px]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-base font-bold text-[#FAF7F2] hover:bg-emerald-800 transition min-h-[44px]"
               >
                 <Download className="h-4 w-4" />
                 Download Current Quote PDF ↓
@@ -164,7 +164,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
             <button
               type="button"
               onClick={() => handleTriggerPay('single-quote')}
-              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-3 text-sm font-bold text-[#1C1917] hover:bg-[#F59E0B] hover:text-[#1C1917] hover:border-[#F59E0B] transition min-h-[44px]"
+              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-3 text-base font-bold text-[#1C1917] hover:bg-[#F59E0B] hover:text-[#1C1917] hover:border-[#F59E0B] transition min-h-[44px]"
             >
               Pay KSh 350
             </button>
@@ -174,19 +174,19 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
         {/* Right Card: Highlighted Best Value All-Access Builder Bundle — KSh 1,950 (1-Time) */}
         <div className="flex flex-col justify-between rounded-2xl border border-amber-700/35 bg-[#F4EFE6]/96 backdrop-blur-md hover:bg-[#F7F3EB] transition p-6 text-[#1C1917] shadow-xl space-y-5">
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="inline-flex items-center gap-1.5 font-bold text-amber-800">
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="h-4 w-4" />
                 Best Value · No Subscription
               </span>
               <span className="text-[#57534E]">Everything Included</span>
             </div>
-            <h2 className="text-xl font-bold text-[#1C1917] headline-balance">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#1C1917] headline-balance">
               All-Access Builder Bundle —{' '}
               <span className="text-amber-800 font-mono-nums">KSh 1,950</span>{' '}
-              <span className="text-sm font-semibold text-[#57534E]">(1-Time)</span>
+              <span className="text-base font-semibold text-[#57534E]">(1-Time)</span>
             </h2>
-            <ul className="space-y-2 text-sm text-[#57534E] list-disc pl-5">
+            <ul className="space-y-2 text-sm sm:text-base text-[#44403C] font-medium list-disc pl-5">
               <li>Unlimited Quote Studio PDFs, floor-plan scans &amp; all 12 trades</li>
               <li>
                 Includes <strong className="text-[#1C1917]">both offline Excel (.xlsx)</strong>{' '}
@@ -198,7 +198,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
 
           {bundleActive ? (
             <div className="space-y-2.5">
-              <div className="rounded-xl bg-emerald-600/12 border border-emerald-700/25 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-center gap-2 min-h-[44px]">
+              <div className="rounded-xl bg-emerald-600/12 border border-emerald-700/25 px-4 py-3 text-sm font-bold text-emerald-800 flex items-center justify-center gap-2 min-h-[44px]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 All-Access Bundle Active — Download Any PDF or .xlsx Anytime
               </div>
@@ -215,7 +215,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
             <button
               type="button"
               onClick={() => handleTriggerPay('builder-pass-30d')}
-              className="w-full rounded-xl bg-[#F59E0B] px-4 py-3 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] transition shadow-sm min-h-[44px]"
+              className="w-full rounded-xl bg-[#F59E0B] px-4 py-3 text-base font-bold text-[#1C1917] hover:bg-[#D97706] transition shadow-sm min-h-[44px]"
             >
               Unlock All-Access — KSh 1,950
             </button>
@@ -226,8 +226,8 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
       {/* Bottom Row: Compact Secondary Strip for Standalone Offline Excel Sheets */}
       <div className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 sm:p-5 shadow-md space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[#1C1917]">Just need an offline Excel sheet?</h3>
-          <span className="text-xs text-[#57534E]">
+          <h3 className="text-base font-bold text-[#1C1917]">Just need an offline Excel sheet?</h3>
+          <span className="text-sm text-[#57534E]">
             Works offline in Excel, Google Sheets &amp; WPS Office
           </span>
         </div>
@@ -236,14 +236,14 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
           {/* Excel Item 1: Budget & M-Pesa Tracker */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-4 py-3">
             <div className="min-w-0 space-y-1">
-              <div className="text-sm font-bold text-[#1C1917] leading-snug">
+              <div className="text-base font-bold text-[#1C1917] leading-snug">
                 2026 Home Builder Budget &amp; M-Pesa Tracker (.xlsx) —{' '}
                 <span className="text-amber-800 font-mono-nums whitespace-nowrap">KSh 1,500</span>
               </div>
               <button
                 type="button"
                 onClick={() => onSeeTabs('tracker')}
-                className="text-xs font-semibold text-amber-800 underline hover:text-amber-900"
+                className="text-sm font-semibold text-amber-800 underline hover:text-amber-900"
               >
                 See Tabs Inside →
               </button>
@@ -255,7 +255,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
                   type="button"
                   disabled={excelDownloading === 'home-builder-tracker'}
                   onClick={() => onDownloadXlsx('home-builder-tracker')}
-                  className="shrink-0 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-[#FAF7F2] hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap min-h-[40px]"
+                  className="shrink-0 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-[#FAF7F2] hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap min-h-[40px]"
                 >
                   {excelDownloading === 'home-builder-tracker' ? 'Building...' : 'Download .xlsx ↓'}
                 </button>
@@ -272,7 +272,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleTriggerPay('home-builder-tracker')}
-                className="shrink-0 rounded-xl bg-[#F59E0B] px-4 py-2 text-xs font-bold text-[#1C1917] hover:bg-[#D97706] whitespace-nowrap min-h-[40px] transition"
+                className="shrink-0 rounded-xl bg-[#F59E0B] px-4 py-2 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] whitespace-nowrap min-h-[40px] transition"
               >
                 Buy .xlsx
               </button>
@@ -282,14 +282,14 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
           {/* Excel Item 2: 6-in-1 Trade Material Calculator */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-4 py-3">
             <div className="min-w-0 space-y-1">
-              <div className="text-sm font-bold text-[#1C1917] leading-snug">
+              <div className="text-base font-bold text-[#1C1917] leading-snug">
                 6-in-1 Trade Material Calculator (.xlsx) —{' '}
                 <span className="text-amber-800 font-mono-nums whitespace-nowrap">KSh 950</span>
               </div>
               <button
                 type="button"
                 onClick={() => onSeeTabs('calculator')}
-                className="text-xs font-semibold text-amber-800 underline hover:text-amber-900"
+                className="text-sm font-semibold text-amber-800 underline hover:text-amber-900"
               >
                 See Tabs Inside →
               </button>
@@ -301,7 +301,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
                   type="button"
                   disabled={excelDownloading === 'trade-material-calc'}
                   onClick={() => onDownloadXlsx('trade-material-calc')}
-                  className="shrink-0 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-[#FAF7F2] hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap min-h-[40px]"
+                  className="shrink-0 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-[#FAF7F2] hover:bg-emerald-800 disabled:opacity-60 whitespace-nowrap min-h-[40px]"
                 >
                   {excelDownloading === 'trade-material-calc' ? 'Building...' : 'Download .xlsx ↓'}
                 </button>
@@ -318,7 +318,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleTriggerPay('trade-material-calc')}
-                className="shrink-0 rounded-xl bg-[#F59E0B] px-4 py-2 text-xs font-bold text-[#1C1917] hover:bg-[#D97706] whitespace-nowrap min-h-[40px] transition"
+                className="shrink-0 rounded-xl bg-[#F59E0B] px-4 py-2 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] whitespace-nowrap min-h-[40px] transition"
               >
                 Buy .xlsx
               </button>
@@ -328,7 +328,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
       </div>
 
       {/* Bottom Quote Studio Link Strip */}
-      <div className="rounded-xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 shadow-md text-sm text-[#57534E] flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-4 shadow-md text-base text-[#57534E] flex flex-wrap items-center justify-between gap-3">
         <span>Want to configure rooms or inspect all 12 trades before buying?</span>
         <button
           type="button"
@@ -351,7 +351,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
             <div className="flex items-start justify-between gap-3 border-b border-[#D6CEC0] pb-3">
               <div className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-amber-800 shrink-0" />
-                <h3 id="guest-email-modal-title" className="text-base font-bold text-[#1C1917]">
+                <h3 id="guest-email-modal-title" className="text-lg font-bold text-[#1C1917]">
                   Where should we send your receipt &amp; download?
                 </h3>
               </div>
@@ -365,7 +365,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
               </button>
             </div>
 
-            <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-2.5 text-xs flex items-center justify-between gap-2">
+            <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-2.5 text-sm flex items-center justify-between gap-2">
               <span className="font-semibold text-[#1C1917] truncate">
                 {promptProductMeta.title}
               </span>
@@ -376,7 +376,7 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
 
             <form onSubmit={handleGuestEmailSubmit} className="space-y-3">
               <label className="block">
-                <span className="block text-xs font-semibold text-[#57534E] mb-1">
+                <span className="block text-sm font-semibold text-[#57534E] mb-1">
                   Receipt Email (used for M-Pesa / Card receipt &amp; recovery)
                 </span>
                 <input
@@ -386,12 +386,12 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
                   value={guestEmail}
                   onChange={(e) => setGuestEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2.5 text-sm text-[#1C1917] placeholder-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base text-[#1C1917] placeholder-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                 />
               </label>
 
               {guestEmailError && (
-                <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3 py-2 text-xs text-rose-800">
+                <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3 py-2 text-sm text-rose-800">
                   {guestEmailError}
                 </div>
               )}
@@ -400,13 +400,13 @@ export const ToolkitsView: React.FC<ToolkitsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setGuestPromptProduct(null)}
-                  className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-xs font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
+                  className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 sm:flex-none rounded-xl bg-[#F59E0B] px-4 py-2.5 text-xs font-bold text-[#1C1917] hover:bg-[#D97706] transition min-h-[42px]"
+                  className="flex-1 sm:flex-none rounded-xl bg-[#F59E0B] px-4 py-2.5 text-sm font-bold text-[#1C1917] hover:bg-[#D97706] transition min-h-[42px]"
                 >
                   Continue to Paystack ({fmtKsh(promptProductMeta.priceKsh)}) →
                 </button>

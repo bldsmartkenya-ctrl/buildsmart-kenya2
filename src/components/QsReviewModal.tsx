@@ -102,7 +102,7 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
         <div className="flex items-center justify-between border-b border-[#D6CEC0] pb-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-amber-800" />
-            <h3 id="qs-review-modal-title" className="text-base font-bold text-[#1C1917]">
+            <h3 id="qs-review-modal-title" className="text-lg font-bold text-[#1C1917]">
               Request a BORAQS-Registered QS Review
             </h3>
           </div>
@@ -116,19 +116,19 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
           </button>
         </div>
 
-        <p className="text-xs text-[#57534E] leading-relaxed">
+        <p className="text-sm text-[#44403C] leading-relaxed">
           Need a <strong className="text-[#1C1917]">Stamped BOQ</strong> for bank mortgage appraisal, county building
           approvals, or an on-site structural valuation? Share your project details below.
         </p>
 
         {submittedRef ? (
           <div className="space-y-4">
-            <div className="rounded-xl border border-emerald-700/25 bg-emerald-600/12 p-4 space-y-1.5 text-xs">
+            <div className="rounded-xl border border-emerald-700/25 bg-emerald-600/12 p-4 space-y-1.5 text-sm">
               <div className="flex items-center gap-2 font-bold text-emerald-800">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>QS Review Request Saved ({submittedRef})</span>
               </div>
-              <p className="text-[#57534E]">
+              <p className="text-[#44403C]">
                 We received your details for <strong className="text-[#1C1917]">{selectedCounty.name}</strong> ({projectType}
                 ). Optionally open WhatsApp below to share drawings immediately.
               </p>
@@ -138,15 +138,15 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-[#FAF7F2] hover:bg-emerald-800 transition"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-[#FAF7F2] hover:bg-emerald-800 transition"
               >
                 {BRAND_CONFIG.whatsappDisplay} — Send Project Brief
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ExternalLink className="h-4 w-4" />
               </a>
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2.5 text-xs font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
+                className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2.5 text-sm font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
               >
                 Done
               </button>
@@ -156,19 +156,19 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="block text-xs font-semibold text-[#57534E] mb-1">Full Name</span>
+                <span className="block text-sm font-semibold text-[#57534E] mb-1">Full Name</span>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Jane Wanjiku"
-                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                 />
               </label>
 
               <label className="block">
-                <span className="block text-xs font-semibold text-[#57534E] mb-1">
+                <span className="block text-sm font-semibold text-[#57534E] mb-1">
                   WhatsApp / Phone
                 </span>
                 <input
@@ -177,18 +177,18 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
                   value={whatsappPhone}
                   onChange={(e) => setWhatsappPhone(e.target.value)}
                   placeholder="+254 712 345 678"
-                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm font-mono-nums text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base font-mono-nums text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                 />
               </label>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="block text-xs font-semibold text-[#57534E] mb-1">County</span>
+                <span className="block text-sm font-semibold text-[#57534E] mb-1">County</span>
                 <select
                   value={countyCode}
                   onChange={(e) => setCountyCode(e.target.value)}
-                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                 >
                   {COUNTIES.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -199,7 +199,7 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
               </label>
 
               <label className="block">
-                <span className="block text-xs font-semibold text-[#57534E] mb-1">
+                <span className="block text-sm font-semibold text-[#57534E] mb-1">
                   Project Type
                 </span>
                 <input
@@ -208,20 +208,20 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
                   value={projectType}
                   onChange={(e) => setProjectType(e.target.value)}
                   placeholder="e.g. 3-Bed Bungalow / Bank BOQ"
-                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                 />
               </label>
             </div>
 
             {savedProjects.length > 0 && (
               <label className="block">
-                <span className="block text-xs font-semibold text-[#57534E] mb-1">
+                <span className="block text-sm font-semibold text-[#57534E] mb-1">
                   Saved Quote ID (Optional)
                 </span>
                 <select
                   value={savedQuoteId}
                   onChange={(e) => setSavedQuoteId(e.target.value)}
-                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-xs text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                  className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                 >
                   <option value="">None selected</option>
                   {savedProjects.map((p) => (
@@ -234,7 +234,7 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
             )}
 
             <label className="block">
-              <span className="block text-xs font-semibold text-[#57534E] mb-1">
+              <span className="block text-sm font-semibold text-[#57534E] mb-1">
                 Scope Needed (Optional)
               </span>
               <textarea
@@ -242,12 +242,12 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="e.g. Stamped bank loan BOQ for Kiambu plot, or site valuation visit"
-                className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-xs text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
               />
             </label>
 
             {error && (
-              <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3.5 py-2 text-xs text-rose-800">
+              <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3.5 py-2 text-sm text-rose-800">
                 {error}
               </div>
             )}
@@ -255,7 +255,7 @@ export const QsReviewModal: React.FC<QsReviewModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F59E0B] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-60 transition"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F59E0B] px-4 py-2.5 text-sm sm:text-base font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-60 transition"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitting ? 'Submitting Request...' : 'Submit Registered QS Review Request →'}

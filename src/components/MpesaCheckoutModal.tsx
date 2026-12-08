@@ -10,6 +10,7 @@ import {
 import { BRAND_CONFIG } from '../config/brand';
 import { fmtKsh, PRODUCTS, type ProductId } from '../data/kenyaCatalog';
 import { ensurePaystackPopLoaded, fetchRuntimeConfig } from '../lib/paystackInline';
+import type { PricingPlanSelection } from '../types/pricing';
 import type { QuoteWhatsAppSummary } from '../lib/whatsappShare';
 import { WhatsAppQuoteActions } from './WhatsAppQuoteActions';
 
@@ -38,6 +39,7 @@ export interface VerifiedPurchaseResult {
 interface MpesaCheckoutModalProps {
   isOpen: boolean;
   productId: ProductId;
+  planSelection?: PricingPlanSelection | null;
   emailDefault: string;
   phoneDefault?: string;
   customerNameDefault?: string;
@@ -51,6 +53,7 @@ interface MpesaCheckoutModalProps {
 export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
   isOpen,
   productId,
+  planSelection,
   emailDefault,
   phoneDefault = '',
   customerNameDefault = '',
@@ -60,12 +63,20 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
   onPurchaseComplete,
   onRedownload,
 }) => {
-  const [channel, setChannel] = useState<'mpesa' | 'card'>('mpesa');
-  const [customerName, setCustomerName] = useState(customerNameDefault);
   const [email, setEmail] = useState(emailDefault);
   const [phone, setPhone] = useState(phoneDefault);
 
   const [runtimePublicKey, setRuntimePublicKey] = useState('');
+  const [stkPushSession, setStkPushSession] = useState<{
+    reference: string;
+    phone: string;
+    displayText: string;
+  } | null>(null);
+  const [hostedSession, setHostedSession] = useState<{
+    reference: string;
+    authorizationUrl: string;
+    message: string;
+  } | null>(null);
   const [previewSession, setPreviewSession] = useState<{
     reference: string;
     message: string;
@@ -77,13 +88,15 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const product = PRODUCTS[productId];
+  const inferredMethod: 'mpesa' | 'card' = phone.trim() ? 'mpesa' : 'card';
 
   useEffect(() => {
     if (!isOpen) return;
     setEmail(emailDefault || '');
     setPhone(phoneDefault || '');
-    setCustomerName(customerNameDefault || '');
     setError(null);
+    setStkPushSession(null);
+    setHostedSession(null);
     setPreviewSession(null);
     setConfirmedReceipt(null);
     setLoading(false);
@@ -97,14 +110,14 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, emailDefault, phoneDefault, customerNameDefault, productId]);
+  }, [isOpen, emailDefault, phoneDefault, productId]);
 
-  if (!isOpen) return null;
-
-  const verifyReferenceAndUnlock = async (reference: string) => {
-    setError(null);
-    setVerifying(true);
-    setLoading(true);
+  const verifyReferenceAndUnlock = async (reference: string, silent = false) => {
+    if (!silent) {
+      setError(null);
+      setVerifying(true);
+      setLoading(true);
+    }
     try {
       const resp = await fetch('/api/paystack/verify', {
         method: 'POST',
@@ -113,7 +126,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           reference,
           email: email.trim(),
           productId,
-          paymentMethod: channel,
+          paymentMethod: inferredMethod,
         }),
       });
       const data = (await resp.json()) as {
@@ -127,29 +140,69 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         error?: string;
       };
       if (!resp.ok || !data.verified) {
-        throw new Error(data.error || 'Payment verification failed.');
+        if (!silent) {
+          throw new Error(data.error || 'Payment not confirmed yet. Complete the M-Pesa prompt and try again.');
+        }
+        return false;
       }
 
       const result: VerifiedPurchaseResult = {
         receiptRef: data.receiptRef || reference,
         email: data.email || email.trim(),
         phone: phone.trim() || undefined,
-        customerName: customerName.trim() || undefined,
+        customerName: customerNameDefault.trim() || undefined,
         productId: (data.productId || productId) as ProductId,
         productTitle: data.productTitle || product.title,
         amountKsh: Number(data.amountKsh) || product.priceKsh,
-        paymentMethod: data.paymentMethod || channel,
+        paymentMethod: data.paymentMethod || inferredMethod,
       };
 
       await onPurchaseComplete(result);
+      setStkPushSession(null);
+      setHostedSession(null);
       setPreviewSession(null);
       setConfirmedReceipt(result);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to verify payment.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Unable to verify payment.');
+      }
+      return false;
     } finally {
-      setVerifying(false);
-      setLoading(false);
+      if (!silent) {
+        setVerifying(false);
+        setLoading(false);
+      }
     }
+  };
+
+  // Auto-poll when an M-Pesa STK push prompt is active
+  useEffect(() => {
+    if (!isOpen || !stkPushSession?.reference || confirmedReceipt) return;
+    let cancelled = false;
+    let attempts = 0;
+
+    const timer = window.setInterval(async () => {
+      if (cancelled || attempts >= 15) return;
+      attempts += 1;
+      await verifyReferenceAndUnlock(stkPushSession.reference, true);
+    }, 4000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [isOpen, stkPushSession?.reference, confirmedReceipt]);
+
+  if (!isOpen) return null;
+
+  const isValidKenyanPhone = (raw: string): boolean => {
+    const digits = raw.replace(/\D/g, '');
+    return (
+      /^254[17]\d{8}$/.test(digits) ||
+      /^0[17]\d{8}$/.test(digits) ||
+      /^[17]\d{8}$/.test(digits)
+    );
   };
 
   const handlePaySubmit = async (e: React.FormEvent) => {
@@ -162,6 +215,12 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
       return;
     }
 
+    const cleanPhone = phone.trim();
+    if (cleanPhone && !isValidKenyanPhone(cleanPhone)) {
+      setError('Enter a valid Safaricom/Kenyan M-Pesa number (e.g. 0712 345 678), or leave blank for Card.');
+      return;
+    }
+
     setLoading(true);
     try {
       const resp = await fetch('/api/paystack/initialize', {
@@ -170,21 +229,37 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         body: JSON.stringify({
           productId,
           email: cleanEmail,
-          channel: 'all',
+          phone: cleanPhone || undefined,
+          channel: cleanPhone ? 'mobile_money' : 'all',
           partnerRef: partnerRef || undefined,
-          flow: 'inline',
+          flow: cleanPhone ? 'stk_push' : 'inline',
         }),
       });
       const data = (await resp.json()) as {
-        mode?: 'inline' | 'paystack' | 'preview';
+        mode?: 'stk_push' | 'inline' | 'paystack' | 'preview';
         reference?: string;
         publicKey?: string;
+        phone?: string;
+        displayText?: string;
+        authorizationUrl?: string;
         channels?: string[];
         message?: string;
         error?: string;
       };
       if (!resp.ok || !data.reference) {
         throw new Error(data.error || 'Could not initialize Paystack checkout.');
+      }
+
+      if (data.mode === 'stk_push') {
+        setStkPushSession({
+          reference: data.reference,
+          phone: data.phone || cleanPhone,
+          displayText:
+            data.displayText ||
+            `M-Pesa STK push sent to ${data.phone || cleanPhone}. Enter your M-Pesa PIN on your phone.`,
+        });
+        setLoading(false);
+        return;
       }
 
       const activeKey = (data.publicKey || runtimePublicKey || '').trim();
@@ -198,15 +273,18 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           amount: Math.round(product.priceKsh * 100),
           currency: 'KES',
           ref: data.reference,
-          channels: ['mobile_money', 'card'],
+          channels: cleanPhone ? ['mobile_money', 'card'] : ['card', 'mobile_money'],
           metadata: {
             productId,
             productTitle: product.title,
+            planId: planSelection?.planId,
+            planCurrency: planSelection?.currency,
+            billingCycle: planSelection?.billingCycle,
             partnerRef: partnerRef || undefined,
             quoteNumber: quoteSummary?.quoteReference,
             county: quoteSummary?.countyName,
-            customerName: customerName.trim() || undefined,
-            phone: phone.trim() || undefined,
+            customerName: customerNameDefault.trim() || undefined,
+            phone: data.phone || cleanPhone || undefined,
           },
           onSuccess: (transaction) => {
             const refToVerify = transaction?.reference || transaction?.trxref || data.reference!;
@@ -219,12 +297,24 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         return;
       }
 
-      // Preview mode fallback when live Paystack public key is not configured in preview runtime
+      if (data.mode === 'paystack' && data.authorizationUrl) {
+        setHostedSession({
+          reference: data.reference,
+          authorizationUrl: data.authorizationUrl,
+          message:
+            data.message ||
+            `Paystack checkout ready for ${cleanEmail} (${fmtKsh(product.priceKsh)}).`,
+        });
+        setLoading(false);
+        return;
+      }
+
+      // Preview mode fallback when live Paystack keys are not configured in preview runtime
       setPreviewSession({
         reference: data.reference,
         message:
           data.message ||
-          `Preview checkout ready for ${cleanEmail} (${fmtKsh(product.priceKsh)}).`,
+          `Preview checkout ready for ${cleanPhone ? `${cleanPhone} · ` : ''}${cleanEmail} (${fmtKsh(product.priceKsh)}).`,
       });
       setLoading(false);
     } catch (err) {
@@ -256,14 +346,16 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6] p-6 text-[#1C1917] shadow-2xl space-y-5">
         <div className="flex items-center justify-between border-b border-[#D6CEC0] pb-3">
           <div>
-            <h3 id="checkout-modal-title" className="text-base font-bold text-[#1C1917]">
+            <h3 id="checkout-modal-title" className="text-lg font-bold text-[#1C1917]">
               {confirmedReceipt
                 ? 'Payment Verified & Unlocked'
                 : 'Pay with Paystack'}
             </h3>
-            <p className="text-xs text-[#57534E]">
+            <p className="text-sm text-[#57534E]">
               {confirmedReceipt
                 ? 'Your file is unlocked on screen and your receipt is saved.'
+                : planSelection
+                ? `${planSelection.label} — ${planSelection.displayAmount}`
                 : `${product.title} — ${fmtKsh(product.priceKsh)} (M-Pesa or Card)`}
             </p>
           </div>
@@ -277,28 +369,55 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           </button>
         </div>
 
+        {!confirmedReceipt && planSelection && (
+          <div className="rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-4 py-3 text-sm space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-[#1E1E1E]">{planSelection.label}</span>
+              <span className="font-mono-nums font-extrabold text-[#B45309]">
+                {planSelection.displayAmount}
+              </span>
+            </div>
+            <div className="text-xs text-[#57534E] flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {planSelection.currency === 'USD' ? 'USD (Diaspora)' : 'KES'} ·{' '}
+                {planSelection.billingCycle === 'one-time'
+                  ? 'One-Time Payment'
+                  : planSelection.billingCycle === 'annual'
+                  ? 'Annual (Save 20%)'
+                  : 'Monthly'}
+              </span>
+              <span>{planSelection.subLabel}</span>
+            </div>
+            {planSelection.currency === 'USD' && (
+              <p className="text-xs font-medium text-[#57534E] pt-0.5">
+                Paystack M-Pesa &amp; Card checkout settles in KES ({fmtKsh(product.priceKsh)}).
+              </p>
+            )}
+          </div>
+        )}
+
         {confirmedReceipt ? (
           <div className="space-y-4">
             <div className="rounded-xl border border-emerald-700/25 bg-emerald-600/12 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-emerald-800">
+              <div className="flex items-center gap-2 text-base font-bold text-emerald-800">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
                 <span>Payment Confirmed — {fmtKsh(confirmedReceipt.amountKsh)}</span>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+              <div className="grid grid-cols-2 gap-2 text-sm pt-1">
                 <div>
-                  <span className="block text-[11px] text-[#57534E]">Receipt Reference</span>
+                  <span className="block text-xs text-[#57534E]">Receipt Reference</span>
                   <strong className="font-mono-nums text-[#1C1917]">
                     {confirmedReceipt.receiptRef}
                   </strong>
                 </div>
                 <div>
-                  <span className="block text-[11px] text-[#57534E]">Payment Method</span>
+                  <span className="block text-xs text-[#57534E]">Payment Method</span>
                   <strong className="text-[#1C1917]">
                     {confirmedReceipt.paymentMethod === 'mpesa' ? 'M-Pesa Mobile Money' : 'Card'}
                   </strong>
                 </div>
                 <div className="col-span-2">
-                  <span className="block text-[11px] text-[#57534E]">Unlocked Item</span>
+                  <span className="block text-xs text-[#57534E]">Unlocked Item</span>
                   <strong className="text-[#1C1917]">{confirmedReceipt.productTitle}</strong>
                 </div>
               </div>
@@ -317,7 +436,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
 
             {paidWhatsAppSummary && (
               <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3.5 space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#57534E]">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#57534E]">
                   Send Paid Quote to Your WhatsApp
                 </div>
                 <WhatsAppQuoteActions
@@ -331,7 +450,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2.5 text-xs font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
+              className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-4 py-2.5 text-sm font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
             >
               Done — Return to Quote
             </button>
@@ -339,20 +458,107 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         ) : (
           <>
             {error && (
-              <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+              <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 px-3.5 py-2.5 text-sm font-medium text-rose-800">
                 {error}
               </div>
             )}
 
             {verifying && (
-              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-700/25 bg-emerald-600/12 px-4 py-3 text-xs font-semibold text-emerald-900">
+              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-700/25 bg-emerald-600/12 px-4 py-3 text-sm font-semibold text-emerald-900">
                 <Loader2 className="h-4 w-4 animate-spin shrink-0 text-emerald-700" />
                 <span>Verifying your Paystack transaction &amp; unlocking your file...</span>
               </div>
             )}
 
-            {!previewSession ? (
+            {stkPushSession ? (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-emerald-700/25 bg-emerald-600/10 p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-base font-bold text-emerald-900">
+                    <Loader2 className="h-4 w-4 animate-spin shrink-0 text-emerald-700" />
+                    <span>M-Pesa STK Push Sent to {stkPushSession.phone}</span>
+                  </div>
+                  <p className="text-sm text-[#44403C]">{stkPushSession.displayText}</p>
+                  <div className="font-mono-nums text-xs font-semibold text-[#57534E]">
+                    Ref: {stkPushSession.reference}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setStkPushSession(null)}
+                    className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void verifyReferenceAndUnlock(stkPushSession.reference)}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-[#FAF7F2] hover:bg-emerald-800 disabled:opacity-60 transition"
+                  >
+                    {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                    I Entered PIN — Verify &amp; Unlock →
+                  </button>
+                </div>
+              </div>
+            ) : hostedSession ? (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-amber-700/25 bg-amber-500/10 p-4 space-y-2 text-sm text-[#1C1917]">
+                  <div className="font-bold text-amber-900">Paystack Checkout Ready</div>
+                  <p className="text-[#44403C]">{hostedSession.message}</p>
+                  <div className="font-mono-nums text-xs font-semibold text-[#57534E]">
+                    Ref: {hostedSession.reference}
+                  </div>
+                </div>
+                <a
+                  href={hostedSession.authorizationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-3 text-base font-bold text-[#1C1917] hover:bg-[#D97706] transition shadow-md"
+                >
+                  Open Paystack M-Pesa / Card Checkout
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setHostedSession(null)}
+                    className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void verifyReferenceAndUnlock(hostedSession.reference)}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-[#FAF7F2] hover:bg-emerald-800 disabled:opacity-60 transition"
+                  >
+                    {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Verify Payment &amp; Unlock →
+                  </button>
+                </div>
+              </div>
+            ) : !previewSession ? (
               <form onSubmit={handlePaySubmit} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
+                    M-Pesa Phone Number (for STK Push prompt)
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0712 345 678"
+                    className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base font-mono-nums text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                  />
+                  <p className="mt-1 text-xs text-[#57534E]">
+                    Enter your Safaricom M-Pesa number for a push prompt on your phone (or leave blank to pay by Card).
+                  </p>
+                </div>
+
                 <div>
                   <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                     Receipt Email (for your download link &amp; receipt)
@@ -363,7 +569,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
+                    className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                   />
                 </div>
 
@@ -378,12 +584,12 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
               </form>
             ) : (
               <div className="space-y-4">
-                <div className="rounded-xl border border-amber-700/25 bg-amber-500/10 p-3.5 space-y-1.5 text-xs text-[#1C1917]">
+                <div className="rounded-xl border border-amber-700/25 bg-amber-500/10 p-4 space-y-1.5 text-sm text-[#1C1917]">
                   <div className="font-bold text-amber-900">
                     Preview Checkout Ready (No Live Key Configured)
                   </div>
-                  <p className="text-[#57534E]">{previewSession.message}</p>
-                  <div className="font-mono-nums text-[11px] font-semibold text-[#1C1917]">
+                  <p className="text-[#44403C]">{previewSession.message}</p>
+                  <div className="font-mono-nums text-xs font-semibold text-[#1C1917]">
                     Ref: {previewSession.reference}
                   </div>
                 </div>
@@ -393,7 +599,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
                     type="button"
                     disabled={loading}
                     onClick={() => setPreviewSession(null)}
-                    className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2.5 text-xs font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
+                    className="rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
                   >
                     Back
                   </button>
@@ -412,17 +618,17 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
                   href={getPaystackShopFallbackUrl(productId, email)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-[11px] font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3 py-2 text-xs font-semibold text-[#1C1917] hover:bg-[#DFD5C3] transition"
                 >
                   Open Direct Paystack Shop Link
-                  <ExternalLink className="h-3 w-3" />
+                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
             )}
           </>
         )}
 
-        <div className="flex items-center justify-center gap-1.5 border-t border-[#D6CEC0] pt-3 text-xs font-medium text-[#57534E]">
+        <div className="flex items-center justify-center gap-1.5 border-t border-[#D6CEC0] pt-3 text-sm font-medium text-[#57534E]">
           <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
           <span>Secured by Paystack · Accepts M-Pesa &amp; Card</span>
         </div>

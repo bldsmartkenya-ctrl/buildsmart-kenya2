@@ -49,7 +49,7 @@ export const PRODUCT_CATALOG: Record<
 > = {
   'single-quote': {
     id: 'single-quote',
-    title: 'Single Quote / AI PDF Download',
+    title: 'Single Quote / Floor Plan PDF Download',
     amountKsh: 350,
   },
   'trade-material-calc': {

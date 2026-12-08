@@ -28,7 +28,7 @@ function renderFormattedAssistantText(text: string): React.ReactNode {
     .filter(Boolean);
 
   return (
-    <div className="space-y-2 text-[13px] leading-relaxed text-[#1C1917]">
+    <div className="space-y-2 text-sm leading-relaxed text-[#1C1917]">
       {blocks.map((block, bIdx) => {
         const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
         const allBullets = lines.length > 0 && lines.every((l) => /^[-•*]\s+/.test(l));
@@ -193,10 +193,10 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
                 <Sparkles className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-bold text-[#1C1917]">
+                <h2 className="truncate text-base font-bold text-[#1C1917]">
                   BuildSmart QS Assistant
                 </h2>
-                <p className="truncate text-[11px] text-[#57534E]">
+                <p className="truncate text-xs text-[#57534E]">
                   2026 Kenya Costs · 12 Trades · Kenya-Wide
                 </p>
               </div>
@@ -208,7 +208,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
                   onClick={handleReset}
                   disabled={isSending}
                   title="New chat"
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#C8BFAF] bg-[#F4EFE6] px-2 text-[11px] font-semibold text-[#57534E] transition hover:text-[#1C1917] hover:bg-[#DFD5C3] disabled:opacity-40"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#C8BFAF] bg-[#F4EFE6] px-2.5 text-xs font-semibold text-[#57534E] transition hover:text-[#1C1917] hover:bg-[#DFD5C3] disabled:opacity-40"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden xs:inline">Reset</span>
@@ -226,7 +226,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
           </div>
 
           {/* Live Screen Context Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6CEC0] bg-[#E3DAC9] px-3.5 py-2 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6CEC0] bg-[#E3DAC9] px-3.5 py-2 text-xs">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-700" />
               <span className="truncate font-semibold text-[#1C1917]">
@@ -251,7 +251,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
           <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-[#F4EFE6]">
             {messages.length === 0 ? (
               <div className="space-y-3 pt-1">
-                <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3 text-xs leading-relaxed text-[#57534E]">
+                <div className="rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] p-3 text-sm leading-relaxed text-[#57534E]">
                   <p className="font-semibold text-[#1C1917] mb-1">
                     Reading your live {context.countyName} quote ({fmtKsh(context.grandTotalKsh)})
                   </p>
@@ -262,7 +262,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#78716C]">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[#78716C]">
                     Quick Questions
                   </div>
                   <div className="grid grid-cols-1 gap-1.5">
@@ -272,7 +272,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
                         type="button"
                         onClick={() => void handleSend(prompt)}
                         disabled={isSending || !isOnline}
-                        className="w-full rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-3 py-2 text-left text-xs font-medium text-[#1C1917] transition hover:border-[#D97706] hover:bg-[#E3DAC9] disabled:opacity-45"
+                        className="w-full rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-3 py-2 text-left text-sm font-medium text-[#1C1917] transition hover:border-[#D97706] hover:bg-[#E3DAC9] disabled:opacity-45"
                       >
                         {prompt}
                       </button>
@@ -287,7 +287,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
                   className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {msg.role === 'user' ? (
-                    <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#F59E0B] px-3.5 py-2 text-[13px] font-semibold leading-relaxed text-[#1C1917]">
+                    <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#F59E0B] px-3.5 py-2 text-sm font-semibold leading-relaxed text-[#1C1917]">
                       {msg.text}
                     </div>
                   ) : (
@@ -301,7 +301,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
 
             {isSending && (
               <div className="flex justify-start">
-                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-2.5 text-xs text-[#57534E]">
+                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-2.5 text-sm text-[#57534E]">
                   <span className="h-2 w-2 rounded-full bg-[#D97706] animate-pulse" />
                   Checking 2026 {context.countyName} benchmarks…
                 </div>
@@ -309,7 +309,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
             )}
 
             {errorMessage && (
-              <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 p-3 text-xs text-rose-800">
+              <div className="rounded-xl border border-rose-700/25 bg-rose-600/10 p-3 text-sm text-rose-800">
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0 text-rose-700 mt-0.5" />
                   <div className="flex-1 space-y-2">
@@ -319,7 +319,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
                         type="button"
                         onClick={() => void handleRetryLast()}
                         disabled={isSending}
-                        className="rounded-lg border border-rose-700/30 bg-[#F4EFE6] px-2.5 py-1 text-[11px] font-semibold text-rose-800 transition hover:bg-[#EAE2D3]"
+                        className="rounded-lg border border-rose-700/30 bg-[#F4EFE6] px-3 py-1 text-xs font-semibold text-rose-800 transition hover:bg-[#EAE2D3]"
                       >
                         Retry message
                       </button>
@@ -341,7 +341,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
             className="border-t border-[#D6CEC0] bg-[#EAE2D3] p-3"
           >
             {!isOnline && (
-              <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-amber-900">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-amber-900">
                 <WifiOff className="h-3.5 w-3.5 shrink-0" />
                 <span>Offline — connect to the internet to chat with the QS assistant.</span>
               </div>
@@ -361,7 +361,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
                 placeholder={`Ask about ${context.countyName} costs, trades, or this quote…`}
                 disabled={!isOnline || isSending}
                 maxLength={1500}
-                className="flex-1 resize-none rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3 py-2 text-xs text-[#1C1917] placeholder-[#78716C] outline-none transition focus:border-[#D97706] disabled:opacity-50 max-h-24"
+                className="flex-1 resize-none rounded-xl border border-[#C8BFAF] bg-[#F4EFE6] px-3 py-2 text-sm text-[#1C1917] placeholder-[#78716C] outline-none transition focus:border-[#D97706] disabled:opacity-50 max-h-24"
               />
               <button
                 type="submit"
@@ -382,7 +382,7 @@ export const BuilderChatbot: React.FC<BuilderChatbotProps> = ({ context, isOnlin
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-label={isOpen ? 'Close BuildSmart QS Assistant' : 'Open BuildSmart QS Assistant'}
-        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex h-11 items-center gap-2 rounded-xl border border-amber-700/35 bg-[#F4EFE6]/95 backdrop-blur-md px-3.5 text-xs font-bold text-[#1C1917] shadow-lg transition hover:border-[#D97706] hover:bg-[#EAE2D3]"
+        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex h-11 items-center gap-2 rounded-xl border border-amber-700/35 bg-[#F4EFE6]/95 backdrop-blur-md px-3.5 text-sm font-bold text-[#1C1917] shadow-lg transition hover:border-[#D97706] hover:bg-[#EAE2D3]"
       >
         <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F59E0B] text-[#1C1917]">
           {isOpen ? <X className="h-3.5 w-3.5" /> : <MessageSquare className="h-3.5 w-3.5" />}
