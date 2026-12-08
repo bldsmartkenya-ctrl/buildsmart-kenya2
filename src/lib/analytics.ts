@@ -17,6 +17,9 @@ export function trackGtmEvent(event: string, params: Record<string, unknown> = {
       event_timestamp: new Date().toISOString(),
       ...params,
     });
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', event, params);
+    }
   } catch {
     // Safe suppression: tracking must never interrupt application execution
   }
