@@ -3,6 +3,42 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        function isExtensionNoise(msg, src, err) {
+          var text = String(msg || '') + ' ' + String(err && err.message ? err.message : '');
+          var stack = String(err && err.stack ? err.stack : '') + ' ' + String(src || '');
+          return (
+            stack.indexOf('chrome-extension://') !== -1 ||
+            stack.indexOf('moz-extension://') !== -1 ||
+            stack.indexOf('safari-extension://') !== -1 ||
+            text.indexOf('Failed to connect to MetaMask') !== -1
+          );
+        }
+        window.addEventListener(
+          'error',
+          function (event) {
+            if (isExtensionNoise(event.message, event.filename, event.error)) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+        window.addEventListener(
+          'unhandledrejection',
+          function (event) {
+            var reason = event.reason;
+            var msg = typeof reason === 'string' ? reason : reason && reason.message;
+            if (isExtensionNoise(msg, '', reason)) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+      })();
+    </script>
     <title>BuildSmart Kenya — 2026 Construction Cost Estimator &amp; Toolkits</title>
     <meta
       name="description"

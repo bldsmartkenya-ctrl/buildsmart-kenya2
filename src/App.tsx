@@ -37,7 +37,7 @@ import { OwnerPortalModal } from './components/OwnerPortalModal';
 import { PricingSection } from './components/PricingSection';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { QsReviewModal } from './components/QsReviewModal';
-import { RealUseCasesSection, type CaseStudyPreset } from './components/RealUseCasesSection';
+import { RealUseCasesSection } from './components/RealUseCasesSection';
 import { RecoverPurchaseCard, type RecoveredPurchaseRecord } from './components/RecoverPurchaseCard';
 import { ToolkitsView } from './components/ToolkitsView';
 import { TradeOptionalSpecs } from './components/TradeOptionalSpecs';
@@ -144,7 +144,9 @@ type ModalKind =
   | { type: 'confirm-sheet-update'; sheet: GoogleSheetExportResult }
   | { type: 'walkthrough' }
   | { type: 'faq' }
-  | { type: 'privacy' };
+  | { type: 'privacy' }
+  | { type: 'about' }
+  | { type: 'role-picker'; sourceLabel?: string };
 
 const VIEW_TO_PATH: Record<ViewId, string> = {
   home: '/',
@@ -253,6 +255,7 @@ export default function App() {
     singleTradeQty: 140,
   }));
   const isOnline = useOnlineStatus();
+  const [selectedRole, setSelectedRole] = useState<'homeowner' | 'fundi' | 'supplier' | null>(null);
   const [activeTool, setActiveTool] = useState<'estimator' | 'quote_audit'>('estimator');
   const [aiQuoteAudit, setAiQuoteAudit] = useState<AiQuoteAuditResponse | null>(null);
   const [quoteAuditLoading, setQuoteAuditLoading] = useState(false);
@@ -916,9 +919,7 @@ export default function App() {
 
   const handleSelectPricingPlan = (selection: PricingPlanSelection) => {
     if (selection.planId === 'starter-free') {
-      setActiveTool('estimator');
-      navigate('quote', { trial: true });
-      showToast('Starter Free selected — your first 120 m² Quote PDF is free!');
+      setModal({ type: 'role-picker', sourceLabel: 'Starter Free' });
       return;
     }
     openCheckout(
@@ -929,14 +930,17 @@ export default function App() {
     );
   };
 
-  const handleSelectCaseStudy = (preset: CaseStudyPreset) => {
-    setQuoteInput((prev) => ({
-      ...prev,
-      ...preset.specPatch,
-    }));
-    setActiveTool('estimator');
-    navigate('quote');
-    showToast(`Loaded "${preset.title}" (${preset.location}) into Quote Studio.`);
+  const handleChooseRoleForTrades = (role: 'homeowner' | 'fundi' | 'supplier') => {
+    setSelectedRole(role);
+    setModal(null);
+    navigate('trades');
+    const roleLabel =
+      role === 'homeowner'
+        ? 'Homeowner & Diaspora'
+        : role === 'fundi'
+        ? 'Fundi & Contractor'
+        : 'Hardware Vendor & Supplier';
+    showToast(`Selected ${roleLabel} — pick any of the 12 Kenyan trades below.`);
   };
 
   const handlePurchaseComplete = async (receipt: VerifiedPurchaseResult) => {
@@ -1471,7 +1475,7 @@ export default function App() {
   const hasTrackerAccess = bundleActive || unlockedLocalProducts.has('home-builder-tracker');
 
   return (
-    <div className="relative isolate z-0 min-h-screen text-[#1C1917] pt-[132px] sm:pt-[108px] pb-20 md:pb-0">
+    <div className="relative isolate z-0 min-h-screen text-[#1C1917] pt-[148px] sm:pt-[122px] pb-20 md:pb-0">
       {/* Multi-Page Construction Photo Backdrops + Warm Glare-Cutting Scrim */}
       <div
         aria-hidden="true"
@@ -1674,7 +1678,7 @@ export default function App() {
             </p>
             <button
               type="button"
-              onClick={() => navigate('trades')}
+              onClick={() => setModal({ type: 'role-picker', sourceLabel: 'Open Tools' })}
               className="shrink-0 whitespace-nowrap rounded-lg bg-[#1C1917] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#F5F2EB] transition hover:bg-[#33302E] shadow-xs"
             >
               Open Tools Now →
@@ -1688,7 +1692,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed left-4 right-4 sm:left-auto sm:right-4 top-36 sm:top-28 z-50 sm:max-w-sm rounded-xl bg-[#F4EFE6]/96 backdrop-blur-md px-4 py-3 text-sm font-medium text-[#1C1917] shadow-xl border border-[#D6CEC0] flex items-start justify-between gap-3"
+          className="fixed left-4 right-4 sm:left-auto sm:right-4 top-40 sm:top-32 z-50 sm:max-w-sm rounded-xl bg-[#F4EFE6]/96 backdrop-blur-md px-4 py-3 text-sm font-medium text-[#1C1917] shadow-xl border border-[#D6CEC0] flex items-start justify-between gap-3"
         >
           <span className="break-words leading-snug">{toastMsg}</span>
           <button
@@ -1722,10 +1726,7 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveTool('estimator');
-                    navigate('quote', { trial: true });
-                  }}
+                  onClick={() => setModal({ type: 'role-picker', sourceLabel: 'Create Quotation' })}
                   className="rounded-xl bg-[#1C1917] px-5 py-3 text-sm sm:text-base font-bold text-[#F5F2EB] shadow-md transition hover:bg-[#33302E] whitespace-nowrap"
                 >
                   Create Free Quotation →
@@ -2043,8 +2044,8 @@ export default function App() {
             </div>
           </section>
 
-          {/* Real Use Cases (5 Case Studies) */}
-          <RealUseCasesSection onSelectCaseStudy={handleSelectCaseStudy} />
+          {/* Real Use Cases (5 Case Studies with Info & Simulated Messages) */}
+          <RealUseCasesSection />
 
           {/* 3-Tier Hybrid Pricing Section */}
           <PricingSection onSelectPlan={handleSelectPricingPlan} />
@@ -2094,8 +2095,8 @@ export default function App() {
             defaultOpen={false}
           />
 
-          {/* Primary Quote Studio Mode Switcher + Floor-Plan Entry below 6Ws */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-3.5 shadow-md">
+          {/* Primary Quote Studio Mode Switcher + Floor-Plan Entry below 6Ws (Grey background for clear visibility) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#A1A1AA] bg-[#D4D4D8] p-4 shadow-md">
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
@@ -2103,7 +2104,7 @@ export default function App() {
                 className={`rounded-xl px-4 py-2 text-sm font-bold transition ${
                   activeTool === 'estimator'
                     ? 'bg-[#F59E0B] text-[#1C1917] shadow-sm hover:bg-[#D97706]'
-                    : 'border border-[#D6CEC0] bg-[#EAE2D3] text-[#57534E] hover:bg-[#DFD5C3] hover:text-[#1C1917]'
+                    : 'border border-[#71717A] bg-[#FFFFFF] text-[#18181B] hover:bg-[#F4F4F5]'
                 }`}
               >
                 Estimate a Build
@@ -2114,7 +2115,7 @@ export default function App() {
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition ${
                   activeTool === 'quote_audit'
                     ? 'bg-emerald-700 text-[#FAF7F2] shadow-sm hover:bg-emerald-800'
-                    : 'bg-emerald-600/12 border border-emerald-700/25 text-emerald-800 hover:bg-emerald-600/20'
+                    : 'bg-[#ECFDF5] border border-emerald-700/45 text-emerald-900 hover:bg-[#D1FAE5]'
                 }`}
               >
                 <ShieldCheck className="h-4 w-4" />
@@ -2124,7 +2125,7 @@ export default function App() {
 
             <div className="flex flex-wrap items-center gap-2">
               {!isOnline && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-950">
                   <WifiOff className="h-3.5 w-3.5" />
                   Online connection required for floor plan scan / quote check
                 </span>
@@ -2135,7 +2136,7 @@ export default function App() {
                   setActiveTool('estimator');
                   setAiUploaderOpen(true);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] transition hover:bg-[#DFD5C3]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#52525B] bg-[#FFFFFF] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#18181B] shadow-xs transition hover:bg-[#F4F4F5]"
               >
                 <Sparkles className="h-4 w-4 text-amber-700" />
                 Upload Floor Plan (PDF or WhatsApp Photo)
@@ -3400,8 +3401,30 @@ export default function App() {
       {/* VIEW: ALL 12 TRADES */}
       {view === 'trades' && (
         <section className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+          {/* Prominent Large Top Path Heading (Outside the Card) */}
+          <div className="rounded-xl bg-gradient-to-r from-stone-950/75 via-stone-950/50 to-transparent px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xl sm:text-2xl font-extrabold text-[#FAF7F2] tracking-tight [text-shadow:0_1px_6px_rgba(12,10,9,0.75)]">
+              {selectedRole
+                ? `Your Path: ${
+                    selectedRole === 'homeowner'
+                      ? 'Homeowner & Diaspora'
+                      : selectedRole === 'fundi'
+                      ? 'Fundi & Contractor'
+                      : 'Hardware Vendor & Supplier'
+                  }`
+                : 'All 12 Kenyan Trade Calculators'}
+            </div>
+            <button
+              type="button"
+              onClick={() => setModal({ type: 'role-picker', sourceLabel: 'Switch Role' })}
+              className="rounded-lg bg-[#F59E0B] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#1C1917] transition hover:bg-[#D97706] shadow-xs whitespace-nowrap"
+            >
+              {selectedRole ? 'Change Path' : 'Choose Your Path'}
+            </button>
+          </div>
+
           <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/93 backdrop-blur-md p-5 shadow-md">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
                 {BENCHMARK_RATE_LABEL}
               </div>
@@ -3978,7 +4001,7 @@ export default function App() {
               <div>
                 <button
                   type="button"
-                  onClick={() => navigate('quote', { trial: true })}
+                  onClick={() => setModal({ type: 'role-picker', sourceLabel: 'Free Quote' })}
                   className="inline-flex items-center rounded-lg bg-[#F59E0B] px-3.5 py-2 text-xs sm:text-sm font-bold text-[#1C1917] transition hover:bg-[#D97706]"
                 >
                   Get 1 Free Quote →
@@ -4002,16 +4025,32 @@ export default function App() {
               </div>
             </div>
 
-            {/* Column 2: ABOUT */}
+            {/* Column 2: ABOUT (Clean Links Instead of Long Paragraph) */}
             <div className="space-y-2.5">
               <div className="font-bold uppercase tracking-wider text-[#1C1917]">ABOUT</div>
-              <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
-                BuildSmart Kenya is an instant construction quotation and Bill of Quantities (BoQ)
-                platform built for homeowners, diaspora builders, fundis, and suppliers. Calibrated
-                to 2026 material and labor rates across all 47 counties and 12 trades—with soil
-                adjustments and Cap 525 / BORAQS preliminary estimate benchmarks—we help you price
-                floor plans and audit quotes in 60 seconds.
-              </p>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModal({ type: 'about' })}
+                  className="text-left font-medium hover:text-[#1C1917]"
+                >
+                  About BuildSmart Kenya
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('guides')}
+                  className="text-left hover:text-[#1C1917]"
+                >
+                  2026 County &amp; Soil Methodology
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModal({ type: 'about' })}
+                  className="text-left hover:text-[#1C1917]"
+                >
+                  Cap 525 / BORAQS Standards
+                </button>
+              </div>
             </div>
 
             {/* Column 3: PLATFORM */}
@@ -4224,6 +4263,8 @@ export default function App() {
                 {modal.type === 'walkthrough' && '60-Second BuildSmart Kenya Walkthrough'}
                 {modal.type === 'faq' && 'Help & Frequently Asked Questions'}
                 {modal.type === 'privacy' && 'Kenya Data Protection Act (DPA 2019)'}
+                {modal.type === 'about' && 'About BuildSmart Kenya'}
+                {modal.type === 'role-picker' && 'Who Are You? Choose Your Path'}
               </h3>
               <button
                 type="button"
@@ -4556,6 +4597,107 @@ export default function App() {
                   <span className="font-semibold text-amber-800">{SITE_CONFIG.supportEmail}</span>{' '}
                   for data export or deletion requests.
                 </p>
+              </div>
+            )}
+
+            {modal.type === 'about' && (
+              <div className="space-y-4 text-sm text-[#57534E] leading-relaxed">
+                <p>
+                  <strong className="text-[#1C1917]">BuildSmart Kenya</strong> is an instant
+                  construction quotation and Bill of Quantities (BoQ) platform built for
+                  homeowners, diaspora builders, fundis, and hardware suppliers across Kenya.
+                </p>
+                <p>
+                  Calibrated to 2026 material and labour rates across all 47 counties and 12
+                  construction trades—with black cotton / red soil foundation adjustments and Cap
+                  525 / BORAQS preliminary estimate benchmarks—we help you price floor plans and
+                  audit fundi quotes in 60 seconds.
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
+                  <div className="rounded-xl border border-[#D6CEC0] bg-[#FFFFFF] p-3">
+                    <div className="font-bold text-[#1C1917]">47 Counties · 12 Trades</div>
+                    <p className="mt-1 text-[#57534E]">
+                      Freight-adjusted cement, steel, ballast, masonry, roofing &amp; finishing
+                      benchmarks.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#D6CEC0] bg-[#FFFFFF] p-3">
+                    <div className="font-bold text-[#1C1917]">Cap 525 / BORAQS Aligned</div>
+                    <p className="mt-1 text-[#57534E]">
+                      Preliminary build cost visibility before hiring contractors or buying materials.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setModal({ type: 'role-picker', sourceLabel: 'About' })}
+                    className="rounded-xl bg-[#F59E0B] px-4 py-2 text-xs font-bold text-[#1C1917] transition hover:bg-[#D97706]"
+                  >
+                    Explore 12 Trade Calculators →
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {modal.type === 'role-picker' && (
+              <div className="space-y-4">
+                <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
+                  Select who you are below to continue directly to all 12 Kenyan trade calculators
+                  and county rate tools:
+                </p>
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => handleChooseRoleForTrades('homeowner')}
+                    className="w-full rounded-xl border border-emerald-900/25 bg-[#FFFFFF] p-4 text-left shadow-xs transition hover:border-emerald-700 hover:bg-emerald-50/60"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center rounded-md bg-emerald-800 px-2.5 py-1 text-xs font-extrabold text-[#FAF7F2]">
+                        Homeowner &amp; Diaspora
+                      </span>
+                      <span className="text-xs font-bold text-amber-900">Go to Trades →</span>
+                    </div>
+                    <p className="mt-2 text-xs sm:text-sm text-[#44403C]">
+                      Plan your build, check 2026 county &amp; soil rates, and open any trade
+                      estimator.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleChooseRoleForTrades('fundi')}
+                    className="w-full rounded-xl border border-amber-700/35 bg-[#FFFFFF] p-4 text-left shadow-xs transition hover:border-amber-700 hover:bg-amber-50/70"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center rounded-md bg-[#F59E0B] px-2.5 py-1 text-xs font-extrabold text-[#1C1917]">
+                        Fundi &amp; Contractor
+                      </span>
+                      <span className="text-xs font-bold text-amber-900">Go to Trades →</span>
+                    </div>
+                    <p className="mt-2 text-xs sm:text-sm text-[#44403C]">
+                      Quote clients cleanly, count materials, and generate BoQs across all 12
+                      trades.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleChooseRoleForTrades('supplier')}
+                    className="w-full rounded-xl border border-stone-900/25 bg-[#FFFFFF] p-4 text-left shadow-xs transition hover:border-stone-900 hover:bg-stone-100"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center rounded-md bg-[#1C1917] px-2.5 py-1 text-xs font-extrabold text-[#FAF7F2]">
+                        Hardware Vendor &amp; Supplier
+                      </span>
+                      <span className="text-xs font-bold text-amber-900">Go to Trades →</span>
+                    </div>
+                    <p className="mt-2 text-xs sm:text-sm text-[#44403C]">
+                      Turn walk-in material inquiries into itemized orders using 2026 county trade
+                      rates.
+                    </p>
+                  </button>
+                </div>
               </div>
             )}
           </div>
