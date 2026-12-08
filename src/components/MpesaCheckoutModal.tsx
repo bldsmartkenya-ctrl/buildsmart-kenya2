@@ -13,6 +13,7 @@ import { ensurePaystackPopLoaded, fetchRuntimeConfig } from '../lib/paystackInli
 import type { AiScanQuotaInfo, PricingPlanSelection } from '../types/pricing';
 import type { QuoteWhatsAppSummary } from '../lib/whatsappShare';
 import { WhatsAppQuoteActions } from './WhatsAppQuoteActions';
+import { trackCheckoutCompleted, trackCheckoutInitiated } from '../lib/analytics';
 
 function getPaystackShopFallbackUrl(productId: ProductId, email: string): string {
   const base =
@@ -113,6 +114,14 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     setLoading(false);
     setVerifying(false);
 
+    trackCheckoutInitiated({
+      productId,
+      amount: planSelection?.amount || product.priceKsh,
+      currency: planSelection?.currency || 'KES',
+      planLabel: planSelection?.label || product.title,
+      partnerRef,
+    });
+
     let active = true;
     void fetchRuntimeConfig().then((cfg) => {
       if (!active) return;
@@ -121,7 +130,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, emailDefault, phoneDefault, priorSingleQuoteRef, productId]);
+  }, [isOpen, emailDefault, phoneDefault, priorSingleQuoteRef, productId, planSelection, product.priceKsh, product.title, partnerRef]);
 
   const verifyReferenceAndUnlock = async (reference: string, silent = false) => {
     if (!silent) {
@@ -171,6 +180,13 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
       };
 
       await onPurchaseComplete(result);
+      trackCheckoutCompleted({
+        productId: result.productId,
+        reference: result.receiptRef,
+        amountKsh: result.amountKsh,
+        channel: result.paymentMethod,
+        partnerRef,
+      });
       setStkPushSession(null);
       setHostedSession(null);
       setPreviewSession(null);

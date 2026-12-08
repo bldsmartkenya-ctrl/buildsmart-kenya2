@@ -143,6 +143,11 @@ import {
   type ContractorBranding,
 } from './lib/pdfExport';
 import { useOnlineStatus } from './lib/pwa';
+import {
+  trackQuoteCalculated,
+  trackPdfDownloaded,
+  trackCheckoutInitiated,
+} from './lib/analytics';
 import type { QuoteWhatsAppSummary } from './lib/whatsappShare';
 import type { AiScanQuotaInfo } from './types/pricing';
 
@@ -783,6 +788,29 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Track quote calculation conversion events in GTM (debounced)
+  useEffect(() => {
+    if (view === 'quote' || view === 'home') {
+      const timer = setTimeout(() => {
+        trackQuoteCalculated({
+          county: estimate.county.name,
+          mode: quoteInput.mode,
+          grandTotalKsh: displayGrandTotalKsh,
+          floorAreaSqm: estimate.sqm,
+          substructureKsh: estimate.substructureKsh,
+        });
+      }, 750);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    view,
+    estimate.county.name,
+    quoteInput.mode,
+    displayGrandTotalKsh,
+    estimate.sqm,
+    estimate.substructureKsh,
+  ]);
+
   const navigate = (nextView: ViewId, opts?: { trial?: boolean; ref?: string }) => {
     setView(nextView);
     setMobileMenuOpen(false);
@@ -926,6 +954,12 @@ export default function App() {
         // ignore storage errors
       }
     }
+    trackPdfDownloaded({
+      variant: 'total_estimate_summary',
+      mode: quoteInput.mode,
+      county: estimate.county.name,
+      partnerRef,
+    });
     showToast('Free preliminary PDF downloaded.');
   };
 
@@ -940,6 +974,12 @@ export default function App() {
       rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
       rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
       branding: activePdfBranding,
+    });
+    trackPdfDownloaded({
+      variant: 'total_estimate_summary',
+      mode: quoteInput.mode,
+      county: estimate.county.name,
+      partnerRef,
     });
     showToast('Total Estimate Summary PDF downloaded.');
   };
@@ -958,6 +998,12 @@ export default function App() {
       rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
       rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
       branding: activePdfBranding,
+    });
+    trackPdfDownloaded({
+      variant: 'detailed_expenses_boq',
+      mode: quoteInput.mode,
+      county: estimate.county.name,
+      partnerRef,
     });
     showToast('Detailed Expenses BOQ PDF downloaded.');
   };
@@ -1061,6 +1107,13 @@ export default function App() {
       productId,
       emailDefault: cleanEmail,
       planSelection,
+    });
+    trackCheckoutInitiated({
+      productId,
+      amount: planSelection?.amount || (productId === 'single-quote' ? 350 : productId === 'builder-pass-30d' ? 1550 : productId === 'contractor-pro-30d' ? 3500 : 500),
+      currency: planSelection?.currency || 'KES',
+      planLabel: planSelection?.label,
+      partnerRef,
     });
   };
 
