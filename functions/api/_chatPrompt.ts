@@ -132,7 +132,7 @@ export function sanitizeChatPayload(
 }
 
 export function buildBuilderAssistantSystemPrompt(ctx: BuilderChatContext): string {
-  const isSpace = ctx.mode === 'space-builder';
+  const isSpace = ctx.mode === 'space-builder' || ctx.mode === 'ai-floorplan-scan';
   const rateSourceNote =
     ctx.rateSource === 'sheet-synced'
       ? 'Live Google Sheet synced rates'

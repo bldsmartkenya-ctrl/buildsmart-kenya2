@@ -1,4 +1,4 @@
-import { calculate4PhaseCashflow } from '../data/buildUpgrades';
+import { calculate4PhaseCashflow, type PhaseCashflowItem } from '../data/buildUpgrades';
 import {
   BENCHMARKS,
   FINISH_TIER_MAP,
@@ -15,10 +15,20 @@ export interface GoogleSheetExportResult {
   title: string;
 }
 
+export interface SheetExportOverrides {
+  phases?: PhaseCashflowItem[];
+  substructureKsh?: number;
+  superstructureKsh?: number;
+  mepKsh?: number;
+  materialsKsh?: number;
+  labourKsh?: number;
+}
+
 function buildSheetBatches(
   input: EstimateInput,
   estimate: EstimateOutput,
-  sheetTitles: { summary: string; stages: string; materials: string }
+  sheetTitles: { summary: string; stages: string; materials: string },
+  overrides?: SheetExportOverrides
 ) {
   const dateStr = new Date().toISOString().slice(0, 10);
   const soilLabel = SOIL_MAP[input.soilCode].label;
@@ -53,21 +63,29 @@ function buildSheetBatches(
 
   const breakdownStartRow = summaryRows.length + 1;
   if (estimate.isSpaceBuilder) {
+    const subAmt = overrides?.substructureKsh ?? estimate.substructureKsh;
+    const superAmt = overrides?.superstructureKsh ?? estimate.superstructureKsh;
+    const mepAmt = !input.includeMep ? 0 : (overrides?.mepKsh ?? estimate.mepKsh);
     summaryRows.push(
-      ['Substructure (Soil & County Adjusted)', estimate.substructureKsh],
-      ['Superstructure & Finishes', estimate.superstructureKsh],
-      ['Plumbing & Electrical (13% MEP)', estimate.mepKsh]
+      ['Substructure (Soil & County Adjusted)', subAmt],
+      ['Superstructure & Finishes', superAmt],
+      [
+        input.includeMep
+          ? 'Plumbing & Electrical (13% MEP)'
+          : 'Plumbing & Electrical (Excluded)',
+        mepAmt,
+      ]
     );
   } else {
     summaryRows.push(
-      ['Estimated Materials', estimate.materialsKsh],
-      ['Estimated Fundi Labour', estimate.labourKsh]
+      ['Estimated Materials', overrides?.materialsKsh ?? estimate.materialsKsh],
+      ['Estimated Fundi Labour', overrides?.labourKsh ?? estimate.labourKsh]
     );
   }
   const breakdownEndRow = summaryRows.length;
   summaryRows.push(['ESTIMATED GRAND TOTAL', `=SUM(B${breakdownStartRow}:B${breakdownEndRow})`]);
 
-  const phases = calculate4PhaseCashflow(input, estimate);
+  const phases = overrides?.phases ?? calculate4PhaseCashflow(input, estimate);
   const stageRows: (string | number)[][] = [
     ['BuildSmart Kenya — 4-Phase Kenyan Build Cashflow & M-Pesa Tracker'],
     ['Build Phase', 'Share %', 'Budgeted (KSh)', 'Actual M-Pesa Spend', 'Remaining Balance', 'Typical Scope'],
@@ -106,8 +124,9 @@ export async function exportEstimateToGoogleSheet(params: {
   input: EstimateInput;
   estimate: EstimateOutput;
   existingSpreadsheetId?: string;
+  overrides?: SheetExportOverrides;
 }): Promise<GoogleSheetExportResult> {
-  const { accessToken, input, estimate, existingSpreadsheetId } = params;
+  const { accessToken, input, estimate, existingSpreadsheetId, overrides } = params;
   const sheetTitle = `BuildSmart Kenya — ${estimate.county.name} (${estimate.areaLabel})`;
 
   if (existingSpreadsheetId) {
@@ -145,8 +164,8 @@ export async function exportEstimateToGoogleSheet(params: {
 
     const dataBatches =
       existingTabs.length >= 3
-        ? buildSheetBatches(input, estimate, tabNames)
-        : [buildSheetBatches(input, estimate, tabNames)[0]];
+        ? buildSheetBatches(input, estimate, tabNames, overrides)
+        : [buildSheetBatches(input, estimate, tabNames, overrides)[0]];
 
     const updateResp = await fetch(
       `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
@@ -229,7 +248,7 @@ export async function exportEstimateToGoogleSheet(params: {
       },
       body: JSON.stringify({
         valueInputOption: 'USER_ENTERED',
-        data: buildSheetBatches(input, estimate, tabNames),
+        data: buildSheetBatches(input, estimate, tabNames, overrides),
       }),
     }
   );

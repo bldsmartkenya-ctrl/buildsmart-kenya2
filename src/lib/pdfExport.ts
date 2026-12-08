@@ -94,6 +94,9 @@ export function downloadTotalEstimatePdf(params: {
   customPhases?: PhaseCashflowItem[];
   appliedSwapsSummary?: string[];
   rebalancedGrandTotalKsh?: number;
+  rebalancedSubstructureKsh?: number;
+  rebalancedSuperstructureKsh?: number;
+  rebalancedMepKsh?: number;
   rebalancedMaterialsKsh?: number;
   rebalancedLabourKsh?: number;
   branding?: ContractorBranding;
@@ -106,6 +109,9 @@ export function downloadTotalEstimatePdf(params: {
     customPhases,
     appliedSwapsSummary,
     rebalancedGrandTotalKsh,
+    rebalancedSubstructureKsh,
+    rebalancedSuperstructureKsh,
+    rebalancedMepKsh,
     rebalancedMaterialsKsh,
     rebalancedLabourKsh,
     branding,
@@ -213,15 +219,25 @@ export function downloadTotalEstimatePdf(params: {
   const hasSwaps = Boolean(appliedSwapsSummary && appliedSwapsSummary.length > 0);
 
   if (estimate.isSpaceBuilder) {
-    const subDisplay = hasSwaps ? activePhases[0]?.amountKsh ?? estimate.substructureKsh : estimate.substructureKsh;
-    const superDisplay = hasSwaps
-      ? (activePhases[1]?.amountKsh ?? 0) +
-        (activePhases[2]?.amountKsh ?? 0) +
-        Math.round((activePhases[3]?.amountKsh ?? 0) * 0.72)
-      : estimate.superstructureKsh;
-    const mepDisplay = hasSwaps
-      ? Math.round((activePhases[3]?.amountKsh ?? 0) * 0.28)
-      : estimate.mepKsh;
+    const basePhases = calculate4PhaseCashflow(input, estimate);
+    const baseP4 = Math.max(1, basePhases[3]?.amountKsh ?? 1);
+    const subDisplay =
+      rebalancedSubstructureKsh ??
+      (hasSwaps ? activePhases[0]?.amountKsh ?? estimate.substructureKsh : estimate.substructureKsh);
+    const mepDisplay = !input.includeMep
+      ? 0
+      : rebalancedMepKsh ??
+        (hasSwaps
+          ? Math.round(
+              (activePhases[3]?.amountKsh ?? 0) *
+                Math.min(0.85, Math.max(0, estimate.mepKsh / baseP4))
+            )
+          : estimate.mepKsh);
+    const superDisplay =
+      rebalancedSuperstructureKsh ??
+      (hasSwaps
+        ? Math.max(0, finalGrandTotal - subDisplay - mepDisplay)
+        : estimate.superstructureKsh);
 
     doc.text('Substructure (Soil & County Adjusted)', 56, y + 46);
     doc.text(fmtKsh(subDisplay), pageWidth - 56, y + 46, { align: 'right' });
@@ -229,8 +245,19 @@ export function downloadTotalEstimatePdf(params: {
     doc.text('Superstructure & Finishes', 56, y + 66);
     doc.text(fmtKsh(superDisplay), pageWidth - 56, y + 66, { align: 'right' });
 
-    doc.text('Plumbing & Electrical (13% MEP)', 56, y + 86);
-    doc.text(fmtKsh(mepDisplay), pageWidth - 56, y + 86, { align: 'right' });
+    doc.text(
+      input.includeMep
+        ? 'Plumbing & Electrical (13% MEP)'
+        : 'Plumbing & Electrical (Excluded)',
+      56,
+      y + 86
+    );
+    doc.text(
+      input.includeMep ? fmtKsh(mepDisplay) : 'KSh 0 (Excluded)',
+      pageWidth - 56,
+      y + 86,
+      { align: 'right' }
+    );
 
     doc.setDrawColor(203, 213, 225);
     doc.line(56, y + 98, pageWidth - 56, y + 98);
@@ -325,6 +352,9 @@ export function downloadDetailedExpensesPdf(params: {
   isFreeTrial?: boolean;
   appliedSwapsSummary?: string[];
   rebalancedGrandTotalKsh?: number;
+  rebalancedSubstructureKsh?: number;
+  rebalancedSuperstructureKsh?: number;
+  rebalancedMepKsh?: number;
   rebalancedMaterialsKsh?: number;
   rebalancedLabourKsh?: number;
   branding?: ContractorBranding;
@@ -336,6 +366,9 @@ export function downloadDetailedExpensesPdf(params: {
     isFreeTrial,
     appliedSwapsSummary,
     rebalancedGrandTotalKsh,
+    rebalancedSubstructureKsh,
+    rebalancedSuperstructureKsh,
+    rebalancedMepKsh,
     rebalancedMaterialsKsh,
     rebalancedLabourKsh,
     branding,
@@ -382,9 +415,35 @@ export function downloadDetailedExpensesPdf(params: {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(71, 85, 105);
-  doc.text(`Scope / Area: ${estimate.areaLabel}   |   County: ${estimate.county.name} (${estimate.county.multiplier.toFixed(2)}x)`, 40, y);
-  y += 16;
-  doc.text(`Total Materials Allocation: ${fmtKsh(finalMaterials)}   |   Total Labour Allocation: ${fmtKsh(finalLabour)}`, 40, y);
+  doc.text(
+    `Scope / Area: ${estimate.areaLabel}   |   County: ${estimate.county.name} (${estimate.county.multiplier.toFixed(2)}x)`,
+    40,
+    y
+  );
+  y += 15;
+  doc.text(
+    `Total Materials Allocation: ${fmtKsh(finalMaterials)}   |   Total Labour Allocation: ${fmtKsh(finalLabour)}`,
+    40,
+    y
+  );
+  if (estimate.isSpaceBuilder) {
+    y += 15;
+    doc.text(
+      `MEP Allowance: ${
+        input.includeMep
+          ? 'Included (13% — 7% Plumbing · 6% Electrical)'
+          : 'Excluded (KSh 0)'
+      }`,
+      40,
+      y
+    );
+  }
+  if (appliedSwapsSummary && appliedSwapsSummary.length > 0) {
+    y += 15;
+    doc.text(`Applied Swaps: ${appliedSwapsSummary.join(' · ')}`, 40, y, {
+      maxWidth: pageWidth - 80,
+    });
+  }
   y += 22;
 
   // Table header
@@ -399,30 +458,49 @@ export function downloadDetailedExpensesPdf(params: {
   doc.line(40, y, pageWidth - 40, y);
   y += 14;
 
+  const finalSub = rebalancedSubstructureKsh ?? estimate.substructureKsh;
+  const finalMep = !input.includeMep
+    ? 0
+    : rebalancedMepKsh ?? estimate.mepKsh;
+  const finalSuper =
+    rebalancedSuperstructureKsh ??
+    Math.max(0, finalGrandTotal - finalSub - finalMep);
+
+  const buildSpaceBuilderRows = () => {
+    const subExcav = Math.round(finalSub * 0.42);
+    const subFooting = Math.max(0, finalSub - subExcav);
+    const wallingAmt = Math.round(finalSuper * 0.34);
+    const concreteAmt = Math.round(finalSuper * 0.25);
+    const roofAmt = Math.round(finalSuper * 0.19);
+    const finishesAmt = Math.max(0, finalSuper - wallingAmt - concreteAmt - roofAmt);
+
+    const rows = [
+      { name: 'Substructure Excavation & Murram Blinding', cat: 'Substructure', amt: subExcav },
+      { name: 'Foundation Wall Stone & Strip Concrete', cat: 'Substructure', amt: subFooting },
+      { name: 'Superstructure Walling (Machine-Cut Stones & Mortar)', cat: 'Superstructure', amt: wallingAmt },
+      { name: 'Reinforced Concrete Columns, Beams & Slab', cat: 'Superstructure', amt: concreteAmt },
+      { name: 'Roof Structure, Timber Trusses & Mabati / Tiles', cat: 'Roofing', amt: roofAmt },
+      { name: 'Interior Finishes (Plaster, Tiling, Paint & Joinery)', cat: 'Finishes', amt: finishesAmt },
+    ];
+
+    if (input.includeMep && finalMep > 0) {
+      const plumbingAmt = Math.round(finalMep * (7 / 13));
+      const electricalAmt = Math.max(0, finalMep - plumbingAmt);
+      rows.push(
+        { name: 'Plumbing Rough-In & Sanitaryware (7% MEP)', cat: 'MEP / Plumbing', amt: plumbingAmt },
+        { name: 'Electrical Conduit, DB & Wiring (6% MEP)', cat: 'MEP / Electrical', amt: electricalAmt }
+      );
+    }
+
+    return rows;
+  };
+
   const sampleRows = estimate.isSpaceBuilder
-    ? [
-        { name: 'Substructure Excavation & Murram Blinding', cat: 'Substructure', amt: Math.round(finalGrandTotal * 0.15) },
-        { name: 'Foundation Wall Stone & Strip Concrete', cat: 'Substructure', amt: Math.round(finalGrandTotal * 0.20) },
-        { name: 'Superstructure Walling (Machine-Cut Stones & Mortar)', cat: 'Superstructure', amt: Math.round(finalGrandTotal * 0.22) },
-        { name: 'Reinforced Concrete Columns, Beams & Slab', cat: 'Superstructure', amt: Math.round(finalGrandTotal * 0.18) },
-        { name: 'Roof Structure, Timber Trusses & Mabati / Tiles', cat: 'Roofing', amt: Math.round(finalGrandTotal * 0.12) },
-        { name: 'Plumbing Rough-In & Electrical Conduit Wiring', cat: 'MEP / Utilities', amt: Math.round(finalGrandTotal * 0.08) },
-        { name: 'Skilled Fundi Labour & Site Supervision', cat: 'Labour', amt: Math.round(finalGrandTotal * 0.05) },
-      ]
+    ? buildSpaceBuilderRows()
     : [
         { name: `Primary Materials for ${estimate.tradeName}`, cat: 'Materials', amt: finalMaterials },
         { name: 'Skilled Trade Labour & Installation', cat: 'Labour', amt: finalLabour },
       ];
-
-  if (appliedSwapsSummary && appliedSwapsSummary.length > 0) {
-    appliedSwapsSummary.forEach((swap, idx) => {
-      sampleRows.push({
-        name: `Value Engineering Swap: ${swap}`,
-        cat: `Swap #${idx + 1}`,
-        amt: Math.round(finalGrandTotal * 0.02),
-      });
-    });
-  }
 
   sampleRows.forEach((row) => {
     if (y > pageHeight - 110) {

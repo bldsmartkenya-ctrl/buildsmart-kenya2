@@ -461,6 +461,14 @@ export interface EstimateOutput {
   substructureKsh: number;
   superstructureKsh: number;
   mepKsh: number;
+  plumbingKsh?: number;
+  electricalKsh?: number;
+  phaseBreakdown?: {
+    phase1Ksh: number;
+    phase2Ksh: number;
+    phase3Ksh: number;
+    phase4FinishesKsh: number;
+  };
   materialsKsh: number;
   labourKsh: number;
   appliedSpecLabels: string[];
@@ -497,7 +505,7 @@ export function calculateEstimate(
     const roofConfig = ROOF_STYLE_CONFIGS[input.roofType] || ROOF_STYLE_CONFIGS['pitched-mabati'];
     const soilConfig = SOIL_CONFIGS[input.soilCode] || SOIL_CONFIGS['red-firm'];
 
-    // 1. Calculate baseline total using area, regional rate, and roof style multiplier
+    // 1. Calculate baseline shell + finishes using area, regional rate, and roof style multiplier
     const regionalRate = tierRate * county.multiplier;
     const baselineTotal = Math.round(sqm * regionalRate * roofConfig.totalMultiplier);
 
@@ -507,12 +515,18 @@ export function calculateEstimate(
     const phase1Cost = Math.round((phase1Baseline * soilConfig.substructureMultiplier) / 500) * 500;
     const phase2Cost = Math.round(baselineTotal * roofConfig.weights.phase2);
     const phase3Cost = Math.round(baselineTotal * roofConfig.weights.phase3);
-    const phase4Cost = Math.round(baselineTotal * roofConfig.weights.phase4);
+    const phase4FinishesCost = Math.round(baselineTotal * roofConfig.weights.phase4);
+
+    // 4. Kenya 13% MEP allowance (7% Plumbing · 6% Electrical) when includeMep is enabled
+    const baseShellAndFinishesKsh = phase1Cost + phase2Cost + phase3Cost + phase4FinishesCost;
+    const includeMep = Boolean(input.includeMep);
+    const mepKsh = includeMep ? Math.round(baseShellAndFinishesKsh * 0.13) : 0;
+    const plumbingKsh = includeMep ? Math.round(baseShellAndFinishesKsh * 0.07) : 0;
+    const electricalKsh = includeMep ? Math.max(0, mepKsh - plumbingKsh) : 0;
 
     const substructureKsh = phase1Cost;
-    const superstructureKsh = phase2Cost + phase3Cost;
-    const mepKsh = phase4Cost;
-    const grandTotalKsh = phase1Cost + phase2Cost + phase3Cost + phase4Cost;
+    const superstructureKsh = phase2Cost + phase3Cost + phase4FinishesCost;
+    const grandTotalKsh = substructureKsh + superstructureKsh + mepKsh;
 
     return {
       county,
@@ -523,6 +537,14 @@ export function calculateEstimate(
       substructureKsh,
       superstructureKsh,
       mepKsh,
+      plumbingKsh,
+      electricalKsh,
+      phaseBreakdown: {
+        phase1Ksh: phase1Cost,
+        phase2Ksh: phase2Cost,
+        phase3Ksh: phase3Cost,
+        phase4FinishesKsh: phase4FinishesCost,
+      },
       materialsKsh: Math.round(grandTotalKsh * 0.66),
       labourKsh: grandTotalKsh - Math.round(grandTotalKsh * 0.66),
       appliedSpecLabels: [],

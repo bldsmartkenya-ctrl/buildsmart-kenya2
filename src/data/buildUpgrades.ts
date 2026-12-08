@@ -32,6 +32,9 @@ export interface SmartSwapSuggestion {
 export interface RebalancedEstimateResult {
   phases: PhaseCashflowItem[];
   rebalancedGrandTotalKsh: number;
+  rebalancedSubstructureKsh: number;
+  rebalancedSuperstructureKsh: number;
+  rebalancedMepKsh: number;
   rebalancedMaterialsKsh: number;
   rebalancedLabourKsh: number;
   totalSavingsKsh: number;
@@ -73,7 +76,7 @@ function getEffectiveFullBuildParams(input: EstimateInput): {
   const soilTerrain = String(specs.soilTerrain || 'red-flat');
   const finishTier = String(specs.finishTier || 'standard-homeowner');
   const structureType = String(specs.structureType || 'bungalow');
-  const includeMep = Boolean(specs.includeMep13 ?? true);
+  const includeMep = Boolean(specs.includeMep13 ?? false);
 
   const roofType: RoofTypeId =
     roofChoice === 'flat-waterproof'
@@ -471,15 +474,22 @@ export function calculate4PhaseCashflow(
   let phase4Ksh: number;
 
   if (estimate.isSpaceBuilder) {
-    const regionalRate =
-      FINISH_TIER_MAP[input.finishTier].ratePerSqm * estimate.county.multiplier;
-    const baselineTotal = Math.round(
-      estimate.sqm * regionalRate * roofConfig.totalMultiplier
-    );
-    phase1Ksh = Math.max(0, estimate.substructureKsh);
-    phase2Ksh = Math.round(baselineTotal * roofConfig.weights.phase2);
-    phase3Ksh = Math.round(baselineTotal * roofConfig.weights.phase3);
-    phase4Ksh = Math.max(0, grandTotal - phase1Ksh - phase2Ksh - phase3Ksh);
+    if (estimate.phaseBreakdown) {
+      phase1Ksh = Math.max(0, estimate.phaseBreakdown.phase1Ksh);
+      phase2Ksh = Math.max(0, estimate.phaseBreakdown.phase2Ksh);
+      phase3Ksh = Math.max(0, estimate.phaseBreakdown.phase3Ksh);
+      phase4Ksh = Math.max(0, grandTotal - phase1Ksh - phase2Ksh - phase3Ksh);
+    } else {
+      const regionalRate =
+        FINISH_TIER_MAP[input.finishTier].ratePerSqm * estimate.county.multiplier;
+      const baselineTotal = Math.round(
+        estimate.sqm * regionalRate * roofConfig.totalMultiplier
+      );
+      phase1Ksh = Math.max(0, estimate.substructureKsh);
+      phase2Ksh = Math.round(baselineTotal * roofConfig.weights.phase2);
+      phase3Ksh = Math.round(baselineTotal * roofConfig.weights.phase3);
+      phase4Ksh = Math.max(0, grandTotal - phase1Ksh - phase2Ksh - phase3Ksh);
+    }
   } else {
     // 07. Full House Construction uses the unified 4-phase roof & soil weighting
     phase1Ksh = Math.round(grandTotal * roofConfig.weights.phase1);
@@ -519,7 +529,9 @@ export function calculate4PhaseCashflow(
     },
     {
       phaseNumber: 4 as const,
-      label: 'Phase 4: Finishes & MEP',
+      label: effective.includeMep
+        ? 'Phase 4: Finishes & MEP'
+        : 'Phase 4: Interior Finishes (No MEP)',
       scopeHint: effective.includeMep
         ? 'Plaster, tiling, paint, cabinetry & 13% plumbing/electrical'
         : 'Plaster, screeding, tiling, painting & cabinetry',
@@ -604,8 +616,9 @@ export function getSmartValueEngineeringSwaps(
       suggestions.push({
         id: 'swap-a-economy-finishes',
         title: 'Value-Engineer Finishes to Economy Spec (Same Shell)',
-        description:
-          'Swap imported tiles, luxury sanitaryware & custom wardrobes for durable Kenyan ceramic tiles, flush doors & standard MEP without shrinking built area.',
+        description: effective.includeMep
+          ? 'Swap imported tiles, luxury sanitaryware & custom wardrobes for durable Kenyan ceramic tiles, flush doors & standard MEP without shrinking built area.'
+          : 'Swap imported tiles, luxury doors & custom wardrobes for durable Kenyan ceramic tiles & flush doors without shrinking built area.',
         deltaKsh: -savings,
         impactLabel: `Save ${fmtKsh(savings)}`,
         kind: 'savings',
@@ -672,6 +685,9 @@ export function calculateRebalancedCashflow(params: {
     return {
       phases: basePhases,
       rebalancedGrandTotalKsh: estimate.grandTotalKsh,
+      rebalancedSubstructureKsh: estimate.substructureKsh,
+      rebalancedSuperstructureKsh: estimate.superstructureKsh,
+      rebalancedMepKsh: estimate.mepKsh,
       rebalancedMaterialsKsh: estimate.materialsKsh,
       rebalancedLabourKsh: estimate.labourKsh,
       totalSavingsKsh: 0,
@@ -687,6 +703,9 @@ export function calculateRebalancedCashflow(params: {
       return {
         phases: basePhases,
         rebalancedGrandTotalKsh: estimate.grandTotalKsh,
+        rebalancedSubstructureKsh: estimate.substructureKsh,
+        rebalancedSuperstructureKsh: estimate.superstructureKsh,
+        rebalancedMepKsh: estimate.mepKsh,
         rebalancedMaterialsKsh: estimate.materialsKsh,
         rebalancedLabourKsh: estimate.labourKsh,
         totalSavingsKsh: 0,
@@ -718,6 +737,9 @@ export function calculateRebalancedCashflow(params: {
     return {
       phases: calculate4PhaseCashflow(input, singleAdjustedEst),
       rebalancedGrandTotalKsh,
+      rebalancedSubstructureKsh: rebalancedMaterialsKsh,
+      rebalancedSuperstructureKsh: rebalancedLabourKsh,
+      rebalancedMepKsh: 0,
       rebalancedMaterialsKsh,
       rebalancedLabourKsh,
       totalSavingsKsh,
@@ -768,7 +790,9 @@ export function calculateRebalancedCashflow(params: {
     const savingsA = computeBoundedDelta(basePhases[3].amountKsh, 0.32);
     if (savingsA > 0) {
       p4 = Math.max(0, p4 - savingsA);
-      p4Scope = 'Economy Kenyan ceramic tiles, flush doors & standard MEP (same built area)';
+      p4Scope = effective.includeMep
+        ? 'Economy Kenyan ceramic tiles, flush doors & standard MEP (same built area)'
+        : 'Economy Kenyan ceramic tiles & flush doors (same built area, MEP excluded)';
       appliedSwapNotes.push(`Economy Finishes Spec (-${fmtKsh(savingsA)})`);
     }
   }
@@ -823,12 +847,26 @@ export function calculateRebalancedCashflow(params: {
     },
     {
       phaseNumber: 4,
-      label: 'Phase 4: Finishes & MEP',
+      label: effective.includeMep
+        ? 'Phase 4: Finishes & MEP'
+        : 'Phase 4: Interior Finishes (No MEP)',
       scopeHint: p4Scope,
       sharePct: p4Pct,
       amountKsh: p4,
     },
   ];
+
+  const baseP4Amount = Math.max(1, basePhases[3].amountKsh);
+  const rebalancedSubstructureKsh = p1;
+  const rebalancedMepKsh = !effective.includeMep
+    ? 0
+    : estimate.isSpaceBuilder
+    ? Math.round(p4 * Math.min(0.85, Math.max(0, estimate.mepKsh / baseP4Amount)))
+    : Math.round(rebalancedGrandTotalKsh * (0.13 / 1.13));
+  const rebalancedSuperstructureKsh = Math.max(
+    0,
+    rebalancedGrandTotalKsh - rebalancedSubstructureKsh - rebalancedMepKsh
+  );
 
   const baseMatRatio =
     estimate.grandTotalKsh > 0 ? estimate.materialsKsh / estimate.grandTotalKsh : 0.66;
@@ -839,6 +877,9 @@ export function calculateRebalancedCashflow(params: {
   return {
     phases: rebalancedPhases,
     rebalancedGrandTotalKsh,
+    rebalancedSubstructureKsh,
+    rebalancedSuperstructureKsh,
+    rebalancedMepKsh,
     rebalancedMaterialsKsh,
     rebalancedLabourKsh,
     totalSavingsKsh,

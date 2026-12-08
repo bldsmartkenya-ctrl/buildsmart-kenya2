@@ -21,6 +21,8 @@ export interface TradeSpecField {
   labourAddPerUnitKsh?: number;
   materialAddFlatKsh?: number;
   labourAddFlatKsh?: number;
+  materialMultiplier?: number;
+  labourMultiplier?: number;
   toggleSummaryLabel?: string;
 }
 
@@ -669,11 +671,11 @@ export const TRADE_SPECS_CATALOG: Record<string, TradeSpecSchema> = {
       },
       {
         key: 'includeMep13',
-        label: 'Include 13% MEP',
+        label: 'Include 13% MEP (7% Plumbing · 6% Electrical)',
         kind: 'toggle',
         defaultValue: false,
-        materialAddPerUnitKsh: 4160,
-        labourAddPerUnitKsh: 2080,
+        materialMultiplier: 1.13,
+        labourMultiplier: 1.13,
         toggleSummaryLabel: '13% MEP Allowance',
       },
       {
@@ -1372,6 +1374,12 @@ export function computeTradeCostWithSpecs(params: {
           labourMult *= opt.labourMultiplier;
         }
       } else if (field.kind === 'toggle' && val === true) {
+        if (field.materialMultiplier) {
+          materialMult *= field.materialMultiplier;
+        }
+        if (field.labourMultiplier) {
+          labourMult *= field.labourMultiplier;
+        }
         if (field.materialAddPerUnitKsh) {
           materialAdd += field.materialAddPerUnitKsh * qty * countyMultiplier;
         }

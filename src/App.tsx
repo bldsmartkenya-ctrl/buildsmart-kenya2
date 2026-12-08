@@ -415,6 +415,17 @@ export default function App() {
   const displayGrandTotalKsh = hasActiveSwaps
     ? rebalancedCashflow.rebalancedGrandTotalKsh
     : estimate.grandTotalKsh;
+  const displaySubstructureKsh = hasActiveSwaps
+    ? rebalancedCashflow.rebalancedSubstructureKsh
+    : estimate.substructureKsh;
+  const displaySuperstructureKsh = hasActiveSwaps
+    ? rebalancedCashflow.rebalancedSuperstructureKsh
+    : estimate.superstructureKsh;
+  const displayMepKsh = !quoteInput.includeMep && estimate.isSpaceBuilder
+    ? 0
+    : hasActiveSwaps
+    ? rebalancedCashflow.rebalancedMepKsh
+    : estimate.mepKsh;
   const displayMaterialsKsh = hasActiveSwaps
     ? rebalancedCashflow.rebalancedMaterialsKsh
     : estimate.materialsKsh;
@@ -446,21 +457,6 @@ export default function App() {
       ? 'sheet-synced'
       : 'calibrated-default';
 
-    const subDisplay =
-      estimate.isSpaceBuilder && hasActiveSwaps
-        ? rebalancedCashflow.phases[0].amountKsh
-        : estimate.substructureKsh;
-    const superDisplay =
-      estimate.isSpaceBuilder && hasActiveSwaps
-        ? rebalancedCashflow.phases[1].amountKsh +
-          rebalancedCashflow.phases[2].amountKsh +
-          Math.round(rebalancedCashflow.phases[3].amountKsh * 0.72)
-        : estimate.superstructureKsh;
-    const mepDisplay =
-      estimate.isSpaceBuilder && hasActiveSwaps
-        ? Math.round(rebalancedCashflow.phases[3].amountKsh * 0.28)
-        : estimate.mepKsh;
-
     return {
       activeView: view,
       countyName: estimate.county.name,
@@ -480,9 +476,9 @@ export default function App() {
       includeMep: quoteInput.includeMep,
       materialsKsh: displayMaterialsKsh,
       labourKsh: displayLabourKsh,
-      substructureKsh: subDisplay,
-      superstructureKsh: superDisplay,
-      mepKsh: mepDisplay,
+      substructureKsh: displaySubstructureKsh,
+      superstructureKsh: displaySuperstructureKsh,
+      mepKsh: displayMepKsh,
       grandTotalKsh: displayGrandTotalKsh,
       appliedSpecLabels: estimate.appliedSpecLabels,
       rateSource,
@@ -492,8 +488,9 @@ export default function App() {
     quoteInput,
     estimate,
     liveRates,
-    hasActiveSwaps,
-    rebalancedCashflow,
+    displaySubstructureKsh,
+    displaySuperstructureKsh,
+    displayMepKsh,
     displayMaterialsKsh,
     displayLabourKsh,
     displayGrandTotalKsh,
@@ -910,6 +907,9 @@ export default function App() {
       customPhases: fullBuildMode ? rebalancedCashflow.phases : undefined,
       appliedSwapsSummary: rebalancedCashflow.appliedSwapNotes,
       rebalancedGrandTotalKsh: hasActiveSwaps ? displayGrandTotalKsh : undefined,
+      rebalancedSubstructureKsh: hasActiveSwaps ? displaySubstructureKsh : undefined,
+      rebalancedSuperstructureKsh: hasActiveSwaps ? displaySuperstructureKsh : undefined,
+      rebalancedMepKsh: hasActiveSwaps ? displayMepKsh : undefined,
       rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
       rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
       branding: activePdfBranding,
@@ -972,6 +972,9 @@ export default function App() {
       customPhases: fullBuildMode ? rebalancedCashflow.phases : undefined,
       appliedSwapsSummary: rebalancedCashflow.appliedSwapNotes,
       rebalancedGrandTotalKsh: hasActiveSwaps ? displayGrandTotalKsh : undefined,
+      rebalancedSubstructureKsh: hasActiveSwaps ? displaySubstructureKsh : undefined,
+      rebalancedSuperstructureKsh: hasActiveSwaps ? displaySuperstructureKsh : undefined,
+      rebalancedMepKsh: hasActiveSwaps ? displayMepKsh : undefined,
       rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
       rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
       branding: activePdfBranding,
@@ -996,6 +999,9 @@ export default function App() {
       receiptRef: userProfile?.bundleReceiptRef || 'BSK-BUNDLE',
       appliedSwapsSummary: rebalancedCashflow.appliedSwapNotes,
       rebalancedGrandTotalKsh: hasActiveSwaps ? displayGrandTotalKsh : undefined,
+      rebalancedSubstructureKsh: hasActiveSwaps ? displaySubstructureKsh : undefined,
+      rebalancedSuperstructureKsh: hasActiveSwaps ? displaySuperstructureKsh : undefined,
+      rebalancedMepKsh: hasActiveSwaps ? displayMepKsh : undefined,
       rebalancedMaterialsKsh: hasActiveSwaps ? displayMaterialsKsh : undefined,
       rebalancedLabourKsh: hasActiveSwaps ? displayLabourKsh : undefined,
       branding: activePdfBranding,
@@ -1035,6 +1041,16 @@ export default function App() {
         input: quoteInput,
         estimate,
         existingSpreadsheetId,
+        overrides: hasActiveSwaps
+          ? {
+              phases: rebalancedCashflow.phases,
+              substructureKsh: displaySubstructureKsh,
+              superstructureKsh: displaySuperstructureKsh,
+              mepKsh: displayMepKsh,
+              materialsKsh: displayMaterialsKsh,
+              labourKsh: displayLabourKsh,
+            }
+          : undefined,
       });
       setLastGoogleSheet(exported);
       showToast(
@@ -1411,21 +1427,6 @@ export default function App() {
           } (${soilLabel})`
         : `${estimate.county.name} · ${estimate.tradeName}`;
 
-      const subAdjusted =
-        estimate.isSpaceBuilder && hasActiveSwaps
-          ? rebalancedCashflow.phases[0].amountKsh
-          : estimate.substructureKsh;
-      const superAdjusted =
-        estimate.isSpaceBuilder && hasActiveSwaps
-          ? rebalancedCashflow.phases[1].amountKsh +
-            rebalancedCashflow.phases[2].amountKsh +
-            Math.round(rebalancedCashflow.phases[3].amountKsh * 0.72)
-          : estimate.superstructureKsh;
-      const mepAdjusted =
-        estimate.isSpaceBuilder && hasActiveSwaps
-          ? Math.round(rebalancedCashflow.phases[3].amountKsh * 0.28)
-          : estimate.mepKsh;
-
       const result = await saveWorkspaceProject(effectiveUid, {
         title,
         clientFolder: quoteClientFolderInput.trim() || undefined,
@@ -1442,9 +1443,9 @@ export default function App() {
         includeMep: quoteInput.includeMep,
         singleTradeQty: quoteInput.singleTradeQty,
         areaLabel: estimate.areaLabel,
-        substructureKsh: subAdjusted,
-        superstructureKsh: superAdjusted,
-        mepKsh: mepAdjusted,
+        substructureKsh: displaySubstructureKsh,
+        superstructureKsh: displaySuperstructureKsh,
+        mepKsh: displayMepKsh,
         grandTotalKsh: displayGrandTotalKsh,
         tradeSpecs:
           !estimate.isSpaceBuilder ? quoteInput.tradeSpecs?.[quoteInput.mode] : undefined,
@@ -2000,89 +2001,85 @@ export default function App() {
               )}
             </div>
 
-            {/* Centered Preview Card Below CTA Buttons */}
-            <div className="mx-auto max-w-3xl rounded-xl border border-[#D6CEC0] bg-[#FAF7F2] p-4 sm:p-5 shadow-sm">
-              <div className="grid gap-5 md:grid-cols-12 md:items-center">
-                <div className="md:col-span-5">
-                  <div className="overflow-hidden rounded-xl border border-[#D6CEC0] bg-[#1C1917]">
-                    <div className="aspect-[9/16] max-h-[220px] w-full flex items-center justify-center bg-[#1C1917]">
-                      <video
-                        src="/assets/aistudio/BuildSmart-Kenya-Promo_e2400572.mp4"
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
-                        controls
-                        preload="metadata"
-                        aria-label="BuildSmart Kenya promo walkthrough video"
-                        className="h-full w-full object-contain"
-                      />
-                    </div>
-                  </div>
+            {/* Centered Preview Card Below CTA Buttons (Video Ad Top, Live BoQ Below) */}
+            <div className="mx-auto max-w-3xl rounded-xl border border-[#D6CEC0] bg-[#FAF7F2] p-4 sm:p-5 shadow-sm space-y-5">
+              <div className="flex justify-center rounded-xl border border-[#E7E0D5] bg-[#1C1917] p-3">
+                <div className="w-full max-w-[240px] sm:max-w-[260px] aspect-[9/16] overflow-hidden rounded-lg bg-[#1C1917] shadow-md">
+                  <video
+                    src="/assets/aistudio/BuildSmart-Kenya-Promo_e2400572.mp4"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    controls
+                    preload="metadata"
+                    aria-label="BuildSmart Kenya promo walkthrough video"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-[#E7E0D5] pt-4 space-y-3">
+                <div className="space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B45309]">
+                    Live BoQ Preview
+                  </span>
+                  <h2 className="text-base sm:text-lg font-bold text-[#1C1917] tracking-tight">
+                    Building in Kenya?
+                  </h2>
+                  <p className="text-xs text-[#57534E] leading-relaxed">
+                    Sample 120 m² 3-Bedroom Bungalow breakdown calibrated to 2026 Nairobi county
+                    rates and red firm soil.
+                  </p>
                 </div>
 
-                <div className="md:col-span-7 space-y-3">
+                <div className="space-y-2 rounded-xl border border-[#E7E0D5] bg-[#FFFFFF] p-3 sm:p-3.5">
                   <div className="space-y-0.5">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#B45309]">
-                      Live BoQ Preview
-                    </span>
-                    <h2 className="text-base sm:text-lg font-bold text-[#1C1917] tracking-tight">
-                      Building in Kenya?
-                    </h2>
-                    <p className="text-xs text-[#57534E] leading-relaxed">
-                      Sample 120 m² 3-Bedroom Bungalow breakdown calibrated to 2026 Nairobi county
-                      rates and red firm soil.
+                    <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
+                      <span>Materials (62%)</span>
+                      <span className="font-mono-nums tabular-nums">KSh 4,035,456</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                      <div className="h-full w-[62%] rounded-full bg-[#1C1917]" />
+                    </div>
+                    <p className="text-[11px] text-[#57534E]">
+                      Cement, rebar steel, machine-cut stone, ballast, timber &amp; mabati sheets
                     </p>
                   </div>
 
-                  <div className="space-y-2 rounded-xl border border-[#E7E0D5] bg-[#FFFFFF] p-3 sm:p-3.5">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
-                        <span>Materials (62%)</span>
-                        <span className="font-mono-nums tabular-nums">KSh 4,035,456</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
-                        <div className="h-full w-[62%] rounded-full bg-[#1C1917]" />
-                      </div>
-                      <p className="text-[11px] text-[#57534E]">
-                        Cement, rebar steel, machine-cut stone, ballast, timber &amp; mabati sheets
-                      </p>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
+                      <span>Fundi Labour (25%)</span>
+                      <span className="font-mono-nums tabular-nums">KSh 1,627,200</span>
                     </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                      <div className="h-full w-[25%] rounded-full bg-[#F59E0B]" />
+                    </div>
+                    <p className="text-[11px] text-[#57534E]">
+                      Skilled masons, carpenters, steel fixers, roofers &amp; site supervision
+                    </p>
+                  </div>
 
-                    <div className="space-y-0.5">
-                      <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
-                        <span>Fundi Labour (25%)</span>
-                        <span className="font-mono-nums tabular-nums">KSh 1,627,200</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
-                        <div className="h-full w-[25%] rounded-full bg-[#F59E0B]" />
-                      </div>
-                      <p className="text-[11px] text-[#57534E]">
-                        Skilled masons, carpenters, steel fixers, roofers &amp; site supervision
-                      </p>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
+                      <span>Other Costs — MEP &amp; Prelims (13%)</span>
+                      <span className="font-mono-nums tabular-nums">KSh 846,144</span>
                     </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
+                      <div className="h-full w-[13%] rounded-full bg-emerald-700" />
+                    </div>
+                    <p className="text-[11px] text-[#57534E]">
+                      Electrical wiring, plumbing rough-in, site mobilization &amp; contingencies
+                    </p>
+                  </div>
 
-                    <div className="space-y-0.5">
-                      <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-bold text-[#1C1917]">
-                        <span>Other Costs — MEP &amp; Prelims (13%)</span>
-                        <span className="font-mono-nums tabular-nums">KSh 846,144</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DF]">
-                        <div className="h-full w-[13%] rounded-full bg-emerald-700" />
-                      </div>
-                      <p className="text-[11px] text-[#57534E]">
-                        Electrical wiring, plumbing rough-in, site mobilization &amp; contingencies
-                      </p>
-                    </div>
-
-                    <div className="border-t border-[#E7E0D5] pt-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#57534E]">
-                        Estimated Total (120 m²)
-                      </span>
-                      <span className="text-base sm:text-lg font-bold text-[#B45309] font-mono-nums tabular-nums">
-                        KSh 6,508,800
-                      </span>
-                    </div>
+                  <div className="border-t border-[#E7E0D5] pt-2 flex items-center justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#57534E]">
+                      Estimated Total (120 m²)
+                    </span>
+                    <span className="text-base sm:text-lg font-bold text-[#B45309] font-mono-nums tabular-nums">
+                      KSh 6,508,800
+                    </span>
                   </div>
                 </div>
               </div>
@@ -3269,34 +3266,38 @@ export default function App() {
                           <div className="flex justify-between">
                             <span className="font-sans font-medium">Substructure (Soil-adjusted)</span>
                             <span className="font-bold text-[#1C1917]">
-                              {fmtKsh(
-                                hasActiveSwaps
-                                  ? rebalancedCashflow.phases[0].amountKsh
-                                  : estimate.substructureKsh
-                              )}
+                              {fmtKsh(displaySubstructureKsh)}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span className="font-sans font-medium">Superstructure &amp; Finishes</span>
                             <span className="font-bold text-[#1C1917]">
-                              {fmtKsh(
-                                hasActiveSwaps
-                                  ? rebalancedCashflow.phases[1].amountKsh +
-                                      rebalancedCashflow.phases[2].amountKsh +
-                                      Math.round(rebalancedCashflow.phases[3].amountKsh * 0.72)
-                                  : estimate.superstructureKsh
-                              )}
+                              {fmtKsh(displaySuperstructureKsh)}
                             </span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="font-sans font-medium">Plumbing &amp; Electrical (13% MEP)</span>
-                            <span className="font-bold text-[#1C1917]">
-                              {fmtKsh(
-                                hasActiveSwaps
-                                  ? Math.round(rebalancedCashflow.phases[3].amountKsh * 0.28)
-                                  : estimate.mepKsh
-                              )}
-                            </span>
+                          <div>
+                            <div className="flex justify-between">
+                              <span className="font-sans font-medium">
+                                {quoteInput.includeMep
+                                  ? 'Plumbing & Electrical (13% MEP)'
+                                  : 'Plumbing & Electrical (Excluded)'}
+                              </span>
+                              <span
+                                className={`font-bold ${
+                                  quoteInput.includeMep ? 'text-[#1C1917]' : 'text-[#78716C]'
+                                }`}
+                              >
+                                {quoteInput.includeMep
+                                  ? fmtKsh(displayMepKsh)
+                                  : 'KSh 0 (Excluded)'}
+                              </span>
+                            </div>
+                            {quoteInput.includeMep && displayMepKsh > 0 && (
+                              <div className="text-[11px] font-sans text-[#57534E] text-right">
+                                7% Plumbing {fmtKsh(Math.round(displayMepKsh * (7 / 13)))} · 6% Electrical{' '}
+                                {fmtKsh(displayMepKsh - Math.round(displayMepKsh * (7 / 13)))}
+                              </div>
+                            )}
                           </div>
                         </>
                       ) : (
@@ -4669,12 +4670,6 @@ export default function App() {
                 >
                   Privacy &amp; Terms (DPA 2019)
                 </button>
-                <a
-                  href="tel:+254740692214"
-                  className="text-left font-semibold text-[#1C1917] hover:text-amber-800 hover:underline"
-                >
-                  +254 740 692 214
-                </a>
               </div>
             </div>
           </div>
