@@ -50,6 +50,8 @@ interface MpesaCheckoutModalProps {
   priorSingleQuoteRef?: string;
   bundleActive?: boolean;
   quoteSummary?: QuoteWhatsAppSummary;
+  partnerRef?: string;
+  promoCodeDefault?: string;
   onClose: () => void;
   onSwitchProduct?: (nextProductId: ProductId) => void;
   onPurchaseComplete: (receipt: VerifiedPurchaseResult) => Promise<void> | void;
@@ -64,6 +66,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
   phoneDefault = '',
   customerNameDefault = '',
   partnerRef,
+  promoCodeDefault = '',
   hasSingleQuoteAccess = false,
   priorSingleQuoteRef = '',
   bundleActive = false,
@@ -76,6 +79,30 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
   const [email, setEmail] = useState(emailDefault);
   const [phone, setPhone] = useState(phoneDefault);
   const [manualPriorRef, setManualPriorRef] = useState(priorSingleQuoteRef);
+
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
+  const [showPromoField, setShowPromoField] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+
+  const product = PRODUCTS[productId];
+  const isEligibleForKdPromo =
+    productId === 'builder-pass-30d' ||
+    productId === 'builder-pass' ||
+    (planSelection && planSelection.productId === 'builder-pass-30d') ||
+    (planSelection && planSelection.amount === 1550);
+
+  const isPromoActive = isEligibleForKdPromo && appliedPromo === 'KDHC20';
+  const currentAmountKsh = isPromoActive
+    ? 999
+    : planSelection && planSelection.currency === 'KES'
+    ? planSelection.amount
+    : product.priceKsh;
+  const displayPriceText = isPromoActive
+    ? 'KSh 999'
+    : planSelection
+    ? planSelection.displayAmount
+    : fmtKsh(product.priceKsh);
 
   const [runtimePublicKey, setRuntimePublicKey] = useState('');
   const [stkPushSession, setStkPushSession] = useState<{
@@ -98,7 +125,6 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const product = PRODUCTS[productId];
   const inferredMethod: 'mpesa' | 'card' = phone.trim() ? 'mpesa' : 'card';
 
   useEffect(() => {
@@ -114,11 +140,33 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     setLoading(false);
     setVerifying(false);
 
+    // Auto-apply KDHC20 promo from prop or URL (?promo=KDHC20 or ?utm_source=kdhc2026)
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const urlPromo = sp.get('promo')?.trim() || '';
+      const utmSource = sp.get('utm_source')?.trim() || '';
+      const targetPromo = (promoCodeDefault || urlPromo).trim().toUpperCase();
+      if (
+        (targetPromo === 'KDHC20' || utmSource.toLowerCase() === 'kdhc2026') &&
+        isEligibleForKdPromo
+      ) {
+        setAppliedPromo('KDHC20');
+        setPromoInput('KDHC20');
+        setShowPromoField(true);
+        setPromoError(null);
+        window.gtag?.('event', 'apply_promo', { promo_code: 'KDHC20', value: 999 });
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+
     trackCheckoutInitiated({
       productId,
-      amount: planSelection?.amount || product.priceKsh,
+      amount: isPromoActive ? 999 : (planSelection?.amount || product.priceKsh),
       currency: planSelection?.currency || 'KES',
-      planLabel: planSelection?.label || product.title,
+      planLabel: isPromoActive
+        ? `${planSelection?.label || product.title} (KDHC20 Promo)`
+        : planSelection?.label || product.title,
       partnerRef,
     });
 
@@ -130,7 +178,42 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, emailDefault, phoneDefault, priorSingleQuoteRef, productId, planSelection, product.priceKsh, product.title, partnerRef]);
+  }, [
+    isOpen,
+    emailDefault,
+    phoneDefault,
+    priorSingleQuoteRef,
+    productId,
+    planSelection,
+    product.priceKsh,
+    product.title,
+    partnerRef,
+    promoCodeDefault,
+    isEligibleForKdPromo,
+    isPromoActive,
+  ]);
+
+  const handleApplyPromo = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const clean = promoInput.trim().toUpperCase();
+    if (clean === 'KDHC20') {
+      if (isEligibleForKdPromo) {
+        setAppliedPromo('KDHC20');
+        setPromoError(null);
+        window.gtag?.('event', 'apply_promo', { promo_code: 'KDHC20', value: 999 });
+      } else {
+        setPromoError('KDHC20 applies to the KSh 1,550 All-Access Pass only.');
+      }
+    } else {
+      setPromoError('Invalid promo code');
+    }
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setPromoInput('');
+    setPromoError(null);
+  };
 
   const verifyReferenceAndUnlock = async (reference: string, silent = false) => {
     if (!silent) {

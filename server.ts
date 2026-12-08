@@ -1140,7 +1140,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
 
   app.post('/api/paystack/initialize', async (req, res) => {
     try {
-      const { productId, email, phone, channel, partnerRef, flow, priorReceiptRef } = req.body as {
+      const { productId, email, phone, channel, partnerRef, flow, priorReceiptRef, promoCode } = req.body as {
         productId?: string;
         email?: string;
         phone?: string;
@@ -1148,12 +1148,18 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         partnerRef?: string;
         flow?: 'inline' | 'redirect' | 'stk_push';
         priorReceiptRef?: string;
+        promoCode?: string;
       };
 
       const product = PRODUCT_CATALOG[String(productId || '')];
       if (!product) {
         return res.status(400).json({ error: 'Invalid toolkit or quote product selected.' });
       }
+
+      const isKdPromo =
+        String(promoCode || '').trim().toUpperCase() === 'KDHC20' &&
+        (product.id === 'builder-pass-30d' || product.id === 'builder-pass');
+      const finalAmountKsh = isKdPromo ? 999 : product.amountKsh;
 
       const cleanEmail = String(email || '').trim().toLowerCase();
       if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -1209,7 +1215,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
             },
             body: JSON.stringify({
               email: cleanEmail,
-              amount: product.amountKsh * 100,
+              amount: finalAmountKsh * 100,
               currency: 'KES',
               reference,
               mobile_money: {
@@ -1222,6 +1228,8 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
                 partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
                 phone: `+${normalizedPhone}`,
                 channel: 'mobile_money',
+                promoCode: isKdPromo ? 'KDHC20' : undefined,
+                amountKsh: finalAmountKsh,
               },
             }),
           });
@@ -1242,7 +1250,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
               reference: finalRef,
               productId: product.id,
               productTitle: product.title,
-              amountKsh: product.amountKsh,
+              amountKsh: finalAmountKsh,
               email: cleanEmail,
               paymentMethod: 'mpesa',
               mode: 'paystack',
@@ -1290,11 +1298,11 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           publicKey,
           phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
           channels: paystackChannels,
-          amountKsh: product.amountKsh,
+          amountKsh: finalAmountKsh,
           productId: product.id,
           productTitle: product.title,
           paymentMethod: storedMethod,
-          message: `Paystack popup ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
+          message: `Paystack popup ready for ${cleanEmail} (KSh ${finalAmountKsh.toLocaleString('en-KE')}).`,
         });
       }
 
@@ -1302,7 +1310,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         const callbackBase = process.env.APP_URL || 'https://buildsmart-kenya.pages.dev';
         const payload: Record<string, unknown> = {
           email: cleanEmail,
-          amount: product.amountKsh * 100,
+          amount: finalAmountKsh * 100,
           currency: 'KES',
           reference,
           callback_url: `${callbackBase}/?paystack_ref=${encodeURIComponent(reference)}`,
@@ -1313,6 +1321,8 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
             partnerRef: partnerRef ? String(partnerRef).slice(0, 64) : undefined,
             phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
             channel: requestedChannel,
+            promoCode: isKdPromo ? 'KDHC20' : undefined,
+            amountKsh: finalAmountKsh,
           },
         };
         if (normalizedPhone) {
@@ -1347,7 +1357,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           reference: finalRef,
           productId: product.id,
           productTitle: product.title,
-          amountKsh: product.amountKsh,
+          amountKsh: finalAmountKsh,
           email: cleanEmail,
           paymentMethod: storedMethod,
           mode: 'paystack',
@@ -1363,11 +1373,11 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           publicKey,
           phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
           channels: paystackChannels,
-          amountKsh: product.amountKsh,
+          amountKsh: finalAmountKsh,
           productId: product.id,
           productTitle: product.title,
           paymentMethod: storedMethod,
-          message: `Paystack checkout ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
+          message: `Paystack checkout ready for ${cleanEmail} (KSh ${finalAmountKsh.toLocaleString('en-KE')}).`,
         });
       }
 
@@ -1375,7 +1385,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         reference,
         productId: product.id,
         productTitle: product.title,
-        amountKsh: product.amountKsh,
+        amountKsh: finalAmountKsh,
         email: cleanEmail,
         paymentMethod: storedMethod,
         mode: 'preview',
@@ -1389,13 +1399,13 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
         publicKey: '',
         phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
         channels: paystackChannels,
-        amountKsh: product.amountKsh,
+        amountKsh: finalAmountKsh,
         productId: product.id,
         productTitle: product.title,
         paymentMethod: storedMethod,
         message: normalizedPhone
-          ? `Preview M-Pesa STK push ready for +${normalizedPhone} · ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`
-          : `Paystack preview ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString('en-KE')}).`,
+          ? `Preview M-Pesa STK push ready for +${normalizedPhone} · ${cleanEmail} (KSh ${finalAmountKsh.toLocaleString('en-KE')}).`
+          : `Paystack preview ready for ${cleanEmail} (KSh ${finalAmountKsh.toLocaleString('en-KE')}).`,
       });
     } catch (error) {
       const message =
