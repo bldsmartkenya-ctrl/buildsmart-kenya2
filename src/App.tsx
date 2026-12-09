@@ -2003,10 +2003,10 @@ export default function App() {
 
             {/* Centered Preview Card Below CTA Buttons (Video Ad Top, Live BoQ Below) */}
             <div className="mx-auto max-w-3xl rounded-xl border border-[#D6CEC0] bg-[#FAF7F2] p-4 sm:p-5 shadow-sm space-y-5">
-              <div className="flex justify-center rounded-xl border border-[#E7E0D5] bg-[#1C1917] p-3">
-                <div className="w-full max-w-[240px] sm:max-w-[260px] aspect-[9/16] overflow-hidden rounded-lg bg-[#1C1917] shadow-md">
+              <div className="flex justify-center rounded-xl border border-[#E7E0D5] bg-[#1C1917] p-2 sm:p-3">
+                <div className="w-full aspect-video overflow-hidden rounded-lg bg-[#1C1917] shadow-md">
                   <video
-                    src="/assets/aistudio/BuildSmart-Kenya-Promo_e2400572.mp4"
+                    src="/assets/aistudio/Recording_9_Dec_2026___11_08_bab2933f.mp4"
                     autoPlay
                     muted
                     loop
@@ -5058,9 +5058,9 @@ export default function App() {
 
             {modal.type === 'walkthrough' && (
               <div className="space-y-4">
-                <div className="aspect-[9/16] max-h-[60vh] mx-auto overflow-hidden rounded-xl border border-[#D6CEC0] bg-[#1C1917]">
+                <div className="aspect-video w-full overflow-hidden rounded-xl border border-[#D6CEC0] bg-[#1C1917]">
                   <video
-                    src="/assets/aistudio/demo_8b7fc79f.mp4"
+                    src="/assets/aistudio/Recording_9_Dec_2026___11_08_bab2933f.mp4"
                     controls
                     autoPlay
                     loop
