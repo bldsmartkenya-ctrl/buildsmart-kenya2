@@ -5047,7 +5047,7 @@ export default function App() {
               <div className="space-y-4">
                 <div className="aspect-[1440/774] w-full overflow-hidden rounded-xl border border-[#D6CEC0] bg-[#1C1917]">
                   <video
-                    src="/assets/buildsmart-ad-highlight.mp4"
+                    src="/assets/buildsmart-demo-2m.mp4"
                     poster="/assets/buildsmart-ad-poster.jpg"
                     controls
                     autoPlay
