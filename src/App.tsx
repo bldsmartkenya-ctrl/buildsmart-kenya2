@@ -36,6 +36,7 @@ import { MpesaCheckoutModal, type VerifiedPurchaseResult } from './components/Mp
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OwnerPortalModal } from './components/OwnerPortalModal';
 import { PricingSection } from './components/PricingSection';
+import { PromoVideoShowcase } from './components/PromoVideoShowcase';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { QsReviewModal } from './components/QsReviewModal';
 import { RealUseCasesSection } from './components/RealUseCasesSection';
@@ -2003,21 +2004,7 @@ export default function App() {
 
             {/* Centered Preview Card Below CTA Buttons (Video Ad Top, Live BoQ Below) */}
             <div className="mx-auto max-w-3xl rounded-xl border border-[#D6CEC0] bg-[#FAF7F2] p-4 sm:p-5 shadow-sm space-y-5">
-              <div className="flex justify-center rounded-xl border border-[#E7E0D5] bg-[#1C1917] p-2 sm:p-3">
-                <div className="w-full aspect-video overflow-hidden rounded-lg bg-[#1C1917] shadow-md">
-                  <video
-                    src="/assets/aistudio/Recording_9_Dec_2026___11_08_bab2933f.mp4"
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                    controls
-                    preload="metadata"
-                    aria-label="BuildSmart Kenya promo walkthrough video"
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-              </div>
+              <PromoVideoShowcase />
 
               <div className="border-t border-[#E7E0D5] pt-4 space-y-3">
                 <div className="space-y-0.5">
@@ -5058,9 +5045,10 @@ export default function App() {
 
             {modal.type === 'walkthrough' && (
               <div className="space-y-4">
-                <div className="aspect-video w-full overflow-hidden rounded-xl border border-[#D6CEC0] bg-[#1C1917]">
+                <div className="aspect-[1440/774] w-full overflow-hidden rounded-xl border border-[#D6CEC0] bg-[#1C1917]">
                   <video
-                    src="/assets/aistudio/Recording_9_Dec_2026___11_08_bab2933f.mp4"
+                    src="/assets/buildsmart-ad-highlight.mp4"
+                    poster="/assets/buildsmart-ad-poster.jpg"
                     controls
                     autoPlay
                     loop
