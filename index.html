@@ -157,5 +157,68 @@
     <!-- End Google Tag Manager (noscript) -->
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <section id="live-auditor" style="max-width:680px;margin:2rem auto;padding:1.5rem;border:1px solid #e2e8f0;border-radius:12px;font-family:system-ui,sans-serif;">
+  <h2 style="margin-top:0;">Instant AI Quote &amp; Bill Auditor</h2>
+  <form id="auditForm" style="display:grid;gap:12px;">
+    <select name="audit_type" required style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">
+      <option value="mechanic">Auto Mechanic / Garage Quote</option>
+      <option value="construction">Construction BOQ / Contractor Quote</option>
+      <option value="solar">Solar, Inverter &amp; Battery Quote</option>
+      <option value="medical">Hospital / Medical / Dental Bill</option>
+      <option value="lease">Lease / Tenancy / Vendor Contract</option>
+    </select>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <input name="country" value="Kenya" placeholder="Country (e.g. Kenya, US, UK)" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">
+      <input name="currency" value="KES" placeholder="Currency (e.g. KES, USD, GBP)" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">
+    </div>
+    <input type="email" name="email" placeholder="Your email (optional, for copy)" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">
+    <textarea name="text" rows="5" required minlength="10" placeholder="Paste line items, prices, or contract clauses here..." style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;"></textarea>
+    <!-- Honeypot bot trap (must stay hidden and empty) -->
+    <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none;">
+    <button type="submit" id="auditBtn" style="padding:12px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Run Free Audit</button>
+  </form>
+  <pre id="auditOut" style="display:none;margin-top:14px;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;white-space:pre-wrap;font-size:13px;"></pre>
+</section>
+
+<script>
+document.getElementById('auditForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('auditBtn');
+  const out = document.getElementById('auditOut');
+  const fd = new FormData(e.target);
+  const payload = Object.fromEntries(fd.entries());
+  payload.site = location.hostname || 'garismart';
+
+  btn.disabled = true;
+  btn.textContent = 'Auditing...';
+  out.style.display = 'block';
+  out.textContent = 'Analyzing document...';
+
+  try {
+    const res = await fetch('https://alexmwangi.app.n8n.cloud/webhook/site-live-audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      out.textContent = data.message || 'Audit failed. Please try again.';
+    } else {
+      const s = data.summary || {};
+      out.textContent =
+        `Quoted: ${s.currency || ''} ${s.quoted_total ?? 'N/A'}\n` +
+        `Fair Target: ${s.currency || ''} ${s.fair_target_total ?? 'N/A'}\n` +
+        `Red Flags (${s.flag_count || 0}): ${s.top_flag ? JSON.stringify(s.top_flag) : 'None'}\n\n` +
+        (data.audit ? JSON.stringify(data.audit, null, 2) + '\n\n' : '') +
+        data.disclaimer;
+    }
+  } catch (err) {
+    out.textContent = 'Network error. Please try again.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Run Free Audit';
+  }
+});
+</script>
   </body>
 </html>
