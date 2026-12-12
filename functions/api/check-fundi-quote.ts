@@ -1,52 +1,13 @@
-import { getKvNamespace, jsonResponse, type CfPagesContext } from './_shared';
+import {
+  callGeminiWithFallback,
+  getKvNamespace,
+  jsonResponse,
+  type CfPagesContext,
+} from './_shared';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_CHECKS_PER_HOUR = 10;
-
-// Worth trying another model: retired (404), rate limit (429), overload/server errors
 const RETRY_STATUS = new Set([404, 429, 500, 503, 504]);
-
-type GeminiResponse = {
-  candidates?: { content?: { parts?: { text?: string }[] } }[];
-  error?: { message?: string };
-};
-
-type GeminiResult =
-  | { ok: true; json: GeminiResponse; model: string }
-  | { ok: false; status: number; message: string };
-
-async function callGeminiWithFallback(
-  apiKey: string,
-  models: string[],
-  payload: unknown
-): Promise<GeminiResult> {
-  let status = 503;
-  let message = 'The AI is busy right now. Please try again in a moment.';
-  for (let i = 0; i < models.length; i++) {
-    try {
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          models[i]
-        )}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body: JSON.stringify(payload),
-        }
-      );
-      const json = (await resp.json().catch(() => ({}))) as GeminiResponse;
-      if (resp.ok) return { ok: true, json, model: models[i] };
-      status = resp.status;
-      message = json.error?.message || 'Gemini quote audit failed.';
-      if (!RETRY_STATUS.has(resp.status)) break; // bad request or bad key: retrying won't help
-    } catch {
-      status = 503;
-      message = 'Could not reach the AI service. Please try again.';
-    }
-    if (i < models.length - 1) await new Promise((r) => setTimeout(r, 1000));
-  }
-  return { ok: false, status, message };
-}
 
 export async function onRequestPost(context: CfPagesContext): Promise<Response> {
   try {
@@ -175,18 +136,15 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
       },
     };
 
-    const models = Array.from(
-      new Set([
-        context.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-        'gemini-3.8-flash',
-        'gemini-3.5-flash-lite',
-      ])
-    );
-    const result = await callGeminiWithFallback(apiKey, models, payload);
+    const result = await callGeminiWithFallback(apiKey, payload);
     if (!result.ok) {
       return jsonResponse(
         { error: result.message },
-        RETRY_STATUS.has(result.status) ? 503 : 502
+        RETRY_STATUS.has(result.status)
+          ? 503
+          : result.status >= 400 && result.status < 600
+          ? result.status
+          : 502
       );
     }
     const geminiJson = result.json;

@@ -1552,7 +1552,16 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
 
         const productId = session?.productId || psJson.data.metadata?.productId || 'single-quote';
         const product = PRODUCT_CATALOG[productId] || PRODUCT_CATALOG['single-quote'];
-        const expectedSubunit = product.amountKsh * 100;
+        const metaPromo = String(
+          (psJson.data.metadata as { promoCode?: string } | undefined)?.promoCode || ''
+        )
+          .trim()
+          .toUpperCase();
+        const isKdPromo =
+          product.id === 'builder-pass-30d' &&
+          (session?.amountKsh === 999 || metaPromo === 'KDHC20');
+        const expectedAmountKsh = isKdPromo ? 999 : product.amountKsh;
+        const expectedSubunit = expectedAmountKsh * 100;
         if (psJson.data.currency !== 'KES' || (psJson.data.amount || 0) < expectedSubunit) {
           return res.status(402).json({
             error: 'Paystack transaction amount or currency does not match selected toolkit.',
@@ -1566,7 +1575,7 @@ ${cleanText ? `\nQuoted text:\n${cleanText}` : ''}`,
           reference: cleanRef,
           productId: product.id,
           productTitle: product.title,
-          amountKsh: product.amountKsh,
+          amountKsh: expectedAmountKsh,
           email: (session?.email || psJson.data.customer?.email || 'builder@buildsmart.co.ke').toLowerCase(),
           paymentMethod: method,
           mode: 'paystack',

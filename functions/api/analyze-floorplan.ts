@@ -1,4 +1,5 @@
 import {
+  callGeminiWithFallback,
   consumeAiScanEdge,
   getAiQuotaEdge,
   getKvNamespace,
@@ -268,28 +269,20 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       return jsonResponse(consumed ? { ...fallback, quota: consumed.quota } : fallback);
     }
 
-    const model = context.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const geminiResp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
+    const result = await callGeminiWithFallback(apiKey, {
+      contents: [
+        {
+          parts: [
             {
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: body.mimeType,
-                    data: cleanBase64,
-                  },
-                },
-                {
-                  text: `You are an expert Kenyan Quantity Surveyor inspecting an architectural floor plan (${
-                    body.fileName || 'drawing'
-                  }). Extract layout details matching the required JSON schema:
+              inlineData: {
+                mimeType: body.mimeType,
+                data: cleanBase64,
+              },
+            },
+            {
+              text: `You are an expert Kenyan Quantity Surveyor inspecting an architectural floor plan (${
+                body.fileName || 'drawing'
+              }). Extract layout details matching the required JSON schema:
 - summary_note: 1-sentence summary of the layout and area calculation.
 - overall_confidence: "High", "Medium", or "Low".
 - house_type: "Bungalow", "Maisonette", "Apartment", "Townhouse", or "Commercial".
@@ -298,58 +291,54 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
 - bathrooms: Number of bathrooms.
 - roof_style: Exact option value: "Pitched Mabati (1.00×)", "Stone-Coated Tiles", "Hidden / Parapet Roof", or "Flat Concrete Slab".
 - roof_inferred: true if roof style was guessed because only a 2D floor plan was uploaded; false if explicitly visible or labeled.`,
-                },
-              ],
             },
           ],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                summary_note: { type: 'STRING' },
-                overall_confidence: { type: 'STRING', enum: ['High', 'Medium', 'Low'] },
-                house_type: { type: 'STRING', enum: ['Bungalow', 'Maisonette', 'Apartment', 'Townhouse', 'Commercial'] },
-                floor_area_sqm: { type: 'INTEGER' },
-                bedrooms: { type: 'INTEGER' },
-                bathrooms: { type: 'NUMBER' },
-                roof_style: {
-                  type: 'STRING',
-                  enum: [
-                    'Pitched Mabati (1.00×)',
-                    'Stone-Coated Tiles',
-                    'Hidden / Parapet Roof',
-                    'Flat Concrete Slab'
-                  ]
-                },
-                roof_inferred: { type: 'BOOLEAN' }
-              },
-              required: [
-                'summary_note',
-                'overall_confidence',
-                'house_type',
-                'floor_area_sqm',
-                'bedrooms',
-                'bathrooms',
-                'roof_style',
-                'roof_inferred'
-              ],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            summary_note: { type: 'STRING' },
+            overall_confidence: { type: 'STRING', enum: ['High', 'Medium', 'Low'] },
+            house_type: { type: 'STRING', enum: ['Bungalow', 'Maisonette', 'Apartment', 'Townhouse', 'Commercial'] },
+            floor_area_sqm: { type: 'INTEGER' },
+            bedrooms: { type: 'INTEGER' },
+            bathrooms: { type: 'NUMBER' },
+            roof_style: {
+              type: 'STRING',
+              enum: [
+                'Pitched Mabati (1.00×)',
+                'Stone-Coated Tiles',
+                'Hidden / Parapet Roof',
+                'Flat Concrete Slab'
+              ]
             },
+            roof_inferred: { type: 'BOOLEAN' }
           },
-        }),
-      }
-    );
+          required: [
+            'summary_note',
+            'overall_confidence',
+            'house_type',
+            'floor_area_sqm',
+            'bedrooms',
+            'bathrooms',
+            'roof_style',
+            'roof_inferred'
+          ],
+        },
+      },
+    });
 
-    const geminiJson = (await geminiResp.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-      error?: { message?: string };
-    };
-
-    if (!geminiResp.ok) {
-      const fallback = inferDynamicKenyanFloorPlan(clientFileName, cleanBase64, approxBytes);
-      const consumed = quotaKey ? await consumeAiScanEdge(context.env, quotaKey) : null;
-      return jsonResponse(consumed ? { ...fallback, quota: consumed.quota } : fallback);
+    if (!result.ok) {
+      return jsonResponse(
+        { error: result.message },
+        result.status >= 400 && result.status < 600 ? result.status : 502
+      );
     }
+
+    const geminiJson = result.json;
 
     const rawText = geminiJson.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
     const parsed = JSON.parse(rawText.trim());

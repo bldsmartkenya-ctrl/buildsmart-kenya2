@@ -82,6 +82,9 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/node_modules/') ||
     url.hostname.includes('googleapis.com') ||
     url.hostname.includes('google.com') ||
+    url.hostname.includes('googletagmanager.com') ||
+    url.hostname.includes('google-analytics.com') ||
+    url.hostname.includes('analytics.google.com') ||
     url.hostname.includes('firebaseapp.com') ||
     url.hostname.includes('paystack.co')
   ) {

@@ -26,6 +26,29 @@ export function trackGtmEvent(event: string, params: Record<string, unknown> = {
 }
 
 /**
+ * Dispatches a SPA virtual page view to GA4 (G-PGS7J1FB4C) and GTM dataLayer.
+ */
+export function trackPageView(pagePath: string, pageTitle?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const resolvedTitle = pageTitle || document.title || 'BuildSmart Kenya';
+    if (typeof window.gtag === 'function') {
+      window.gtag('config', 'G-PGS7J1FB4C', {
+        page_path: pagePath,
+        page_title: resolvedTitle,
+        page_location: window.location.href,
+      });
+    }
+    trackGtmEvent('virtual_page_view', {
+      page_path: pagePath,
+      page_title: resolvedTitle,
+    });
+  } catch {
+    // ignore tracking failures
+  }
+}
+
+/**
  * Track when a user calculates or recalculates a construction estimate.
  */
 export function trackQuoteCalculated(params: {

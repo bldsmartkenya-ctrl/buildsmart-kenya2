@@ -601,3 +601,67 @@ export async function storeVerifiedReceiptEdge(
 
   await creditAiScansForReceiptEdge(env, enriched);
 }
+
+export const GEMINI_FALLBACK_MODELS: readonly string[] = [
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+];
+
+const GEMINI_RETRY_STATUSES = new Set([404, 429, 500, 503, 504]);
+
+export interface GeminiApiResponse {
+  candidates?: { content?: { parts?: { text?: string }[] } }[];
+  error?: { message?: string; status?: string };
+}
+
+export type GeminiFallbackResult =
+  | { ok: true; json: GeminiApiResponse; model: string; status: number }
+  | { ok: false; status: number; message: string };
+
+export async function callGeminiWithFallback(
+  apiKey: string,
+  payload: unknown,
+  models: readonly string[] = GEMINI_FALLBACK_MODELS
+): Promise<GeminiFallbackResult> {
+  let status = 503;
+  let message = 'The AI service is busy right now. Please try again in a moment.';
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+      const json = (await resp.json().catch(() => ({}))) as GeminiApiResponse;
+      if (resp.ok) {
+        return { ok: true, json, model, status: resp.status };
+      }
+      status = resp.status;
+      message = json.error?.message || `Gemini request failed with status ${resp.status}.`;
+      if (!GEMINI_RETRY_STATUSES.has(resp.status)) {
+        break;
+      }
+    } catch {
+      status = 503;
+      message = 'Could not reach the Gemini AI service. Please try again.';
+    }
+    if (i < models.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+
+  return { ok: false, status, message };
+}
+

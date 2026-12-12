@@ -350,17 +350,20 @@ export default function App() {
       return false;
     }
   });
+  const [promoBannerDismissed, setPromoBannerDismissed] = useState(false);
   const [pendingExportMode, setPendingExportMode] = useState<'quote' | 'audit'>('quote');
   const [checkoutState, setCheckoutState] = useState<{
     open: boolean;
     productId: ProductId;
     emailDefault: string;
     planSelection?: PricingPlanSelection | null;
+    promoCodeDefault?: string;
   }>({
     open: false,
     productId: 'single-quote',
     emailDefault: '',
     planSelection: null,
+    promoCodeDefault: undefined,
   });
 
   // Firebase Auth + Firestore Workspace state
@@ -1113,7 +1116,8 @@ export default function App() {
     productId: ProductId,
     emailValue: string,
     allowBlankEmail = false,
-    planSelection: PricingPlanSelection | null = null
+    planSelection: PricingPlanSelection | null = null,
+    promoCode?: string
   ) => {
     const cleanEmail = (emailValue || currentUser?.email || '').trim();
     if (!allowBlankEmail && !cleanEmail.includes('@')) {
@@ -1125,10 +1129,22 @@ export default function App() {
       productId,
       emailDefault: cleanEmail,
       planSelection,
+      promoCodeDefault: promoCode,
     });
+    const resolvedAmount =
+      promoCode?.trim().toUpperCase() === 'KDHC20' && productId === 'builder-pass-30d'
+        ? 999
+        : planSelection?.amount ||
+          (productId === 'single-quote'
+            ? 350
+            : productId === 'builder-pass-30d'
+            ? 1550
+            : productId === 'contractor-pro-30d'
+            ? 3500
+            : 500);
     trackCheckoutInitiated({
       productId,
-      amount: planSelection?.amount || (productId === 'single-quote' ? 350 : productId === 'builder-pass-30d' ? 1550 : productId === 'contractor-pro-30d' ? 3500 : 500),
+      amount: resolvedAmount,
       currency: planSelection?.currency || 'KES',
       planLabel: planSelection?.label,
       partnerRef,
@@ -1728,8 +1744,14 @@ export default function App() {
     unlockedLocalProducts.has('home-builder-tracker') ||
     allReceipts.some((r) => r.productId === 'home-builder-tracker');
 
+  const showTopDiasporaBanner = !bundleActive && !contractorProActive && !promoBannerDismissed;
+
   return (
-    <div className="relative isolate z-0 min-h-screen text-[#1C1917] pt-[148px] sm:pt-[122px] pb-20 md:pb-0">
+    <div
+      className={`relative isolate z-0 min-h-screen text-[#1C1917] ${
+        showTopDiasporaBanner ? 'pt-[112px] sm:pt-[104px]' : 'pt-[64px]'
+      } pb-32 md:pb-16`}
+    >
       {/* Multi-Page Construction Photo Backdrops + Warm Glare-Cutting Scrim */}
       <div
         aria-hidden="true"
@@ -1924,21 +1946,31 @@ export default function App() {
           )}
         </header>
 
-        {/* Persistent Floating "Open Tools" Bar directly below Navbar */}
-        <div className="relative z-45 border-b border-[#D6CEC0]/80 bg-[linear-gradient(90deg,#F9D8E2_0%,#E8DEF8_50%,#D8E8FA_100%)] shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
-            <p className="text-xs sm:text-sm font-semibold text-[#1C1917]">
-              Open Tools — Access All 12 Kenyan Trade Calculators &amp; Costing Tools
-            </p>
-            <button
-              type="button"
-              onClick={() => setModal({ type: 'role-picker', sourceLabel: 'Open Tools' })}
-              className="shrink-0 whitespace-nowrap rounded-lg bg-[#1C1917] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#F5F2EB] transition hover:bg-[#33302E] shadow-xs"
-            >
-              Open Tools Now →
-            </button>
-          </div>
-        </div>
+        {/* Persistent Top Diaspora Promo Banner (dismissible & hidden after pass unlock) */}
+        {showTopDiasporaBanner && (
+          <DiasporaPromoFloatingCard
+            onOpenCheckout={(productId, promo) => {
+              openCheckout(
+                productId,
+                checkoutEmail,
+                true,
+                {
+                  planId: 'homeowner-pass',
+                  productId,
+                  currency: 'KES',
+                  billingCycle: 'one-time',
+                  amount: 1550,
+                  displayAmount: 'KSh 1,550',
+                  kshSettlementAmount: 1550,
+                  label: 'All-Access Builder Pass (KDHC20 Promo)',
+                  subLabel: 'Diaspora Homecoming Convention Special',
+                },
+                promo || 'KDHC20'
+              );
+            }}
+            onDismiss={() => setPromoBannerDismissed(true)}
+          />
+        )}
       </div>
 
       {/* Toast Banner */}
@@ -4662,7 +4694,21 @@ export default function App() {
           </div>
 
           <div className="border-t border-[#D6CEC0] pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78716C]">
-            <span>© 2026 BuildSmart Kenya · Cap 525 / BORAQS Preliminary Estimate</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>© 2026 BuildSmart Kenya · Cap 525 / BORAQS Preliminary Estimate</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#57534E]">
+                For agencies &amp; developers:{' '}
+                <a
+                  href="https://apify.com/intense_wingback/global-construction-doc-parser"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-amber-800 hover:text-amber-950 underline underline-offset-2 transition-colors"
+                >
+                  Bulk API available on Apify
+                </a>
+              </span>
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               {typeof window !== 'undefined' &&
                 (window.location.hostname === 'localhost' ||
@@ -4737,18 +4783,25 @@ export default function App() {
         phoneDefault={clientPhone}
         customerNameDefault={currentUser?.displayName || ''}
         partnerRef={partnerRef}
+        promoCodeDefault={checkoutState.promoCodeDefault}
         hasSingleQuoteAccess={hasSingleQuoteAccess}
         priorSingleQuoteRef={priorSingleQuoteRef}
         bundleActive={bundleActive}
         quoteSummary={quoteWhatsAppSummary}
         onClose={() =>
-          setCheckoutState((prev) => ({ ...prev, open: false, planSelection: null }))
+          setCheckoutState((prev) => ({
+            ...prev,
+            open: false,
+            planSelection: null,
+            promoCodeDefault: undefined,
+          }))
         }
         onSwitchProduct={(nextProductId) =>
           setCheckoutState((prev) => ({
             ...prev,
             productId: nextProductId,
             planSelection: null,
+            promoCodeDefault: undefined,
           }))
         }
         onPurchaseComplete={handlePurchaseComplete}
@@ -5249,19 +5302,26 @@ export default function App() {
 
       <BuilderChatbot context={builderChatContext} isOnline={isOnline} />
       <OfflineIndicator />
-      <DiasporaPromoFloatingCard onOpenCheckout={(productId, promo) => {
-        openCheckout(productId, checkoutEmail, true, {
-          planId: 'homeowner-pass',
-          productId,
-          currency: 'KES',
-          billingCycle: 'one-time',
-          amount: 999,
-          displayAmount: 'KSh 999',
-          kshSettlementAmount: 999,
-          label: 'All-Access Builder Pass (KDHC20 Promo)',
-          subLabel: 'Diaspora Homecoming Convention Special',
-        });
-      }} />
+
+      {/* Persistent Floating "Open Tools" Bar anchored at Bottom */}
+      <div className="fixed bottom-0 inset-x-0 z-45 border-t border-[#D6CEC0]/80 bg-[linear-gradient(90deg,#F9D8E2_0%,#E8DEF8_50%,#D8E8FA_100%)] shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2">
+          <p className="truncate text-xs sm:text-sm font-semibold text-[#1C1917]">
+            Open Tools —{' '}
+            <span className="hidden sm:inline">
+              Access All 12 Kenyan Trade Calculators &amp; Costing Tools
+            </span>
+            <span className="sm:hidden">12 Trade Calculators</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setModal({ type: 'role-picker', sourceLabel: 'Open Tools' })}
+            className="shrink-0 whitespace-nowrap rounded-lg bg-[#1C1917] px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#F5F2EB] transition hover:bg-[#33302E] shadow-xs"
+          >
+            Open Tools Now →
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

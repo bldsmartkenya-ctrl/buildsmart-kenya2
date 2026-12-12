@@ -90,7 +90,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     (planSelection && planSelection.productId === 'builder-pass-30d') ||
     (planSelection && planSelection.amount === 1550);
 
-  const isPromoActive = isEligibleForKdPromo && appliedPromo === 'KDHC20';
+  const isPromoActive = Boolean(isEligibleForKdPromo && appliedPromo === 'KDHC20');
   const currentAmountKsh = isPromoActive
     ? 999
     : planSelection && planSelection.currency === 'KES'
@@ -139,6 +139,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     setVerifying(false);
 
     // Auto-apply KDHC20 promo from prop or URL (?promo=KDHC20 or ?utm_source=kdhc2026)
+    let autoApplied = false;
     try {
       const sp = new URLSearchParams(window.location.search);
       const urlPromo = sp.get('promo')?.trim() || '';
@@ -148,11 +149,17 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         (targetPromo === 'KDHC20' || utmSource.toLowerCase() === 'kdhc2026') &&
         isEligibleForKdPromo
       ) {
+        autoApplied = true;
         setAppliedPromo('KDHC20');
         setPromoInput('KDHC20');
         setShowPromoField(true);
         setPromoError(null);
         window.gtag?.('event', 'apply_promo', { promo_code: 'KDHC20', value: 999 });
+      } else {
+        setAppliedPromo(null);
+        setPromoInput('');
+        setShowPromoField(false);
+        setPromoError(null);
       }
     } catch {
       // ignore URL parsing errors
@@ -160,9 +167,9 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
 
     trackCheckoutInitiated({
       productId,
-      amount: isPromoActive ? 999 : (planSelection?.amount || product.priceKsh),
+      amount: autoApplied ? 999 : (planSelection?.amount || product.priceKsh),
       currency: planSelection?.currency || 'KES',
-      planLabel: isPromoActive
+      planLabel: autoApplied
         ? `${planSelection?.label || product.title} (KDHC20 Promo)`
         : planSelection?.label || product.title,
       partnerRef,
@@ -188,7 +195,6 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
     partnerRef,
     promoCodeDefault,
     isEligibleForKdPromo,
-    isPromoActive,
   ]);
 
   const handleApplyPromo = (e?: React.FormEvent) => {
@@ -345,6 +351,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           channel: cleanPhone ? 'mobile_money' : 'all',
           partnerRef: partnerRef || undefined,
           priorReceiptRef: productId === 'builder-pass-upgrade' ? effectivePriorRef || undefined : undefined,
+          promoCode: isPromoActive ? 'KDHC20' : undefined,
           flow: cleanPhone ? 'stk_push' : 'inline',
         }),
       });
@@ -356,6 +363,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         displayText?: string;
         authorizationUrl?: string;
         channels?: string[];
+        amountKsh?: number;
         message?: string;
         error?: string;
       };
@@ -363,13 +371,15 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         throw new Error(data.error || 'Could not initialize Paystack checkout.');
       }
 
+      const settledKsh = Number(data.amountKsh) || currentAmountKsh;
+
       if (data.mode === 'stk_push') {
         setStkPushSession({
           reference: data.reference,
           phone: data.phone || cleanPhone,
           displayText:
             data.displayText ||
-            `M-Pesa STK push sent to ${data.phone || cleanPhone}. Enter your M-Pesa PIN on your phone.`,
+            `M-Pesa STK push sent to ${data.phone || cleanPhone} for ${fmtKsh(settledKsh)}. Enter your M-Pesa PIN on your phone.`,
         });
         setLoading(false);
         return;
@@ -383,7 +393,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         popup.newTransaction({
           key: activeKey,
           email: cleanEmail,
-          amount: Math.round(product.priceKsh * 100),
+          amount: Math.round(settledKsh * 100),
           currency: 'KES',
           ref: data.reference,
           channels: cleanPhone ? ['mobile_money', 'card'] : ['card', 'mobile_money'],
@@ -394,6 +404,8 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
             planCurrency: planSelection?.currency,
             billingCycle: planSelection?.billingCycle,
             partnerRef: partnerRef || undefined,
+            promoCode: isPromoActive ? 'KDHC20' : undefined,
+            amountKsh: settledKsh,
             quoteNumber: quoteSummary?.quoteReference,
             county: quoteSummary?.countyName,
             customerName: customerNameDefault.trim() || undefined,
@@ -416,7 +428,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           authorizationUrl: data.authorizationUrl,
           message:
             data.message ||
-            `Paystack checkout ready for ${cleanEmail} (${fmtKsh(product.priceKsh)}).`,
+            `Paystack checkout ready for ${cleanEmail} (${fmtKsh(settledKsh)}).`,
         });
         setLoading(false);
         return;
@@ -427,7 +439,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
         reference: data.reference,
         message:
           data.message ||
-          `Preview checkout ready for ${cleanPhone ? `${cleanPhone} · ` : ''}${cleanEmail} (${fmtKsh(product.priceKsh)}).`,
+          `Preview checkout ready for ${cleanPhone ? `${cleanPhone} · ` : ''}${cleanEmail} (${fmtKsh(settledKsh)}).`,
       });
       setLoading(false);
     } catch (err) {
@@ -467,6 +479,8 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
             <p className="text-sm text-[#57534E]">
               {confirmedReceipt
                 ? 'Your file is unlocked on screen and your receipt is saved.'
+                : isPromoActive
+                ? `${planSelection?.label || product.title} — KSh 999 (was KSh 1,550)`
                 : planSelection
                 ? `${planSelection.label} — ${planSelection.displayAmount}`
                 : `${product.title} — ${fmtKsh(product.priceKsh)} (M-Pesa or Card)`}
@@ -482,28 +496,49 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
           </button>
         </div>
 
-        {!confirmedReceipt && planSelection && (
-          <div className="rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-4 py-3 text-sm space-y-1">
+        {!confirmedReceipt && (planSelection || isPromoActive) && (
+          <div className="rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-4 py-3 text-sm space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-[#1E1E1E]">{planSelection.label}</span>
-              <span className="font-mono-nums font-extrabold text-[#B45309]">
-                {planSelection.displayAmount}
+              <span className="font-bold text-[#1E1E1E]">
+                {planSelection?.label || product.title}
               </span>
+              <div className="flex items-center gap-2 font-mono-nums">
+                {isPromoActive && (
+                  <span className="text-xs font-semibold text-[#78716C] line-through">
+                    KSh 1,550
+                  </span>
+                )}
+                <span className="font-extrabold text-[#B45309]">{displayPriceText}</span>
+              </div>
             </div>
             <div className="text-xs text-[#57534E] flex flex-wrap items-center justify-between gap-2">
               <span>
-                {planSelection.currency === 'USD' ? 'USD (Diaspora)' : 'KES'} ·{' '}
-                {planSelection.billingCycle === 'one-time'
-                  ? 'One-Time Payment'
-                  : planSelection.billingCycle === 'annual'
+                {planSelection?.currency === 'USD' ? 'USD (Diaspora)' : 'KES'} ·{' '}
+                {planSelection?.billingCycle === 'monthly'
+                  ? 'Monthly'
+                  : planSelection?.billingCycle === 'annual'
                   ? 'Annual (Save 20%)'
-                  : 'Monthly'}
+                  : 'One-Time Payment'}
               </span>
-              <span>{planSelection.subLabel}</span>
+              <span>{planSelection?.subLabel || 'Unlimited PDFs, 12 Trades & Excel'}</span>
             </div>
-            {planSelection.currency === 'USD' && (
+            {isPromoActive && (
+              <div className="pt-0.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-700/25 bg-emerald-600/12 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                  ✓ KDHC20 applied — KSh 999
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRemovePromo}
+                  className="text-[11px] font-semibold text-[#57534E] underline hover:text-[#1C1917]"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+            {planSelection?.currency === 'USD' && (
               <p className="text-xs font-medium text-[#57534E] pt-0.5">
-                Paystack M-Pesa &amp; Card checkout settles in KES ({fmtKsh(product.priceKsh)}).
+                Paystack M-Pesa &amp; Card checkout settles in KES ({fmtKsh(currentAmountKsh)}).
               </p>
             )}
           </div>
@@ -692,6 +727,67 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
                   </div>
                 )}
 
+                {isEligibleForKdPromo && !isPromoActive && (
+                  <div className="rounded-xl border border-[#E7E0D5] bg-[#FAF7F2] px-3.5 py-2.5">
+                    {!showPromoField ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowPromoField(true);
+                          setPromoError(null);
+                        }}
+                        className="text-xs font-bold text-[#B45309] underline hover:text-[#78350F]"
+                      >
+                        Have a promo code?
+                      </button>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-bold text-[#1C1917]">Promo Code</label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowPromoField(false);
+                              setPromoError(null);
+                            }}
+                            className="text-[11px] font-medium text-[#57534E] hover:text-[#1C1917]"
+                          >
+                            Hide
+                          </button>
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={promoInput}
+                            onChange={(e) => {
+                              setPromoInput(e.target.value);
+                              if (promoError) setPromoError(null);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleApplyPromo();
+                              }
+                            }}
+                            placeholder="Enter code (e.g. KDHC20)"
+                            className="flex-1 rounded-lg border border-[#C8BFAF] bg-[#FFFFFF] px-3 py-1.5 text-xs font-mono-nums uppercase text-[#1C1917] placeholder:normal-case placeholder:text-[#78716C] focus:border-[#D97706] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleApplyPromo()}
+                            className="rounded-lg bg-[#1C1917] px-3.5 py-1.5 text-xs font-bold text-[#FAF7F2] hover:bg-[#33302E] transition"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                        {promoError && (
+                          <p className="text-xs font-semibold text-rose-700">{promoError}</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
                     M-Pesa Phone Number (for STK Push prompt)
@@ -705,7 +801,9 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
                     className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-base font-mono-nums text-[#1C1917] placeholder:text-[#78716C] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
                   />
                   <p className="mt-1 text-xs text-[#57534E]">
-                    Enter your Safaricom M-Pesa number for a push prompt on your phone (or leave blank to pay by Card).
+                    Enter your Safaricom M-Pesa number for a{' '}
+                    <strong className="text-[#1C1917]">{fmtKsh(currentAmountKsh)}</strong> push
+                    prompt on your phone (or leave blank to pay by Card).
                   </p>
                 </div>
 
@@ -729,7 +827,7 @@ export const MpesaCheckoutModal: React.FC<MpesaCheckoutModalProps> = ({
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-3 text-base font-bold text-[#1C1917] hover:bg-[#D97706] disabled:opacity-60 transition shadow-md"
                 >
                   {loading && <Loader2 className="h-5 w-5 animate-spin" />}
-                  <span>Pay with Paystack</span>
+                  <span>Pay {fmtKsh(currentAmountKsh)} with Paystack</span>
                 </button>
               </form>
             ) : (

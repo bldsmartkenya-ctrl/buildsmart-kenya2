@@ -2,7 +2,12 @@ import {
   buildBuilderAssistantSystemPrompt,
   sanitizeChatPayload,
 } from './_chatPrompt';
-import { getKvNamespace, jsonResponse, type CfPagesContext } from './_shared';
+import {
+  callGeminiWithFallback,
+  getKvNamespace,
+  jsonResponse,
+  type CfPagesContext,
+} from './_shared';
 
 const MAX_CHAT_TURNS_PER_HOUR = 40;
 
@@ -38,42 +43,24 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
 
     const { messages, context: builderContext } = validated.data;
     const systemInstruction = buildBuilderAssistantSystemPrompt(builderContext);
-    const model = context.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+    const result = await callGeminiWithFallback(apiKey, {
+      systemInstruction: {
+        parts: [{ text: systemInstruction }],
+      },
+      contents: messages.map((msg) => ({
+        role: msg.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: msg.text }],
+      })),
+    });
 
-    const geminiResp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: messages.map((msg) => ({
-            role: msg.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: msg.text }],
-          })),
-        }),
-      }
-    );
-
-    const geminiJson = (await geminiResp.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-      error?: { message?: string; status?: string };
-    };
-
-    if (!geminiResp.ok) {
+    if (!result.ok) {
       return jsonResponse(
-        {
-          error:
-            geminiJson.error?.message ||
-            `Builder assistant failed with status ${geminiResp.status}.`,
-        },
-        geminiResp.status >= 400 && geminiResp.status < 600 ? geminiResp.status : 502
+        { error: result.message },
+        result.status >= 400 && result.status < 600 ? result.status : 502
       );
     }
+
+    const geminiJson = result.json;
 
     const reply = (
       geminiJson.candidates?.[0]?.content?.parts

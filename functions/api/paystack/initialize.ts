@@ -17,12 +17,18 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       partnerRef?: string;
       flow?: 'inline' | 'redirect' | 'stk_push';
       priorReceiptRef?: string;
+      promoCode?: string;
     };
 
     const product = PRODUCT_CATALOG[String(body.productId || '')];
     if (!product) {
       return jsonResponse({ error: 'Invalid toolkit or quote product selected.' }, 400);
     }
+
+    const isKdPromo =
+      String(body.promoCode || '').trim().toUpperCase() === 'KDHC20' &&
+      product.id === 'builder-pass-30d';
+    const finalAmountKsh = isKdPromo ? 999 : product.amountKsh;
 
     const cleanEmail = String(body.email || '').trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -84,7 +90,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
           },
           body: JSON.stringify({
             email: cleanEmail,
-            amount: product.amountKsh * 100,
+            amount: finalAmountKsh * 100,
             currency: 'KES',
             reference,
             mobile_money: {
@@ -97,6 +103,8 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
               partnerRef: body.partnerRef ? String(body.partnerRef).slice(0, 64) : undefined,
               phone: `+${normalizedPhone}`,
               channel: 'mobile_money',
+              promoCode: isKdPromo ? 'KDHC20' : undefined,
+              amountKsh: finalAmountKsh,
             },
           }),
         });
@@ -114,7 +122,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
                 reference: finalRef,
                 productId: product.id,
                 productTitle: product.title,
-                amountKsh: product.amountKsh,
+                amountKsh: finalAmountKsh,
                 email: cleanEmail,
                 paymentMethod: 'mpesa',
               }),
@@ -130,11 +138,11 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
               `M-Pesa STK push sent to +${normalizedPhone}. Enter your M-Pesa PIN on your phone to complete payment.`,
             publicKey,
             channels: ['mobile_money'],
-            amountKsh: product.amountKsh,
+            amountKsh: finalAmountKsh,
             productId: product.id,
             productTitle: product.title,
             paymentMethod: 'mpesa',
-            message: `M-Pesa prompt sent to +${normalizedPhone} (KSh ${product.amountKsh.toLocaleString(
+            message: `M-Pesa prompt sent to +${normalizedPhone} (KSh ${finalAmountKsh.toLocaleString(
               'en-KE'
             )}).`,
           });
@@ -151,7 +159,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
           reference,
           productId: product.id,
           productTitle: product.title,
-          amountKsh: product.amountKsh,
+          amountKsh: finalAmountKsh,
           email: cleanEmail,
           paymentMethod: storedMethod,
         }),
@@ -166,11 +174,11 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
         publicKey,
         phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
         channels: paystackChannels,
-        amountKsh: product.amountKsh,
+        amountKsh: finalAmountKsh,
         productId: product.id,
         productTitle: product.title,
         paymentMethod: storedMethod,
-        message: `Paystack popup ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString(
+        message: `Paystack popup ready for ${cleanEmail} (KSh ${finalAmountKsh.toLocaleString(
           'en-KE'
         )}).`,
       });
@@ -182,7 +190,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
 
       const payload: Record<string, unknown> = {
         email: cleanEmail,
-        amount: product.amountKsh * 100,
+        amount: finalAmountKsh * 100,
         currency: 'KES',
         reference,
         callback_url: `${callbackBase}/?paystack_ref=${encodeURIComponent(reference)}`,
@@ -193,6 +201,8 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
           partnerRef: body.partnerRef ? String(body.partnerRef).slice(0, 64) : undefined,
           phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
           channel: requestedChannel,
+          promoCode: isKdPromo ? 'KDHC20' : undefined,
+          amountKsh: finalAmountKsh,
         },
       };
       if (normalizedPhone) {
@@ -228,7 +238,7 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
             reference: finalRef,
             productId: product.id,
             productTitle: product.title,
-            amountKsh: product.amountKsh,
+            amountKsh: finalAmountKsh,
             email: cleanEmail,
             paymentMethod: storedMethod,
           }),
@@ -244,11 +254,11 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
         publicKey,
         phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
         channels: paystackChannels,
-        amountKsh: product.amountKsh,
+        amountKsh: finalAmountKsh,
         productId: product.id,
         productTitle: product.title,
         paymentMethod: storedMethod,
-        message: `Paystack checkout ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString(
+        message: `Paystack checkout ready for ${cleanEmail} (KSh ${finalAmountKsh.toLocaleString(
           'en-KE'
         )}).`,
       });
@@ -260,15 +270,15 @@ export async function onRequestPost(context: CfPagesContext): Promise<Response> 
       publicKey: '',
       phone: normalizedPhone ? `+${normalizedPhone}` : undefined,
       channels: paystackChannels,
-      amountKsh: product.amountKsh,
+      amountKsh: finalAmountKsh,
       productId: product.id,
       productTitle: product.title,
       paymentMethod: storedMethod,
       message: normalizedPhone
-        ? `Preview M-Pesa STK push ready for +${normalizedPhone} · ${cleanEmail} (KSh ${product.amountKsh.toLocaleString(
+        ? `Preview M-Pesa STK push ready for +${normalizedPhone} · ${cleanEmail} (KSh ${finalAmountKsh.toLocaleString(
             'en-KE'
           )}).`
-        : `Paystack preview ready for ${cleanEmail} (KSh ${product.amountKsh.toLocaleString(
+        : `Paystack preview ready for ${cleanEmail} (KSh ${finalAmountKsh.toLocaleString(
             'en-KE'
           )}).`,
     });
