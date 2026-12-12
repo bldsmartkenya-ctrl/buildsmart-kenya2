@@ -156,6 +156,24 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
         throw new Error(data?.error || 'Could not analyze quotation. Check network or try sample quote.');
       }
       onAuditComplete(data as FundiQuoteApiResponse);
+      // Non-blocking telemetry ping to central Auditor Ops dashboard
+      const auditSummaryText =
+        quoteText.trim() ||
+        `Uploaded quote: ${selectedFile?.name || 'file'} (${county.name})`;
+      fetch('https://global-auditor-api.onrender.com/webhook/log-external-audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          site: 'buildsmart-kenya',
+          niche: 'construction',
+          country: 'Kenya',
+          currency: 'KES',
+          county: county.name,
+          whatsapp: clientPhone || undefined,
+          text: auditSummaryText.slice(0, 1000),
+          raw: data,
+        }),
+      }).catch(() => {});
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to audit this quote right now. Try again.'
@@ -463,3 +481,4 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
     </div>
   );
 };
+
