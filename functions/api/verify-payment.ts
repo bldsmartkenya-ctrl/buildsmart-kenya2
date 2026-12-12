@@ -36,7 +36,7 @@ async function verifyPaystackParams(
     }
   }
 
-  const secretKey = context.env.PAYSTACK_SECRET_KEY;
+  const secretKey = context.env.PAYSTACK_SECRET_KEY?.trim();
 
   let pendingSession: {
     productId: string;
@@ -116,31 +116,11 @@ async function verifyPaystackParams(
     return jsonResponse({ verified: true, autoVerifyAvailable: true, ...receipt, quota });
   }
 
-  // Preview fallback when PAYSTACK_SECRET_KEY is not configured yet
-  const fallbackProduct =
-    PRODUCT_CATALOG[String(pendingSession?.productId || params.productId || '')];
-  if (!fallbackProduct || !cleanRef.startsWith('BSK-PS-')) {
-    return jsonResponse(
-      { error: 'Checkout session expired or not found. Start a new payment.' },
-      404
-    );
-  }
-
-  const previewReceipt = {
-    receiptRef: cleanRef,
-    email: String(
-      pendingSession?.email || params.email || 'builder@buildsmart.co.ke'
-    ).toLowerCase(),
-    productId: fallbackProduct.id,
-    productTitle: fallbackProduct.title,
-    amountKsh: fallbackProduct.amountKsh,
-    paymentMethod:
-      pendingSession?.paymentMethod || (params.paymentMethod === 'card' ? 'card' : 'mpesa'),
-  } as const;
-
-  await storeVerifiedReceiptEdge(context.env, previewReceipt);
-  const quota = await getAiQuotaEdge(context.env, previewReceipt.email || previewReceipt.receiptRef, [previewReceipt.receiptRef]);
-  return jsonResponse({ verified: true, autoVerifyAvailable: false, ...previewReceipt, quota });
+  // Fail closed: never issue a receipt unless Paystack itself confirmed the payment.
+  return jsonResponse(
+    { error: 'Payment verification is not configured. Please contact support.' },
+    503
+  );
 }
 
 export async function onRequestPost(context: CfPagesContext): Promise<Response> {
