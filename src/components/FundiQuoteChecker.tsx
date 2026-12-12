@@ -479,7 +479,7 @@ export const FundiQuoteChecker: React.FC&lt;FundiQuoteCheckerProps&gt; = ({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D6CEC0] bg-[#F4EFE6] px-3.5 py-2.5 text-xs sm:text-sm text-[#57534E]">
             <span>Need help unlocking or want the 47-County Cost Guide Bundle?</span>
             <a
-              href={`https://wa.me/254700000000?text=${encodeURIComponent(
+              href={`https://wa.me/254740692214?text=${encodeURIComponent(
                 `Hi BuildSmart, I just ran a ${county.name} quote audit (Quoted: ${fmtKsh(
                   summary.totalQuotedKsh
                 )}, Flagged: +${fmtKsh(summary.totalOverchargeKsh)}). Please help me unlock/review.`
