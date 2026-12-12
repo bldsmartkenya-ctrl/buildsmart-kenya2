@@ -55,7 +55,7 @@ function statusBadgeTextClass(status: QuoteAuditStatus): string {
   }
 }
 
-export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
+export const FundiQuoteChecker: React.FC&lt;FundiQuoteCheckerProps&gt; = ({
   county,
   onCountyChange,
   onAuditComplete,
@@ -101,7 +101,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
     };
   }, [summary, isPaidExport]);
 
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFilePick = (e: React.ChangeEvent&lt;HTMLInputElement&gt;) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
@@ -157,6 +157,7 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
       }
       onAuditComplete(data as FundiQuoteApiResponse);
       // Non-blocking telemetry ping to central Auditor Ops dashboard
+      const computedSummary = compareFundiQuoteToBenchmarks(data as FundiQuoteApiResponse, county);
       const auditSummaryText =
         quoteText.trim() ||
         `Uploaded quote: ${selectedFile?.name || 'file'} (${county.name})`;
@@ -171,6 +172,13 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
           county: county.name,
           whatsapp: clientPhone || undefined,
           text: auditSummaryText.slice(0, 1000),
+          quoted_total: computedSummary.totalQuotedKsh || undefined,
+          fair_total:
+            computedSummary.totalQuotedKsh > 0
+              ? Math.max(0, computedSummary.totalQuotedKsh - computedSummary.totalOverchargeKsh)
+              : undefined,
+          flags: computedSummary.overpricedCount,
+          ok: true,
           raw: data,
         }),
       }).catch(() => {});
@@ -184,42 +192,42 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <form
+    &lt;div className=&quot;space-y-5&quot;&gt;
+      &lt;form
         onSubmit={handleRunCheck}
-        className="rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-5 sm:p-6 shadow-xl space-y-4"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D6CEC0] pb-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-900">
-              <Sparkles className="h-4 w-4" />
-              <span>Anti-Overcharge Audit · Free Unlimited Checks</span>
-            </div>
-            <h2 className="text-xl font-bold text-[#1C1917]">
+        className=&quot;rounded-2xl border border-[#D6CEC0] bg-[#F4EFE6]/95 backdrop-blur-md p-5 sm:p-6 shadow-xl space-y-4&quot;
+      &gt;
+        &lt;div className=&quot;flex flex-wrap items-start justify-between gap-3 border-b border-[#D6CEC0] pb-4&quot;&gt;
+          &lt;div className=&quot;space-y-1&quot;&gt;
+            &lt;div className=&quot;flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-900&quot;&gt;
+              &lt;Sparkles className=&quot;h-4 w-4&quot; /&gt;
+              &lt;span&gt;Anti-Overcharge Audit · Free Unlimited Checks&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;h2 className=&quot;text-xl font-bold text-[#1C1917]&quot;&gt;
               Check a Fundi or Hardware Quote Against 2026 {county.name} Benchmarks
-            </h2>
-            <p className="text-sm sm:text-base text-[#44403C] font-medium leading-relaxed">
+            &lt;/h2&gt;
+            &lt;p className=&quot;text-sm sm:text-base text-[#44403C] font-medium leading-relaxed&quot;&gt;
               Paste a WhatsApp material list or upload a photo/PDF quote to catch overpricing,
               suspicious lowball rates, and missing Kenyan essentials.
-            </p>
-          </div>
-          <div className="w-full sm:w-60">
-            <label className="block text-sm font-bold text-[#1C1917] mb-1.5">
+            &lt;/p&gt;
+          &lt;/div&gt;
+          &lt;div className=&quot;w-full sm:w-60&quot;&gt;
+            &lt;label className=&quot;block text-sm font-bold text-[#1C1917] mb-1.5&quot;&gt;
               Target County ({county.multiplier.toFixed(2)}×)
-            </label>
+            &lt;/label&gt;
             <select
               value={county.code}
               onChange={(e) => onCountyChange(e.target.value)}
               className="w-full rounded-xl border border-[#C8BFAF] bg-[#EAE2D3] px-3.5 py-2.5 text-sm sm:text-base font-semibold text-[#1C1917] focus:border-[#D97706] focus:ring-1 focus:ring-[#D97706] focus:outline-none"
             >
               {COUNTIES.map((c) => (
-                <option key={c.code} value={c.code}>
+                &lt;option key={c.code} value={c.code}&gt;
                   {c.name} ({c.multiplier.toFixed(2)}×)
-                </option>
+                &lt;/option&gt;
               ))}
-            </select>
-          </div>
-        </div>
+            &lt;/select&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
 
         {!isOnline && (
           <div className="flex items-center gap-2 rounded-xl border border-amber-700/25 bg-amber-500/12 px-3.5 py-2.5 text-sm font-semibold text-amber-900">
@@ -467,7 +475,23 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
             </div>
           )}
 
-          {/* Preliminary Cap 525 / BORAQS Guidance Disclaimer */}
+          {/* WhatsApp Safety Net + Preliminary Cap 525 / BORAQS Guidance Disclaimer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D6CEC0] bg-[#F4EFE6] px-3.5 py-2.5 text-xs sm:text-sm text-[#57534E]">
+            <span>Need help unlocking or want the 47-County Cost Guide Bundle?</span>
+            <a
+              href={`https://wa.me/254700000000?text=${encodeURIComponent(
+                `Hi BuildSmart, I just ran a ${county.name} quote audit (Quoted: ${fmtKsh(
+                  summary.totalQuotedKsh
+                )}, Flagged: +${fmtKsh(summary.totalOverchargeKsh)}). Please help me unlock/review.`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-emerald-800 underline hover:text-emerald-950"
+            >
+              Chat on WhatsApp →
+            </a>
+          </div>
+
           <div className="flex items-start gap-2 rounded-xl border border-[#D6CEC0] bg-[#EAE2D3] px-3.5 py-2.5 text-xs sm:text-sm text-[#57534E]">
             <ShieldAlert className="h-4 w-4 text-amber-800 shrink-0 mt-0.5" />
             <span>
@@ -478,7 +502,19 @@ export const FundiQuoteChecker: React.FC<FundiQuoteCheckerProps> = ({
           </div>
         </div>
       )}
+
+      {/* Subtle Agency / Developer API Credibility Footer */}
+      <p className="text-center text-xs text-[#78716C] pt-1">
+        For agencies &amp; developers:{' '}
+        <a
+          href="https://apify.com/intense_wingback/global-construction-doc-parser"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-[#1C1917]"
+        >
+          Bulk API available on Apify
+        </a>
+      </p>
     </div>
   );
 };
-
